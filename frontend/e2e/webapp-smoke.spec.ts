@@ -698,7 +698,7 @@ async function assertAdminTicketScrolling(page: Page, supportDialog: Locator): P
       })
     )
     .toBe(true);
-  const details = supportDialog.getByRole("button", { name: "Сведения о тикете" });
+  const details = supportDialog.getByRole("button", { name: "Сведения об обращении" });
   await details.click();
   const info = page.locator(".support-ticket-info");
   await expect(info.getByRole("combobox")).toHaveCount(3);
@@ -2466,7 +2466,7 @@ test("admin deep links do not pin the first opened record", async ({ page }) => 
   await page.setViewportSize(DESKTOP_VIEWPORT);
   await page.goto(`${APP_URL}?screen=admin&admin_section=payments`);
 
-  const paymentUserButtons = page.locator(".admin-payments-table .admin-payments-user-btn");
+  const paymentUserButtons = page.locator(".admin-payments-table .admin-user-cell-name");
   await expect(paymentUserButtons.nth(1)).toBeVisible();
   await paymentUserButtons.first().click();
   await expect(page).toHaveURL(/\/admin\/users\/ms_[0-9a-f]{32}(?:[?#].*)?$/);
@@ -2722,7 +2722,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
 
   setPhase("admin-backups:archive-contents");
   const backupsStage = await openAdminSection(page, "backups");
-  await expect(backupsStage.getByRole("checkbox", { name: "БД" })).toBeDisabled();
+  await expect(backupsStage.getByRole("checkbox", { name: "БД" })).toHaveCount(0);
   await expect(backupsStage.locator(".backups-badges")).toHaveCount(0);
   await expect(backupsStage.getByRole("radio")).toHaveCount(2);
   await backupsStage.getByRole("radio").first().click();
@@ -2829,7 +2829,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
   expect(mobilePaymentCardBox!.height).toBeLessThan(300);
   // Amount always; the discount only when the payment had one.
   expect(
-    await mobilePaymentCard.locator(".admin-payment-mobile-metrics dd").count()
+    await mobilePaymentCard.locator(".admin-payment-mobile-sum strong").count()
   ).toBeGreaterThanOrEqual(1);
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
@@ -2865,7 +2865,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
   await closeDialog(paymentDialog);
 
   setPhase("admin-payments:user-card");
-  await page.locator(".admin-payments-user-btn").first().click();
+  await page.locator(".admin-payments-table .admin-user-cell-name").first().click();
   await openUserDetailFromCurrentSection(page, setPhase, "admin-payments");
 
   setPhase("admin-codes:create-dialog");
@@ -2933,7 +2933,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
   await assertFormFieldsNamed(page, "admin-codes:activations-tab");
 
   setPhase("admin-codes:activation-user-card");
-  if (await clickFirstVisibleEnabled(codeEditorDialog.locator(".admin-promos-user-btn"))) {
+  if (await clickFirstVisibleEnabled(codeEditorDialog.locator(".admin-user-cell-name"))) {
     await openUserDetailFromCurrentSection(page, setPhase, "admin-codes");
   }
   await closeDialog(codeEditorDialog);

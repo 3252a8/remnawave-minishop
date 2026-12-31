@@ -150,6 +150,9 @@ function asStats(value: unknown, fallback: SupportStats): SupportStats {
     awaiting_admin: Number(record.awaiting_admin ?? fallback.awaiting_admin ?? 0),
     total: Number(record.total ?? fallback.total ?? 0),
     total_unread_admin: Number(record.total_unread_admin ?? fallback.total_unread_admin ?? 0),
+    unread_by_status: (record.unread_by_status ??
+      fallback.unread_by_status ??
+      {}) as SupportStats["unread_by_status"],
   };
 }
 
@@ -196,6 +199,7 @@ export function createAdminSupportStore({
       awaiting_admin: 0,
       total: 0,
       total_unread_admin: 0,
+      unread_by_status: {},
     },
     filters: {
       status: "active",

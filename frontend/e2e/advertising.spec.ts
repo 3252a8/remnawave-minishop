@@ -8,6 +8,10 @@ for (const width of [1440, 1024, 390]) {
     await page.goto("/demo/runtime/admin/ads");
     const campaignTable = page.locator(".ads-campaign-table");
     await expect(campaignTable).toBeVisible();
+    // The table is measured with its campaigns, not with the loading rows.
+    await expect(
+      page.getByRole("button", { name: "Открыть кампанию", exact: true }).first()
+    ).toBeVisible();
     if (width === 1024) {
       const scrolling = await campaignTable.locator("..").evaluate((el) => {
         const overflows = el.scrollWidth > el.clientWidth;
@@ -22,18 +26,21 @@ for (const width of [1440, 1024, 390]) {
     await page.screenshot({ path: `test-results/advertising-${width}-list.png`, fullPage: true });
     await page.getByRole("tab", { name: "Несопоставленные контакты", exact: true }).click();
     await expect(page.locator(".ad-unassigned")).toBeVisible();
-    await expect(
-      page.getByRole("combobox", { name: "Кампания для сопоставления UTM", exact: true })
-    ).toBeVisible();
+    // The campaign is chosen in the dialog of a contact, not ahead of it in the toolbar.
+    await page.getByRole("button", { name: "Отнести к кампании", exact: true }).first().click();
+    const assign = page.getByRole("dialog");
+    await expect(assign.getByRole("button", { name: "Отнести", exact: true })).toBeDisabled();
+    await assign.getByRole("combobox", { name: "Кампания", exact: true }).click();
+    await page.getByRole("option").first().click();
+    await expect(assign.getByRole("button", { name: "Отнести", exact: true })).toBeEnabled();
+    await assign.getByRole("button", { name: "Отмена", exact: true }).click();
     await page.getByRole("tab", { name: "Кампании", exact: true }).click();
-    const dateTrigger = page.getByRole("button", { name: "Кампании созданы с (UTC)", exact: true });
+    const dateTrigger = page.getByRole("button", { name: "Создана с (UTC)", exact: true });
     await dateTrigger.click();
     await expect(page.locator(".date-input-popover")).toBeVisible();
     await page.locator(".date-input-day:not([data-outside-month])").first().click();
     await page.keyboard.press("Escape");
-    await page
-      .getByRole("button", { name: "Очистить дату: Кампании созданы с (UTC)", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Очистить дату: Создана с (UTC)", exact: true }).click();
     await expect(dateTrigger).toBeFocused();
     await page.locator('[data-admin-action="create-ad"]').click();
     const createDialog = page.getByRole("dialog");
@@ -143,4 +150,35 @@ test("CSV preview can be confirmed and reverted without changing contacts", asyn
     .getByRole("button", { name: "Отменить импорт", exact: true })
     .click();
   await expect(workspace.getByRole("alert")).toHaveCount(0);
+});
+
+test("campaign filters open from a button on phones and leave the contacts in sight", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo/runtime/admin/ads?theme_preview=dark");
+  await page.getByRole("button", { name: "Открыть кампанию", exact: true }).first().click();
+  const workspace = page.locator(".ad-workspace");
+  await workspace.getByRole("tab", { name: "Контакты и покупки", exact: true }).click();
+  await expect(workspace.locator(".admin-user-cell").first()).toBeInViewport();
+
+  const dialog = page.getByRole("dialog", { name: "Фильтры", exact: true });
+  const channel = dialog.getByRole("combobox", { name: "Канал", exact: true });
+  await workspace.getByRole("button", { name: "Фильтры", exact: true }).click();
+  await channel.click();
+  await page.getByRole("option", { name: "Веб", exact: true }).click();
+  // Closing without applying forgets the choice.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await workspace.getByRole("button", { name: "Фильтры", exact: true }).click();
+  await expect(channel).toHaveText(/Все/);
+  await channel.click();
+  await page.getByRole("option", { name: "Веб", exact: true }).click();
+  await dialog.getByRole("button", { name: "Применить", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await workspace.getByRole("button", { name: "Фильтры (1)", exact: true }).click();
+  await expect(channel).toHaveText(/Веб/);
+  await dialog.getByRole("button", { name: "Сбросить фильтры", exact: true }).click();
+  await expect(workspace.getByRole("button", { name: "Фильтры", exact: true })).toBeVisible();
 });

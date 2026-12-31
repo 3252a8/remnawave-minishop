@@ -210,6 +210,7 @@
     padding: 6px 12px;
     border: 1px solid var(--admin-border);
     border-radius: 999px;
+    border-radius: calc(0.5lh + 7px);
     background: var(--admin-bg);
     color: var(--admin-text);
     font: inherit;

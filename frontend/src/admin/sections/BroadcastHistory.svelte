@@ -100,7 +100,7 @@
   const sortedHistory = $derived(sortAdminRows(history, historySort, historySortColumns));
   const historyRows = $derived(historyTable.rows as BroadcastHistoryItem[]);
   const historyTableLayout = {
-    columnWidths: ["6%", "180px", "auto", "13%", "15%", "17%", "15%"],
+    columnWidths: ["64px", "172px", "auto", "126px", "112px", "140px", "132px"],
     minWidth: "960px",
   };
   const historyHeaders = $derived([
@@ -288,6 +288,8 @@
   }
 
   function progressText(item: BroadcastHistoryItem): string {
+    // Before the first delivery there is nothing to measure: "0/0 · 0%" reads as a failure.
+    if (!item.totalDeliveries) return "—";
     return `${completedDeliveries(item)}/${item.totalDeliveries} · ${progress(item)}%`;
   }
 
@@ -428,9 +430,9 @@
                   ></td
                 >
                 <td
-                  class="broadcast-history-message-preview"
+                  class="broadcast-history-message-preview admin-cell-wide"
                   data-label={at("broadcast_label_text", {}, "Message Text")}
-                  title={messagePreview(item)}>{messagePreview(item)}</td
+                  title={messagePreview(item)}><span>{messagePreview(item)}</span></td
                 >
                 <td data-label={at("broadcast_label_audience", {}, "Audience")}
                   >{targetLabel(item)}</td
@@ -731,16 +733,20 @@
     outline: 2px solid var(--admin-ring);
     outline-offset: -2px;
   }
-  .broadcast-history-message-preview {
+  .broadcast-history-message-preview > span {
+    display: -webkit-box;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
   }
   .broadcast-status,
   .broadcast-language-chip {
     display: inline-flex;
     width: fit-content;
     border-radius: 999px;
+    border-radius: calc(0.5lh + 4px);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.02em;

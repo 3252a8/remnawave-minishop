@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from bot.app.web.admin_api_impl import payments
 from db.base import Base
-from db.models import Payment, User
+from db.models import Payment, User, UserTelegramAvatar
+
+TABLES = [User.__table__, Payment.__table__, UserTelegramAvatar.__table__]
 
 
 @pytest.mark.parametrize(
@@ -44,7 +46,7 @@ def test_payments_search_filters_total_before_pagination(
     monkeypatch, search: str, expected_total: int
 ) -> None:
     engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine, tables=[User.__table__, Payment.__table__])
+    Base.metadata.create_all(engine, tables=TABLES)
     with Session(engine) as session:
         session.add_all(
             [
@@ -82,6 +84,7 @@ def test_payments_search_filters_total_before_pagination(
         session.commit()
         async_session = AsyncMock(spec=AsyncSession)
         async_session.execute.side_effect = session.execute
+        async_session.scalars.side_effect = session.scalars
         context = AsyncMock()
         context.__aenter__.return_value = async_session
         monkeypatch.setattr(
@@ -122,7 +125,7 @@ def test_payments_search_matches_full_and_prefix_transaction_id(
     monkeypatch, search: str, expected_ids: list[int]
 ) -> None:
     engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine, tables=[User.__table__, Payment.__table__])
+    Base.metadata.create_all(engine, tables=TABLES)
     try:
         with Session(engine) as session:
             session.add_all(
@@ -158,6 +161,7 @@ def test_payments_search_matches_full_and_prefix_transaction_id(
             session.commit()
             async_session = AsyncMock(spec=AsyncSession)
             async_session.execute.side_effect = session.execute
+            async_session.scalars.side_effect = session.scalars
             context = AsyncMock()
             context.__aenter__.return_value = async_session
             monkeypatch.setattr(

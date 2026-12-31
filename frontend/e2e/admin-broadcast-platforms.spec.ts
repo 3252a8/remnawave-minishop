@@ -22,7 +22,7 @@ for (const width of [1440, 390]) {
     await expect(trigger).toContainText(label.trim());
     const message = "Обновление клиента для iOS";
     await page.locator(".ProseMirror").fill(message);
-    await page.getByRole("button", { name: "Поставить в очередь" }).click();
+    await page.getByRole("button", { name: "Отправить рассылку" }).click();
     const row = page.locator(".broadcast-history-row").filter({ hasText: message });
     await expect(row).toContainText("iOS");
     await row.click();

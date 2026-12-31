@@ -157,6 +157,7 @@
 }
 
 .admin-nav-item .admin-badge.admin-badge-danger {
+  border-radius: 999px;
   display: inline-grid;
   box-sizing: border-box;
   --numeric-badge-optical-y: 0.5px;
@@ -352,22 +353,6 @@
   font-size: 12px;
 }
 
-.admin-header-count {
-  display: inline-grid;
-  min-width: 20px;
-  height: 20px;
-  place-items: center;
-  padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--admin-border) 80%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--admin-muted) 8%, transparent);
-  color: var(--admin-muted);
-  font-size: 10px;
-  font-weight: 650;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
 .admin-header-actions,
 .admin-header-changes {
   display: flex;
@@ -529,6 +514,11 @@ button.admin-config-alert-row {
 
 .admin-config-alert-row[aria-expanded="true"] svg {
   transform: rotate(90deg);
+}
+
+/* Inside a red banner a warning keeps its own colour, so the errors stand out. */
+.admin-config-alert-warning {
+  color: var(--warning-text);
 }
 
 .admin-config-alert-dot {
@@ -815,19 +805,6 @@ button.admin-config-alert-row {
   .admin-revenue-panel__body {
     grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
     gap: 22px;
-  }
-}
-
-.admin-revenue-kpis {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  min-width: 0;
-}
-
-@media (min-width: 520px) {
-  .admin-revenue-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1366,7 +1343,7 @@ button.admin-config-alert-row {
 }
 
 .admin-chart-tooltip-lane--with-detail {
-  height: 90px;
+  height: 88px;
 }
 
 .admin-chart-tooltip-breakdown {
@@ -1678,9 +1655,10 @@ button.admin-config-alert-row {
 /* Phones: the page already scrolls, so the node list does not get a second
    240px scroller, and the tiles drop one nested frame to keep two columns. */
 @media (max-width: 720px) {
-  /* ScrollArea sets max-height inline. */
+  /* ScrollArea sets max-height inline; without a scrollbar it needs no gutter. */
   .admin-panel-dash-nodes-scroll {
     max-height: none !important;
+    padding-right: 0;
   }
 
   .admin-panel-dash-tiles {
@@ -3211,7 +3189,6 @@ button.admin-config-alert-row {
   grid-template-columns: minmax(220px, 1fr) auto;
   gap: 12px;
   align-items: center;
-  margin-bottom: 10px;
 }
 
 .admin-translations-search {
@@ -3242,7 +3219,7 @@ button.admin-config-alert-row {
 }
 
 .admin-translations-path {
-  margin: 0 0 12px;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
@@ -3308,7 +3285,7 @@ button.admin-config-alert-row {
   min-height: 30px;
   padding: 5px 8px;
   border: 1px solid var(--admin-border);
-  border-radius: 999px;
+  border-radius: 15px;
   background: var(--admin-bg);
   color: var(--admin-text);
   font-size: 11px;
@@ -3337,18 +3314,23 @@ button.admin-config-alert-row {
   align-items: center;
 }
 
+.admin-translations-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
 .admin-translations-audience-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0 0 12px;
 }
 
 .admin-translations-audience-tabs button {
   min-height: 32px;
   padding: 7px 10px;
   border: 1px solid var(--admin-border);
-  border-radius: 999px;
+  border-radius: 16px;
   background: transparent;
   color: var(--admin-muted);
   font-size: 12px;
@@ -3370,7 +3352,10 @@ button.admin-config-alert-row {
 .admin-translations-audience-section {
   display: grid;
   gap: 10px;
-  margin-top: 12px;
+}
+
+.admin-translations-audience-section + .admin-translations-audience-section {
+  margin-top: 16px;
 }
 
 .admin-translations-audience-head {
@@ -3772,45 +3757,6 @@ button.admin-config-alert-row {
   margin-top: 4px;
 }
 
-.admin-payment-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.admin-payment-stat {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 2px 8px;
-  align-items: center;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--admin-border);
-  background: var(--admin-surface);
-}
-
-.admin-payment-stat > svg {
-  grid-row: span 2;
-  color: var(--admin-muted);
-}
-
-.admin-payment-stat span {
-  color: var(--admin-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.admin-payment-stat strong {
-  min-width: 0;
-  color: var(--admin-text);
-  font-size: 13px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
 .admin-payment-panel {
   display: grid;
   gap: 10px;
@@ -4131,9 +4077,8 @@ button.admin-config-alert-row {
   white-space: nowrap;
 }
 
-.admin-currency-input {
-  width: 96px;
-  text-transform: uppercase;
+.admin-currency-select {
+  width: 120px;
 }
 
 .admin-provider-summary {
@@ -4865,9 +4810,15 @@ button.admin-config-alert-row {
     justify-content: flex-start;
   }
 
+  .admin-provider-currency-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
   .admin-provider-currency {
     align-items: flex-start;
     flex-direction: column;
+    justify-content: space-between;
   }
 
   .admin-provider-currency-main strong,
@@ -4898,18 +4849,12 @@ button.admin-config-alert-row {
     gap: 4px;
   }
 
-  .admin-tariff-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .admin-tariff-actions .admin-btn {
-    width: 100%;
-    min-width: 0;
+    flex: 1 1 auto;
   }
 
   .admin-tariff-actions .admin-btn[aria-label] {
-    width: 100%;
+    flex: 0 0 auto;
   }
 
   /* (legacy three-row user-row layout removed in favour of the compact
@@ -5052,9 +4997,9 @@ button.admin-config-alert-row {
     overflow: visible;
   }
 
-  /* Mobile: each row becomes a self-contained card with an aligned
-     label/value grid, so dense listings stay readable and structured on
-     narrow screens. Compact placeholders and virtual spacers have their own layout. */
+  /* Mobile: each row becomes a self-contained card with two fields in a line,
+     the label above its value, so a record takes half the height of a single
+     label/value column. A field left alone in its line takes all of it. Compact placeholders and virtual spacers have their own layout. */
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows),
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody {
     display: block;
@@ -5063,12 +5008,14 @@ button.admin-config-alert-row {
   }
 
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody tr:not(.admin-virtual-spacer) {
-    display: block;
-    padding: 12px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px;
     margin-bottom: 10px;
     border: 1px solid var(--admin-border);
     border-radius: 12px;
-    background: var(--admin-surface-2);
+    background: var(--admin-surface);
   }
 
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows)
@@ -5077,14 +5024,25 @@ button.admin-config-alert-row {
     margin-bottom: 0;
   }
 
+  /* Each field sits on its own backing, so a label reads with the value under it. */
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td {
     display: grid;
-    grid-template-columns: minmax(84px, 38%) minmax(0, 1fr);
-    align-items: baseline;
-    gap: 2px 12px;
-    padding: 5px 0;
+    flex: 1 1 calc(50% - 3px);
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    max-width: none;
+    padding: 7px 10px;
     border: 0;
+    border-radius: 8px;
+    background: var(--admin-surface-2);
     overflow-wrap: anywhere;
+  }
+
+  /* Long text reads across the whole card. */
+  .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td.admin-cell-wide {
+    flex-basis: 100%;
   }
 
   /* Sentence-case labels: upper-case with tracking wrapped to two lines in the
@@ -5103,20 +5061,12 @@ button.admin-config-alert-row {
     display: none;
   }
 
-  /* Every value element stays in the value column: a cell with two children
-     (amount + currency, method + phone) would otherwise place the second one
-     under the label. */
-  .admin-table:not(.admin-table-skeleton--fixed-mobile-rows)
-    tbody
-    td[data-label]:not([data-label=""])
-    > * {
-    grid-column: 2;
-  }
-
-  /* A badge is an inline pill, but as a direct grid item in the value column it
-     would stretch to the full track width and stop reading as a pill. */
+  /* A badge is an inline pill, but as a direct grid item it would stretch to
+     the full track width and stop reading as a pill. */
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td > .admin-badge {
     justify-self: start;
+    max-width: 100%;
+    white-space: normal;
   }
 
   /* Column widths belong to the desktop table. Kept here, the 80px id column
@@ -5131,6 +5081,9 @@ button.admin-config-alert-row {
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td:not([data-label]),
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td[data-label=""] {
     display: block;
+    flex-basis: 100%;
+    padding: 2px 4px;
+    background: none;
   }
 
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td:not([data-label])::before,
@@ -5139,12 +5092,13 @@ button.admin-config-alert-row {
   }
 
   /* The primary entity cell (user/order/etc.) leads the card at full width
-     without a label prefix, separated from the detail rows below it. */
+     without a label prefix, even when the desktop table starts with an id. */
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td.admin-cell-primary {
     display: block;
-    margin-bottom: 6px;
-    padding: 0 0 10px;
-    border-bottom: 1px solid var(--admin-border);
+    flex-basis: 100%;
+    order: -1;
+    padding: 2px 4px 6px;
+    background: none;
   }
 
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td.admin-cell-primary::before {
@@ -5155,11 +5109,13 @@ button.admin-config-alert-row {
   .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td.admin-cell-actions {
     display: flex;
     flex-wrap: wrap;
+    flex-basis: 100%;
     justify-content: flex-end;
     gap: 8px;
-    margin-top: 6px;
-    padding-top: 10px;
+    padding: 8px 0 0;
     border-top: 1px solid var(--admin-border);
+    border-radius: 0;
+    background: none;
     text-align: left;
   }
 
@@ -6233,7 +6189,7 @@ button.admin-config-alert-row {
   min-width: 0;
   padding: 6px 10px 6px 6px;
   border: 1px solid var(--admin-border);
-  border-radius: 999px;
+  border-radius: 18px;
   background: color-mix(in srgb, var(--admin-surface-2) 78%, transparent);
 }
 
@@ -6505,13 +6461,6 @@ button.admin-config-alert-row {
   gap: 14px;
   min-height: 0;
   width: 100%;
-}
-
-.support-admin-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  min-width: 0;
 }
 
 .support-admin-workspace {
@@ -6790,10 +6739,6 @@ button.admin-config-alert-row {
 }
 
 @media (max-width: 640px) {
-  .support-admin-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .support-admin-detail .support-ticket-header {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -6910,6 +6855,14 @@ button.admin-config-alert-row {
   color: var(--accent-readable, color-mix(in srgb, var(--accent) 78%, white));
 }
 
+.support-tab-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--warning);
+}
+
 .support-admin-list-panel .support-inbox-list {
   min-height: 0;
   height: 100%;
@@ -6921,7 +6874,7 @@ button.admin-config-alert-row {
   display: grid;
   align-content: start;
   gap: 8px;
-  padding-right: 4px;
+  padding-right: 0;
 }
 
 .support-admin-list-panel > .admin-empty {
@@ -7097,11 +7050,6 @@ button.admin-config-alert-row {
 }
 
 @media (max-width: 720px) {
-  .support-admin-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-
   .support-admin-list-panel {
     padding: 12px;
   }
@@ -7184,7 +7132,7 @@ button.admin-config-alert-row {
 
 .support-ticket-dialog {
   display: grid;
-  grid-template-rows: auto;
+  grid-template-rows: auto 1fr;
   gap: 10px;
   width: min(940px, calc(100vw - 24px));
   max-height: none;
@@ -7338,12 +7286,11 @@ button.admin-config-alert-row {
 }
 
 .support-ticket-dialog .support-user-context-actions .admin-btn {
-  width: 30px;
-  min-width: 30px;
+  width: auto;
   height: 30px;
   min-height: 30px;
   border-radius: 7px;
-  padding: 0;
+  padding: 0 10px;
   white-space: nowrap;
 }
 
@@ -7733,10 +7680,6 @@ button.admin-config-alert-row {
 
 /* Promo section */
 
-.admin-promo-kind-tabs {
-  margin-bottom: 12px;
-}
-
 .admin-promo-owner {
   display: flex;
   align-items: center;
@@ -7773,7 +7716,7 @@ button.admin-config-alert-row {
   min-height: 32px;
 }
 
-/* One 32px row: icon actions, the on/off toggle and delete share a size. */
+/* One 32px row: icon actions, the on/off switch and delete. */
 .admin-table td.admin-cell-actions .admin-promo-actions > .admin-btn {
   flex: 0 0 auto;
   height: 32px;
@@ -7801,16 +7744,8 @@ button.admin-config-alert-row {
   color: var(--admin-text);
 }
 
-.admin-table td.admin-cell-actions .admin-promo-actions > .admin-promo-toggle-btn {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 0 10px;
-}
-
-.admin-promo-toggle-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.admin-promo-actions > .admin-switch-root {
+  margin-inline: 6px;
 }
 
 .dialog-card.admin-dialog.admin-promo-dialog {

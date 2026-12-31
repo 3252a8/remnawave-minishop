@@ -7,6 +7,7 @@ import {
 } from "../../webapp/publicApi";
 import type { components } from "../../api/openapi.generated";
 import { createAdminPerfSpan } from "../adminPerfMarks";
+import type { LogEventGroup } from "../logEvents";
 import { fetchAdminQuery, type AdminQueryClient, type AdminQueryKey } from "./adminQueryCache";
 import { defineRawStateProperty } from "./rawStateProperty";
 
@@ -19,12 +20,12 @@ type ToastFn = (message: string) => void;
 type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 type LogEntry = components["schemas"]["LogOut"];
 type LogsResponse = GetResponse<"/api/admin/logs">;
-type LogsQueryKey = readonly [string, string, { page: number; filter: string; sort: string }];
 type LogsState = {
   logs: LogEntry[];
   logsTotal: number;
   logsPage: number;
-  logsUserFilter: string;
+  logsSearch: string;
+  logsGroup: LogEventGroup | "";
   logsSort: string;
   logsLoading: boolean;
   logsError: string;
@@ -38,7 +39,8 @@ type LogsStoreOptions = {
 export type LogsStore = LogsState & {
   loadLogs: (options?: { refresh?: boolean }) => Promise<void>;
   setPage: (page: number) => void;
-  setFilter: (filter: string) => void;
+  setSearch: (search: string) => void;
+  setGroup: (group: LogEventGroup | "") => void;
   setSort: (sort: string) => void;
 };
 
@@ -65,7 +67,8 @@ export function createLogsStore({
   const state = $state<Omit<LogsState, "logs">>({
     logsTotal: 0,
     logsPage: 0,
-    logsUserFilter: "",
+    logsSearch: "",
+    logsGroup: "",
     logsSort: "date_desc",
     logsLoading: false,
     logsError: "",
@@ -80,28 +83,18 @@ export function createLogsStore({
 
   let requestSeq = 0;
 
-  function logsQueryKey(page: number, filter: string, sort: string): LogsQueryKey {
-    return [LOGS_QUERY_KEY[0], LOGS_QUERY_KEY[1], { page, filter, sort }];
-  }
-
-  function logsPath(
-    page: number,
-    filter: string,
-    sort: string
-  ): ReturnType<typeof buildAdminLogsPath> {
-    const params = new URLSearchParams({
-      page: String(page),
+  function listParams(): Record<string, string> {
+    return {
+      page: String(state.logsPage),
       page_size: String(LOGS_PAGE_SIZE),
-      sort,
-    });
-    if (filter) {
-      params.set("user_id", filter);
-    }
-    return buildAdminLogsPath(params);
+      sort: state.logsSort,
+      ...(state.logsSearch ? { search: state.logsSearch } : {}),
+      ...(state.logsGroup ? { group: state.logsGroup } : {}),
+    };
   }
 
-  async function requestLogs(page: number, filter: string, sort: string): Promise<LogsResponse> {
-    const data = await api(logsPath(page, filter, sort));
+  async function requestLogs(params: Record<string, string>): Promise<LogsResponse> {
+    const data = await api(buildAdminLogsPath(new URLSearchParams(params)));
     if (!isOkResponse(data)) {
       throw new AdminLogsError(adminLoadErrorMessage(data, at), data);
     }
@@ -112,30 +105,19 @@ export function createLogsStore({
     return adminLoadErrorMessage(error, at);
   }
 
-  async function queryLogs(
-    page: number,
-    filter: string,
-    sort: string,
-    refresh: boolean
-  ): Promise<LogsResponse> {
-    return fetchAdminQuery({
-      queryClient,
-      queryKey: logsQueryKey(page, filter, sort) satisfies AdminQueryKey,
-      queryFn: () => requestLogs(page, filter, sort),
-      refresh,
-    });
-  }
-
   async function loadLogs({ refresh = false }: { refresh?: boolean } = {}): Promise<void> {
     const seq = ++requestSeq;
     const perf = createAdminPerfSpan("logs");
     state.logsLoading = true;
-    const currentPage = state.logsPage;
-    const filter = state.logsUserFilter.trim();
-    const sort = state.logsSort;
+    const params = listParams();
 
     try {
-      const data = await queryLogs(currentPage, filter, sort, refresh);
+      const data = await fetchAdminQuery({
+        queryClient,
+        queryKey: [...LOGS_QUERY_KEY, params] satisfies AdminQueryKey,
+        queryFn: () => requestLogs(params),
+        refresh,
+      });
       perf.apiResponse();
       if (seq === requestSeq) {
         logs = data.logs || [];
@@ -162,8 +144,14 @@ export function createLogsStore({
     void loadLogs();
   }
 
-  function setFilter(filter: string): void {
-    state.logsUserFilter = filter;
+  function setSearch(search: string): void {
+    state.logsSearch = search.trim();
+    setPage(0);
+  }
+
+  function setGroup(group: LogEventGroup | ""): void {
+    state.logsGroup = group;
+    setPage(0);
   }
 
   function setSort(sort: string): void {
@@ -175,7 +163,8 @@ export function createLogsStore({
   return Object.assign(store, {
     loadLogs,
     setPage,
-    setFilter,
+    setSearch,
+    setGroup,
     setSort,
   });
 }

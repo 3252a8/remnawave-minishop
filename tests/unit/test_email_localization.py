@@ -429,10 +429,10 @@ def test_support_email_templates_use_russian_copy_for_russian_recipients():
     subjects = [content.subject for content in _all_rendered_email_variants("ru")[-4:]]
 
     assert subjects == [
-        "Новый тикет поддержки #42",
-        "Новый ответ пользователя в тикете #42",
-        "Новый ответ по тикету #42",
-        "Тикет #42 закрыт",
+        "Новое обращение в поддержку #42",
+        "Новый ответ пользователя в обращении #42",
+        "Новый ответ по обращению #42",
+        "Обращение #42 закрыто",
     ]
 
 

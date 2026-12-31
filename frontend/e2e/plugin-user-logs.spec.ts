@@ -54,12 +54,17 @@ for (const width of [1280, 390]) {
       const card = page.locator(".admin-user-detail-page");
       await card.getByRole("tab", { name: copy.admin_user_tab_logs, exact: true }).click();
       const logs = card.locator(".admin-user-logs-tab");
-      const plugin = logs.locator("tbody tr").filter({ hasText: "plugin:sample:sample.completed" });
-      await expect(plugin).toContainText(copy.admin_user_logs_plugin_event);
+      const plugin = logs.locator("tbody tr").filter({ hasText: "sample.completed" });
+      await expect(plugin).toContainText(
+        copy.admin_log_event_plugin
+          .replace("{name}", "sample")
+          .replace("{event}", "sample.completed")
+      );
+      await expect(plugin.getByTitle("plugin:sample:sample.completed")).toBeVisible();
       await expect(plugin).toContainText("Completed");
       await expect(logs.locator("tbody tr")).toHaveCount(3);
-      await expect(logs).toContainText("command:/start");
-      await expect(logs).toContainText("webapp:payment_create");
+      await expect(logs).toContainText(copy.admin_log_event_command.replace("{name}", "/start"));
+      await expect(logs).toContainText(copy.admin_log_event_webapp_payment_create);
       expect(
         await card.evaluate((element) => element.scrollWidth - element.clientWidth)
       ).toBeLessThanOrEqual(1);

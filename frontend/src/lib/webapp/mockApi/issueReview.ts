@@ -7,6 +7,7 @@ import { adminDemoBalance } from "./balance.js";
 import type { components } from "../../api/openapi.generated.js";
 import { INSTALL_GUIDES_CONFIG } from "../previewMock/installGuidesConfig.js";
 import { installAppId } from "../installTargets.js";
+import { demoUserBrief } from "./adminLists";
 import { localizedInstallValue } from "../installGuideRuntime.js";
 
 let reviewSourceRemoved = false;
@@ -32,6 +33,10 @@ function sharedPromoActivations(): components["schemas"]["PromoActivationOut"][]
       reviewMergedTarget !== null || index === 1
         ? target?.minishop_id || null
         : "ms_1234567890abcdef1234567890abcdef",
+    user:
+      reviewMergedTarget !== null || index === 1
+        ? (demoUserBrief(target?.user_id) as components["schemas"]["AdminUserBriefOut"])
+        : null,
     telegram_id: null,
     activated_at: index === 0 ? "2030-04-12T12:00:00Z" : "2030-04-10T12:00:00Z",
     bonus_days: 7,

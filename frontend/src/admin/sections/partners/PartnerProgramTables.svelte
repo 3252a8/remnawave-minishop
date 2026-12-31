@@ -49,6 +49,7 @@
     onOpenPartner,
     onOpenApplication,
     onOpenWithdrawal,
+    openPartnerById,
     onOpenUserCard,
     onPartnerQueryChange,
   }: {
@@ -64,14 +65,11 @@
     onOpenPartner: (partner: Partner) => void;
     onOpenApplication: (application: Application) => void;
     onOpenWithdrawal: (withdrawal: Withdrawal) => void;
+    /** Opens a partner who may not be on the loaded page of the partner list. */
+    openPartnerById: (partnerId: string) => void;
     onOpenUserCard: (userId: number) => void;
     onPartnerQueryChange: (query: AdminPartnerListQuery) => Promise<void>;
   } = $props();
-
-  function openPartnerById(partnerId: string): void {
-    const target = partners.find((partner) => partner.id === partnerId);
-    if (target) onOpenPartner(target);
-  }
 
   const openPartnerLabel = $derived(at("partners_open_partner_card", {}, "Open partner card"));
   const openUserLabel = $derived(at("partners_open_user_card", {}, "Open user card"));
@@ -381,10 +379,8 @@
       <AdminPagination
         page={partnerPage}
         pageCount={partnerPageCount}
-        total={partnerTotal}
         pageLabel={paginationLabels.page}
         ofLabel={paginationLabels.of}
-        totalLabel={paginationLabels.total}
         jumpLabel={paginationLabels.page}
         jumpAriaLabel={paginationLabels.jump}
         goLabel={paginationLabels.go}
@@ -527,7 +523,7 @@
               />
             </td>
             <td
-              class="admin-cell-wrap"
+              class="admin-cell-wrap admin-cell-wide"
               data-label={at("partners_application_message", {}, "Application message")}
               >{at(application.messageKey, {}, application.messageKey)}</td
             >
@@ -566,10 +562,8 @@
       <AdminPagination
         page={applicationPage}
         pageCount={applicationPageCount}
-        total={filteredApplications.length}
         pageLabel={paginationLabels.page}
         ofLabel={paginationLabels.of}
-        totalLabel={paginationLabels.total}
         jumpLabel={paginationLabels.page}
         jumpAriaLabel={paginationLabels.jump}
         goLabel={paginationLabels.go}
@@ -756,10 +750,8 @@
       <AdminPagination
         page={withdrawalPage}
         pageCount={withdrawalPageCount}
-        total={filteredWithdrawals.length}
         pageLabel={paginationLabels.page}
         ofLabel={paginationLabels.of}
-        totalLabel={paginationLabels.total}
         jumpLabel={paginationLabels.page}
         jumpAriaLabel={paginationLabels.jump}
         goLabel={paginationLabels.go}

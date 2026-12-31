@@ -12,12 +12,16 @@ describe("logsStore sorting", () => {
       page_size: 50,
     });
     const store = createLogsStore({ api: api as never });
-    store.setFilter("42");
+    store.setSearch(" @alice ");
+    store.setGroup("payments");
+    store.setPage(3);
 
     store.setSort("event_desc");
 
     await vi.waitFor(() =>
-      expect(api).toHaveBeenCalledWith("/admin/logs?page=0&page_size=50&sort=event_desc&user_id=42")
+      expect(api).toHaveBeenLastCalledWith(
+        "/admin/logs?page=0&page_size=50&sort=event_desc&search=%40alice&group=payments"
+      )
     );
     expect(store.logsPage).toBe(0);
     expect(store.logsSort).toBe("event_desc");

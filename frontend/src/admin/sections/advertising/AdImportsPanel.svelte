@@ -268,7 +268,7 @@
     </AdminSettingsGroup>
   {/if}
 
-  <AdminSettingsGroup title={at("ads_import_history")}>
+  <AdminSettingsGroup mobileFlat title={at("ads_import_history")}>
     {#if data.imports.length}
       <AdminTable layout="fixed" class="admin-table-compact" aria-label={at("ads_import_history")}>
         <thead>
@@ -337,7 +337,12 @@
     {/if}
   </AdminSettingsGroup>
 
-  <AdminSettingsGroup title={at("ads_matching")} description={at("ads_matching_hint")}>
+  <AdminSettingsGroup
+    mobileFlat
+    title={at("ads_matching")}
+    help={at("ads_matching_hint")}
+    helpLabel={at("period_rewards_help", { topic: at("ads_matching") })}
+  >
     <AdminFormGrid columns={2}>
       <AdminField label={at("ads_bot_id")}
         ><Input bind:value={botId} aria-label={at("ads_bot_id")} /></AdminField

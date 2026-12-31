@@ -823,6 +823,7 @@
     padding: 3px 8px;
     border: 1px solid var(--admin-border);
     border-radius: 999px;
+    border-radius: calc(0.5lh + 4px);
     color: var(--admin-muted);
     background: var(--admin-surface-2);
     font: inherit;

@@ -815,6 +815,7 @@
           {statusLabel}
           onPartnerSort={(sort) => void updateTopPartnerSort(sort)}
           onOpenPartner={openPartner}
+          {openPartnerById}
           onOpenWithdrawal={openWithdrawal}
           onViewPartners={() => navigate("partners")}
           onViewWithdrawals={() => navigate("withdrawals")}
@@ -863,6 +864,7 @@
       onOpenPartner={openPartner}
       onOpenApplication={openApplication}
       onOpenWithdrawal={openWithdrawal}
+      {openPartnerById}
       onPartnerQueryChange={updatePartnerQuery}
       {onOpenUserCard}
     />

@@ -47,7 +47,7 @@ def test_support_ticket_closed_email_uses_user_language():
         ticket_url="https://app.example.com/support/7",
     )
 
-    assert content.subject == "Тикет #7 закрыт"
+    assert content.subject == "Обращение #7 закрыто"
     assert '<html lang="ru"' in content.html
     assert "Ticket #7 was closed" not in content.text
     assert "Тема: Проблема с подключением" in content.text
@@ -70,7 +70,7 @@ def test_support_admin_email_localizes_snapshot_rows_for_recipient():
         ticket_url="https://app.example.com/admin/support/11",
     )
 
-    assert content.subject == "Новый тикет поддержки #11"
+    assert content.subject == "Новое обращение в поддержку #11"
     assert "Тариф: Стандарт" in content.text
     assert "Осталось: 3 д. 2 ч." in content.text
     assert "Tariff: Standard" not in content.text
@@ -907,7 +907,7 @@ def test_notify_support_admin_new_ticket_delivers_telegram_and_email():
     assert "Новое обращение от поддержки #55" in text
     assert "<b>Тема:</b> Check &lt;config&gt; &amp; renewal" in text
     assert "<b>Please update your app</b>" in text
-    assert [row[0].text for row in markup.inline_keyboard] == ["Open shop", "Открыть тикет"]
+    assert [row[0].text for row in markup.inline_keyboard] == ["Open shop", "Открыть обращение"]
     assert len(sent_emails) == 1
     assert sent_emails[0][0] == "alice@example.com"
     assert sent_emails[0][1].subject == "Новое обращение от поддержки #55"

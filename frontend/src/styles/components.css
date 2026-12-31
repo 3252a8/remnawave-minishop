@@ -159,7 +159,9 @@
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
+  /* The corners of a one-line pill, also when the text takes two lines. */
   border-radius: 999px;
+  border-radius: calc(0.5lh + 5px);
   font-size: 12px;
   font-weight: 600;
   line-height: 1;

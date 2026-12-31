@@ -4,8 +4,8 @@
     AdminBadge,
     AdminButton,
     AdminEmptyState,
-    AdminEntityLink,
     AdminPagination,
+    AdminPersonCell,
     AdminTable,
     AdminSortableHeader,
     AdminSelect,
@@ -15,7 +15,6 @@
   import CopyLinkField from "$components/patterns/CopyLinkField.svelte";
   import Input from "$components/ui/input.svelte";
   import { Gift, RefreshCw } from "$components/ui/icons.js";
-  import { compactUserId } from "$lib/admin/format";
   import { unwrap, buildAdminGiftPath, type ApiClient } from "$lib/webapp/publicApi.js";
   import type { components } from "$lib/api/openapi.generated.js";
   import PaymentProviderCell from "$components/patterns/admin/PaymentProviderCell.svelte";
@@ -23,6 +22,7 @@
   import GiftCreateDialog from "./GiftCreateDialog.svelte";
   import GiftRevokeDialog from "./GiftRevokeDialog.svelte";
   import { canRevokePaidGift } from "$lib/admin/giftRevoke.js";
+  import { userSecondaryName } from "$lib/admin/users";
   import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   type AdminGift = components["schemas"]["AdminGiftView"];
   let {
@@ -237,19 +237,15 @@
             <tr>
               <td>{@render giftLink(gift)}</td>
               <td
-                >{@render userLink(
-                  gift.purchaser_id,
-                  gift.purchaser_label,
-                  gift.purchaser_minishop_id
-                )}{#if gift.provider === "admin_gift"}<small>{at("gifts_created_by")}</small
+                >{@render person(gift, "purchaser")}{#if gift.provider === "admin_gift"}<small
+                    >{at("gifts_created_by")}</small
                   >{/if}</td
               >
               <td
-                >{#if gift.recipient_id}{@render userLink(
-                    gift.recipient_id,
-                    gift.recipient_label,
-                    gift.recipient_minishop_id
-                  )}{:else}<span class="gift-secondary">{at("gifts_not_claimed")}</span>{/if}</td
+                >{#if gift.recipient_id}{@render person(
+                    gift,
+                    "recipient"
+                  )}{:else}{@render nobodyYet()}{/if}</td
               >
               <td
                 ><strong>{gift.tariff_title || at("gifts_subscription")}</strong><small
@@ -294,18 +290,13 @@
             <div>
               <small
                 >{at(gift.provider === "admin_gift" ? "gifts_created_by" : "gifts_buyer")}</small
-              >{@render userLink(
-                gift.purchaser_id,
-                gift.purchaser_label,
-                gift.purchaser_minishop_id
-              )}
+              >{@render person(gift, "purchaser")}
             </div>
             <div>
-              <small>{at("gifts_recipient")}</small>{#if gift.recipient_id}{@render userLink(
-                  gift.recipient_id,
-                  gift.recipient_label,
-                  gift.recipient_minishop_id
-                )}{:else}<span class="gift-secondary">{at("gifts_not_claimed")}</span>{/if}
+              <small>{at("gifts_recipient")}</small>{#if gift.recipient_id}{@render person(
+                  gift,
+                  "recipient"
+                )}{:else}{@render nobodyYet()}{/if}
             </div>
           </div>
           <span class="gift-mobile-line gift-secondary"
@@ -341,25 +332,32 @@
   />
 </div>
 
-{#snippet userLink(id: number | null, label: string, minishopId: string | null, full = false)}
+{#snippet person(gift: AdminGift, side: "purchaser" | "recipient", full = false)}
+  {const id = $derived(gift[`${side}_id`])}
+  {const fullId = $derived(gift[`${side}_minishop_id`] || String(id))}
+  {#snippet wholeId()}
+    {#if userSecondaryName(gift[side])}
+      <span class="gift-secondary">{userSecondaryName(gift[side])}</span>
+    {/if}
+    <code class="gift-user-full-id">{fullId}</code>
+  {/snippet}
   {#if id}
-    {const identifier = $derived(minishopId || String(id))}
-    {const displayId = $derived(compactUserId(identifier))}
-    {const name = $derived(label && label !== identifier ? label : "")}
-    <span class={["gift-user-cell", { full }]}>
-      <AdminEntityLink
-        label={name || (full ? at("payments_open_user", {}, "Open user card") : displayId)}
-        idText={name && !full ? displayId : ""}
-        title={[at("payments_open_user", {}, "Open user card"), name, identifier]
-          .filter(Boolean)
-          .join(" · ")}
-        onclick={() => openUser(id)}
-      />
-      {#if full}<code class="gift-user-full-id">{identifier}</code>{/if}
-    </span>
+    <AdminPersonCell
+      user={gift[side]}
+      fallbackName={gift[`${side}_label`]}
+      fallbackId={fullId}
+      title={at("payments_open_user", {}, "Open user card")}
+      details={full ? wholeId : undefined}
+      onopen={() => openUser(id)}
+    />
   {:else}
     <span>—</span>
   {/if}
+{/snippet}
+
+<!-- The recipient's place keeps the shape it will have once the gift is activated. -->
+{#snippet nobodyYet()}
+  <AdminPersonCell vacant fallbackName={at("gifts_not_claimed")} />
 {/snippet}
 
 {#snippet giftLink(gift: AdminGift, withTariff = false)}
@@ -373,8 +371,9 @@
       onclick={() => openGift(gift)}><Gift size={14} /></AdminButton
     >
     <span
-      ><span class="gift-id">#{gift.gift_id}</span>{#if withTariff}
-        · <strong>{gift.tariff_title || at("gifts_subscription")}</strong>{/if}</span
+      ><span class="gift-id">#{gift.gift_id}</span>{#if withTariff}{" · "}<strong
+          >{gift.tariff_title || at("gifts_subscription")}</strong
+        >{/if}</span
     >
   </span>
 {/snippet}
@@ -438,7 +437,7 @@
     {/if}
     <div class="gift-modal-buyer">
       <span>{at(gift.provider === "admin_gift" ? "gifts_created_by" : "gifts_buyer")}</span
-      >{@render userLink(gift.purchaser_id, gift.purchaser_label, gift.purchaser_minishop_id, true)}
+      >{@render person(gift, "purchaser", true)}
       <div class="gift-payment-meta">
         {@render provider(gift)}<span class="gift-secondary">{fmtDate(gift.created_at)}</span>
       </div>
@@ -446,14 +445,11 @@
     <div class="gift-admin-details">
       <div>
         <small>{at("gifts_recipient", {}, "Recipient")}</small
-        >{#if gift.recipient_id}{@render userLink(
-            gift.recipient_id,
-            gift.recipient_label,
-            gift.recipient_minishop_id,
+        >{#if gift.recipient_id}{@render person(
+            gift,
+            "recipient",
             true
-          )}{:else}<span>{at("gifts_not_claimed", {}, "Not claimed yet")}</span>{/if}<span
-          >{fmtDate(gift.activated_at)}</span
-        >
+          )}{:else}{@render nobodyYet()}{/if}<span>{fmtDate(gift.activated_at)}</span>
       </div>
       <div>
         <small>{at("gifts_composition", {}, "Gift contents")}</small><span
@@ -540,6 +536,12 @@
   .gift-desktop {
     min-width: 0;
   }
+  /* Both people get the same room, however many gifts still have no recipient. */
+  @media (min-width: 1280px) {
+    .gift-desktop :global(.admin-user-cell) {
+      min-width: 156px;
+    }
+  }
   .gift-admin-link-block {
     display: grid;
     gap: 8px;
@@ -599,18 +601,6 @@
   }
   .gift-id-actions {
     gap: 2px;
-  }
-  .gift-user-cell {
-    display: block;
-    min-width: 0;
-    max-width: 100%;
-  }
-  .gift-user-cell :global(.admin-entity-link) {
-    max-width: 100%;
-  }
-  .gift-user-cell.full :global(.admin-entity-link-label) {
-    overflow-wrap: anywhere;
-    white-space: normal;
   }
   .gift-user-full-id {
     display: block;
@@ -708,13 +698,17 @@
     .gift-mobile-users {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
+      gap: 6px;
     }
+    /* The label shares a backing with the person under it, as in the other phone cards. */
     .gift-mobile-users > div {
       display: grid;
       align-content: start;
       gap: 4px;
       min-width: 0;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--admin-surface-2);
     }
     .gift-mobile-line {
       display: flex;

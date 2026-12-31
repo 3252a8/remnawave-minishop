@@ -9,8 +9,12 @@
     AdminSortableHeader,
     AdminTable,
     AdminTableSkeleton,
+    AdminUserCell,
   } from "$components/patterns/admin/index.js";
-  import { ExternalLink, Key, RefreshCw, Trash2, UserMinus } from "$components/ui/icons.js";
+  import { Key, RefreshCw, Trash2, UserMinus } from "$components/ui/icons.js";
+  import { adminAvatars } from "$lib/admin/userAvatars.svelte";
+  import { compactUserId } from "$lib/admin/format";
+  import { userInitials } from "$lib/admin/users";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type { DateFormatter, TranslateFn } from "./userDetailTypes";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
@@ -42,7 +46,7 @@
     userActionBusy?: boolean;
   };
 
-  const referralsTableLayout = { columnWidths: ["38%", "29%", "23%", "10%"], minWidth: "540px" };
+  const referralsTableLayout = { columnWidths: ["54%", "24%", "22%"], minWidth: "480px" };
   let {
     at,
     fmtDateShort = (value) => String(value ?? ""),
@@ -101,7 +105,6 @@
             at("user_col_user", {}, "User"),
             "ID",
             at("user_label_registration", {}, "Registration"),
-            "",
           ]}
           rows={5}
           rowHeight={60}
@@ -141,32 +144,26 @@
                 {at}
                 onSort={usersStore.setUserReferralsSort}
               />
-              <th></th>
             </tr>
           </thead>
           <tbody>
             {#each userReferralsRows as invitee (invitee.user_id)}
               <tr>
-                <td data-label={at("user_col_user", {}, "User")}>
-                  <span class="admin-referral-user-cell">
-                    <strong>{userDisplayName(invitee)}</strong>
-                    <small>{userSecondaryName(invitee)}</small>
-                  </span>
+                <td class="admin-cell-wide" data-label={at("user_col_user", {}, "User")}>
+                  <AdminUserCell
+                    name={userDisplayName(invitee)}
+                    secondary={userSecondaryName(invitee)}
+                    initials={userInitials(invitee)}
+                    avatarUrl={adminAvatars.url(invitee)}
+                    title={at("user_open_related", {}, "Open user card")}
+                    onopen={() => openRelatedUser(invitee)}
+                  />
                 </td>
-                <td class="admin-cell-mono" data-label="ID">{invitee.minishop_id || "—"}</td>
+                <td class="admin-cell-mono" data-label="ID" title={invitee.minishop_id}
+                  >{compactUserId(invitee.minishop_id || "—")}</td
+                >
                 <td data-label={at("user_label_registration", {}, "Registration")}>
                   {fmtDateShort(invitee.registration_date)}
-                </td>
-                <td class="admin-referral-user-actions">
-                  <AdminButton
-                    size="icon"
-                    variant="icon"
-                    title={at("user_open_related", {}, "Open user card")}
-                    aria-label={at("user_open_related", {}, "Open user card")}
-                    onclick={() => openRelatedUser(invitee)}
-                  >
-                    <ExternalLink size={14} />
-                  </AdminButton>
                 </td>
               </tr>
             {/each}

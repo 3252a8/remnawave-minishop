@@ -41,8 +41,19 @@ describe("paid payment outcomes", () => {
     for (const status of ["canceled", "cancelled", "pre_cancelled", "expired", "refunded"]) {
       expect(paymentStatusVariant(status)).toBe("muted");
     }
+    expect(paymentStatusVariant("reversed")).toBe("muted");
+    expect(paymentStatusVariant("waiting_for_capture")).toBe("warning");
     expect(paymentStatusVariant("PENDING")).toBe("warning");
     expect(paymentStatusVariant("failed")).toBe("danger");
     expect(paymentStatusVariant("failed_provider")).toBe("danger");
+  });
+
+  it("never shows a provider code for a known state", () => {
+    const { t } = createI18n({ messages: { ru, en }, defaultLang: "ru" });
+    const at = (key: string, params: Record<string, unknown> = {}, fallback = "") =>
+      t(`admin_${key}`, params, fallback);
+    expect(paymentStatusLabel("reversed", at)).toBe("Возвращён");
+    expect(paymentStatusLabel("waiting_for_capture", at)).toBe("Ожидает оплаты");
+    expect(paymentStatusLabel("PROCESSING", at)).toBe("Ожидает оплаты");
   });
 });

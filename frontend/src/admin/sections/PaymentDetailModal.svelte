@@ -2,7 +2,6 @@
   import { adminDurationLabel } from "$lib/admin/tariffPeriods";
   import { getPaymentsStore } from "$lib/admin/context";
   import {
-    CalendarDays,
     Copy,
     CreditCard,
     Database,
@@ -11,7 +10,12 @@
     UsersRound,
     WalletCards,
   } from "$components/ui/icons.js";
-  import { AdminBadge, AdminButton, AdminCopyableValue } from "$components/patterns/admin/index.js";
+  import {
+    AdminBadge,
+    AdminButton,
+    AdminCopyableValue,
+    AdminEntityLink,
+  } from "$components/patterns/admin/index.js";
   import Dialog from "$components/ui/dialog.svelte";
   import { Checkbox, Textarea } from "$components/ui/index.js";
   import type { AdminPayment } from "../../lib/admin/stores/paymentsStore";
@@ -22,6 +26,7 @@
     paymentDiscountDisplay,
     paymentProviderLabel,
     paymentPurchaseDisplay,
+    paymentSaleModeLabel,
     paymentTransactionCopyValue,
     paymentTransactionId,
   } from "$lib/admin/paymentTable.js";
@@ -40,6 +45,8 @@
     promo?: boolean;
     /** Audit rows are hidden while empty: most payments are never applied or reversed by hand. */
     optional?: boolean;
+    /** The name of the payer, which opens their card. */
+    person?: boolean;
   };
 
   function hasMetaValue(value: unknown): boolean {
@@ -446,7 +453,7 @@
           ? paymentPurchaseDisplay(payment, at)
               .map((item) => item.label)
               .join(" · ") || paymentDescriptionDisplay(payment, at)
-          : payment?.sale_mode,
+          : paymentSaleModeLabel(payment?.sale_mode, at),
     },
     { label: at("payment_detail_tariff_key", {}, "Tariff"), value: payment?.tariff_key },
     {
@@ -467,7 +474,7 @@
   ] satisfies MetaRow[]);
 
   const userRows = $derived([
-    { label: at("user", {}, "User"), value: payment?.user_label },
+    { label: at("user", {}, "User"), value: payment?.user_label, person: true },
     {
       label: "ID",
       value: payment?.user_minishop_id,
@@ -515,19 +522,6 @@
           </div>
         </div>
 
-        <div class="admin-payment-stats">
-          <div class="admin-payment-stat">
-            <CreditCard size={15} />
-            <span>{at("payment_detail_provider", {}, "Provider")}</span>
-            <strong>{display(providerLabel)}</strong>
-          </div>
-          <div class="admin-payment-stat">
-            <CalendarDays size={15} />
-            <span>{at("date", {}, "Date")}</span>
-            <strong>{payment.created_at ? fmtDate(payment.created_at) : "—"}</strong>
-          </div>
-        </div>
-
         <div class="admin-subsection-title">
           {at("payment_detail_user_section", {}, "User")}
         </div>
@@ -544,6 +538,13 @@
                     showIcon={false}
                     wrap
                     oncopy={copy}
+                  />
+                {:else if row.person && row.value && payment.user_id}
+                  <AdminEntityLink
+                    figure={false}
+                    label={display(row.value)}
+                    title={at("payments_open_user", {}, "Open user card")}
+                    onclick={openUser}
                   />
                 {:else}
                   {display(row.value)}

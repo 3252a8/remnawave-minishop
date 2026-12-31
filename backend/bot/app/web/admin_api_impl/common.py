@@ -1,5 +1,6 @@
 import contextlib
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
@@ -17,6 +18,7 @@ from db.models import AdCampaign, MessageLog, Payment, PromoCode, Subscription, 
 
 from .payment_schemas import PaymentOut
 from .schemas import AdminSubscriptionOut, AdminUserOut, AdOut, LogOut, PromoOut
+from .user_brief_schema import AdminUserBriefOut
 
 
 def _ok(payload: dict[str, Any], **extra: Any) -> web.Response:
@@ -294,8 +296,11 @@ def _payment_user_display_label(loaded_user: Any, payment_user_id: int) -> str:
     return "—"
 
 
-def _serialize_payment(payment: Payment) -> dict[str, Any]:
-    return cast(dict[str, Any], PaymentOut.from_orm_payment(payment).model_dump(mode="json"))
+def _serialize_payment(
+    payment: Payment, people: Mapping[int, AdminUserBriefOut] | None = None
+) -> dict[str, Any]:
+    user = (people or {}).get(int(payment.user_id))
+    return cast(dict[str, Any], PaymentOut.from_orm_payment(payment, user).model_dump(mode="json"))
 
 
 def _serialize_promo(promo: PromoCode) -> dict[str, Any]:
@@ -306,8 +311,12 @@ def _serialize_ad(campaign: AdCampaign, totals: dict[str, Any] | None = None) ->
     return cast(dict[str, Any], AdOut.from_orm_ad(campaign, totals).model_dump(mode="json"))
 
 
-def _serialize_log(entry: MessageLog, reward: Any = None) -> dict[str, Any]:
-    return cast(dict[str, Any], LogOut.from_orm_log(entry, reward).model_dump(mode="json"))
+def _serialize_log(
+    entry: MessageLog,
+    reward: Any = None,
+    people: Mapping[int, AdminUserBriefOut] | None = None,
+) -> dict[str, Any]:
+    return cast(dict[str, Any], LogOut.from_orm_log(entry, reward, people).model_dump(mode="json"))
 
 
 def _tariffs_config_path(settings: Settings) -> Path:

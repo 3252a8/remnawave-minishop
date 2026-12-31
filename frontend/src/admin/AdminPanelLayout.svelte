@@ -65,7 +65,6 @@
   type SupportStoreBridge = {
     stats?: { total_unread_admin?: number | null; partner_attention_total?: number | null } | null;
   };
-  type LogsStoreBridge = { logsTotal?: number | null };
   type AdsStoreBridge = { setCreateOpen: (open: boolean) => void };
   type DocumentsStoreBridge = { openCreateDocument: () => void };
   type PromosStoreBridge = { setCreateOpen: (open: boolean) => void };
@@ -104,7 +103,6 @@
     initialTicketId,
     languageBusy,
     languageOptions,
-    logsStore,
     meta,
     NAV_GROUPS,
     onClose,
@@ -177,7 +175,6 @@
     initialTicketId: number | null;
     languageBusy: boolean;
     languageOptions: LanguageOption[];
-    logsStore: LogsStoreBridge;
     meta: SectionMeta;
     NAV_GROUPS: NavGroup[];
     onClose: () => void;
@@ -578,11 +575,6 @@
           <div class="admin-header-title">
             <div class="admin-header-title-line">
               <h2>{meta.title}</h2>
-              {#if active === "logs"}
-                <span class="admin-header-count" title={at("total", {}, "Total")}
-                  >{Number(logsStore.logsTotal || 0)}</span
-                >
-              {/if}
             </div>
             {#if meta.subtitle}<small>{meta.subtitle}</small>{/if}
           </div>

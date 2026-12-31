@@ -299,6 +299,26 @@ export function paymentHistoryPurchase(
   return { title, addons };
 }
 
+const SALE_MODE_LABELS: Record<string, [key: string, fallback: string]> = {
+  subscription: ["sale_mode_subscription", "Subscription"],
+  tariff_upgrade: ["sale_mode_tariff_upgrade", "Tariff change"],
+  traffic: ["sale_mode_traffic", "Traffic package"],
+  traffic_package: ["sale_mode_traffic", "Traffic package"],
+  topup: ["sale_mode_traffic", "Traffic package"],
+  premium_topup: ["sale_mode_premium_traffic", "Premium traffic"],
+  hwid_device: ["sale_mode_devices", "Devices"],
+  hwid_devices: ["sale_mode_devices", "Devices"],
+  hwid_devices_renewal: ["sale_mode_devices_renewal", "Device renewal"],
+  balance_topup: ["payments_desc_balance_topup", "Balance top-up"],
+};
+
+/** "subscription@standard" → "Subscription"; an unknown sale type is shown as it is. */
+export function paymentSaleModeLabel(saleMode: string | null | undefined, at: TranslateFn): string {
+  const base = saleMode?.split(/[@|]/, 1)[0].toLowerCase() ?? "";
+  const label = Object.hasOwn(SALE_MODE_LABELS, base) ? SALE_MODE_LABELS[base] : null;
+  return label ? at(label[0], {}, label[1]) : saleMode || "";
+}
+
 export function paymentDescriptionDisplay(payment: PaymentDescriptionRow, at: TranslateFn): string {
   if (payment.sale_mode === "balance_topup") {
     return at("payments_desc_balance_topup", {}, "Balance top-up");

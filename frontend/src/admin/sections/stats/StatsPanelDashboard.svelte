@@ -1,6 +1,5 @@
 <script lang="ts">
   import { getHealthStore } from "$lib/admin/context";
-  import { Activity, Radio, Server, Zap } from "$components/ui/icons.js";
   import { ScrollArea } from "$components/ui/index.js";
   import * as Card from "$components/ui/card/index.js";
   import type {
@@ -67,16 +66,12 @@
           role="group"
           aria-label={at("stats_section_panel", {}, "")}
         >
-          <AdminKpiTile label={at("stats_panel_online", {}, "")} value={panelMetrics.onlineNow}>
-            {#snippet icon()}<Radio size={13} />{/snippet}
-          </AdminKpiTile>
+          <AdminKpiTile label={at("stats_panel_online", {}, "")} value={panelMetrics.onlineNow} />
           <AdminKpiTile label={at("stats_panel_active", {}, "")} value={panelMetrics.active} />
           <AdminKpiTile
             label={at("stats_panel_total_users", {}, "")}
             value={panelMetrics.totalPanelUsers}
-          >
-            {#snippet icon()}<Activity size={13} />{/snippet}
-          </AdminKpiTile>
+          />
           <AdminKpiTile label={at("stats_panel_expired", {}, "")} value={panelMetrics.expired} />
           <AdminKpiTile label={at("stats_panel_disabled", {}, "")} value={panelMetrics.disabled} />
           <AdminKpiTile label={at("stats_panel_limited", {}, "")} value={panelMetrics.limited} />
@@ -85,9 +80,7 @@
               label={at("stats_panel_nodes_online", {}, "")}
               value={panelNodesListedCount}
               title={at("stats_panel_nodes_online_hint", {}, "")}
-            >
-              {#snippet icon()}<Server size={13} />{/snippet}
-            </AdminKpiTile>
+            />
           {/if}
           {#if panelMetrics.memPct != null}
             <AdminKpiTile
@@ -99,9 +92,7 @@
             <AdminKpiTile
               label={at("stats_panel_cpu", {}, "")}
               value={`${panelMetrics.cpuPct.toFixed(1)}%`}
-            >
-              {#snippet icon()}<Zap size={13} />{/snippet}
-            </AdminKpiTile>
+            />
           {/if}
           {#if panelBw?.week != null}
             <AdminKpiTile label={at("stats_panel_bw_week", {}, "")} value={panelBw.week} />

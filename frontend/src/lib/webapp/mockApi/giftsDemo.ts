@@ -1,6 +1,7 @@
 import type { components } from "$lib/api/openapi.generated.js";
 import type { GiftView } from "../gifts.svelte.js";
-import type { DemoRecord } from "./dataset";
+import { demoUserBrief } from "./adminLists";
+import { DATASET, type DemoRecord } from "./dataset";
 import { DEV_MOCK } from "../previewMock.js";
 import { jsonBody } from "../demoMockRuntime.js";
 import { PAYMENT_PROVIDER_DEMO_METHODS } from "../previewMock/paymentProviders";
@@ -56,6 +57,25 @@ const adminRequests = new Map<string, AdminGift>();
 export function adminGiftDemoStats() {
   return { admin_gifts_count: 12 + adminCreated.length, admin_gifts_activated_count: 8 };
 }
+type GiftPerson<Side extends "purchaser" | "recipient"> = Pick<
+  AdminGift,
+  Side | `${Side}_id` | `${Side}_minishop_id` | `${Side}_label`
+>;
+/** A person of the demo shop, so a gift opens a real card and shows a photo. */
+function giftPerson<Side extends "purchaser" | "recipient">(
+  side: Side,
+  index: number | null
+): GiftPerson<Side> {
+  const users = DATASET.adminUsers || [];
+  const found = index === null ? undefined : users[index % users.length];
+  const person = demoUserBrief(found?.user_id) as AdminGift["purchaser"];
+  return {
+    [side]: person,
+    [`${side}_id`]: person?.user_id ?? null,
+    [`${side}_minishop_id`]: person?.minishop_id ?? null,
+    [`${side}_label`]: person?.username || person?.email || person?.first_name || "",
+  } as GiftPerson<Side>;
+}
 function adminGiftRows(): AdminGift[] {
   return Array.from({ length: 57 }, (_, index) => ({
     ...gift(4101 - index, index % 2 ? "activated" : "ready"),
@@ -64,12 +84,8 @@ function adminGiftRows(): AdminGift[] {
     telegram_link: null,
     created_at: new Date(Date.UTC(2026, 8, 5) - index * 3600000).toISOString(),
     tariff_title: index % 3 ? "Premium" : "Standard",
-    purchaser_id: 101 + index,
-    purchaser_minishop_id: `ms_${String(101 + index).padStart(32, "0")}`,
-    purchaser_label: index ? "anna@example.com" : "alex",
-    recipient_id: index % 2 ? 207 : null,
-    recipient_minishop_id: index % 2 ? `ms_${String(207).padStart(32, "0")}` : null,
-    recipient_label: index % 2 ? "maria" : "",
+    ...giftPerson("purchaser", index),
+    ...giftPerson("recipient", index % 2 ? index + 60 : null),
     amount: index === 2 ? 0 : 1090 + index * 10,
     total_amount: index === 2 ? 0 : 1490 + index * 10,
     currency: "RUB",

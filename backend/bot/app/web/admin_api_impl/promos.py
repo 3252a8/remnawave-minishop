@@ -549,8 +549,11 @@ async def admin_promo_activations_route(request: web.Request) -> web.Response:
         )
         total = await promo_code_dal.count_promo_activations_by_code_id(session, promo_id)
         revenue = await promo_code_dal.get_promo_revenue_summary(session, promo_id)
+        people = await load_user_briefs(session, (row.user_id for row in activations))
         rows = [
-            PromoActivationOut.from_orm_activation(activation).model_dump(mode="json")
+            PromoActivationOut.from_orm_activation(
+                activation, people.get(int(activation.user_id))
+            ).model_dump(mode="json")
             for activation in activations
         ]
     return _ok(

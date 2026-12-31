@@ -72,6 +72,8 @@ class AdminSupportStatsOut(SupportCountsOut):
     awaiting_user: int
     awaiting_admin: int
     total_unread_admin: int
+    # Unread customer messages by ticket status; statuses without any are left out.
+    unread_by_status: dict[str, int] = Field(default_factory=dict)
 
 
 class EmptyObjectOut(HttpResponseModel):

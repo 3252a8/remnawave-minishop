@@ -3,17 +3,20 @@
 
   let {
     provider,
+    label = "",
     at = (_key, _params, fallback) => fallback || "",
     wrapPhrases = false,
   }: {
     provider: string | null | undefined;
+    /** A more exact name than the one of the system: the terminal or the button of a method. */
+    label?: string;
     at?: (key: string, params?: Record<string, unknown>, fallback?: string) => string;
     /** Wrap every label shown without a logo; needs a column wide enough for whole words. */
     wrapPhrases?: boolean;
   } = $props();
 
   const providerDisplay = $derived(paymentProviderDisplay(provider));
-  const providerLabel = $derived(paymentProviderLabel(provider, at));
+  const providerLabel = $derived(label || paymentProviderLabel(provider, at));
   const logoUrl = $derived(providerDisplay.logoUrl);
   const wraps = $derived(
     provider === "subscription_days" || provider === "promo" || (wrapPhrases && !logoUrl)

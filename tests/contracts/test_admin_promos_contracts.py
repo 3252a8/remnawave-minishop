@@ -813,6 +813,7 @@ def test_promo_activations_route_returns_user_and_payment_context():
                     )
                 ),
             ),
+            patch.object(promos_module, "load_user_briefs", AsyncMock(return_value={})),
         ):
             response = await promos_module.admin_promo_activations_route(request)
         return response, session, activation, get_activations

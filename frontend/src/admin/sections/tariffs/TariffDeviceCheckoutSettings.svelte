@@ -197,6 +197,7 @@
     padding: 0.35rem 0.55rem;
     border: 1px solid var(--admin-border);
     border-radius: 999px;
+    border-radius: calc(0.5lh + 0.35rem + 1px);
     font-size: 0.78rem;
     font-weight: 700;
   }

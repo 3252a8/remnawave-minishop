@@ -134,6 +134,28 @@ export function trafficOfLabel(used: unknown, limit: unknown): string {
   return `${fmtTrafficBytes(used)} / ${fmtTrafficBytes(limit)}`;
 }
 
+/** Mirrors the "awaiting" and "processing" statuses of `db/payment_history.py`. */
+const WAITING_PAYMENT_STATUSES = new Set([
+  "active",
+  "created",
+  "new",
+  "open",
+  "waiting",
+  "process",
+  "processing",
+  "paying",
+  "authorized",
+  "awaitingauthentication",
+  "waiting_for_capture",
+  "underpaid",
+  "refunding",
+]);
+
+/** The provider still waits for the customer or is processing the payment. */
+export function isPendingPayment(status: string): boolean {
+  return status.startsWith("pending") || WAITING_PAYMENT_STATUSES.has(status);
+}
+
 export function paymentStatusVariant(status: unknown): PaymentStatusVariant {
   // Providers send statuses in either case ("PENDING"), like paymentStatusLabel accepts.
   const value = String(status || "")
@@ -143,9 +165,11 @@ export function paymentStatusVariant(status: unknown): PaymentStatusVariant {
   if (value === "succeeded_pending_finalization" || value === "succeeded_pending_review") {
     return "warning";
   }
-  if (value.startsWith("pending")) return "warning";
+  if (isPendingPayment(value)) return "warning";
   // A canceled, expired or refunded payment is a closed outcome, not an error.
-  if (["canceled", "cancelled", "pre_cancelled", "expired", "refunded"].includes(value)) {
+  if (
+    ["canceled", "cancelled", "pre_cancelled", "expired", "refunded", "reversed"].includes(value)
+  ) {
     return "muted";
   }
   return "danger";
@@ -162,7 +186,8 @@ export function paymentStatusLabel(
   const value = raw.toLowerCase();
   if (!value) return "—";
   if (value === "succeeded" || value === "paid") return at("payment_status_succeeded", {}, "Paid");
-  if (value === "refunded") return at("payment_status_refunded", {}, "Refunded");
+  if (value === "refunded" || value === "reversed")
+    return at("payment_status_refunded", {}, "Refunded");
   if (value === "expired") return at("payment_status_expired", {}, "Expired");
   if (value === "canceled" || value === "cancelled" || value === "pre_cancelled") {
     return at("payment_status_canceled", {}, "Canceled");
@@ -170,7 +195,7 @@ export function paymentStatusLabel(
   if (value === "failed" || value.startsWith("failed_")) {
     return at("payment_status_failed", {}, "Failed");
   }
-  if (value.startsWith("pending")) return at("payment_status_pending", {}, "Pending");
+  if (isPendingPayment(value)) return at("payment_status_pending", {}, "Pending");
   return raw;
 }
 

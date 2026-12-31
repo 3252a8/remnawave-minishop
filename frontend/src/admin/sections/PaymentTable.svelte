@@ -2,17 +2,15 @@
   import { getPaymentsStore } from "$lib/admin/context";
   import {
     AdminBadge,
-    AdminButton,
     AdminCopyableValue,
     AdminEmptyState,
+    AdminPersonCell,
     AdminSelect,
     AdminSortableHeader,
     AdminTable,
     AdminTableSkeleton,
     VirtualTableRows,
   } from "$components/patterns/admin/index.js";
-  import { User } from "$components/ui/icons.js";
-  import { Popover } from "$components/ui/primitives.js";
   import { TableHandler } from "@vincjo/datatables";
   import {
     paymentAmountDisplay,
@@ -20,7 +18,7 @@
     paymentDescriptionDisplay,
     paymentDiscountDisplay,
   } from "$lib/admin/paymentTable.js";
-  import { paymentStatusLabel } from "$lib/admin/format.js";
+  import { compactUserId, paymentStatusLabel } from "$lib/admin/format.js";
   import type { PaymentOut } from "$lib/admin/stores/paymentsStore";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
@@ -102,6 +100,26 @@
     })
   );
 </script>
+
+{#snippet payer(p: PaymentOut)}
+  {#snippet copyableId()}
+    <AdminCopyableValue
+      class="admin-payments-user-id"
+      value={p.user_minishop_id}
+      text={compactUserId(p.user_minishop_id || "")}
+      copyLabel={copyLabel(p.user_minishop_id)}
+      kind="user-id"
+      oncopy={copyValue}
+    />
+  {/snippet}
+  <AdminPersonCell
+    user={p.user}
+    fallbackName={p.user_label || ""}
+    title={at("payments_open_user", {}, "Open user card")}
+    details={p.user_minishop_id ? copyableId : undefined}
+    onopen={() => onOpenUserCard(p.user_id)}
+  />
+{/snippet}
 
 <div class="admin-payments-table-shell">
   {#if loading}
@@ -189,60 +207,11 @@
         getKey={(p) => p.payment_id}
       >
         {#snippet children(p)}
-          {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
           <tr>
             <td class="admin-cell-id" data-label="ID">
               <PaymentIdCell {at} payment={p} onopen={() => paymentsStore.openPayment(p)} />
             </td>
-            <td class="admin-cell-user-with-action" data-label={at("user", {}, "User")}>
-              <span class="admin-payments-user-cell">
-                <AdminButton
-                  class="admin-payments-user-btn"
-                  variant="ghost"
-                  size="icon"
-                  title={at("payments_open_user", {}, "Open user card")}
-                  aria-label={at("payments_open_user", {}, "Open user card")}
-                  onclick={() => onOpenUserCard(p.user_id)}
-                >
-                  <User size={14} />
-                </AdminButton>
-                <span class="admin-payments-user-identity">
-                  <Popover.Root>
-                    <Popover.Trigger
-                      class="admin-payments-user-name"
-                      title={at("payments_show_full_user", {}, "Show full user name")}
-                      aria-label={at(
-                        "payments_show_full_user_named",
-                        { name: userLabel },
-                        "Show full user name: {name}"
-                      )}
-                    >
-                      {userLabel}
-                    </Popover.Trigger>
-                    <Popover.Portal>
-                      <Popover.Content
-                        class="admin-payments-user-popover"
-                        side="bottom"
-                        align="start"
-                        sideOffset={6}
-                      >
-                        {userLabel}
-                      </Popover.Content>
-                    </Popover.Portal>
-                  </Popover.Root>
-                  {#if p.user_minishop_id}
-                    <AdminCopyableValue
-                      class="admin-payments-user-id"
-                      value={p.user_minishop_id}
-                      text={p.user_minishop_id}
-                      copyLabel={copyLabel(p.user_minishop_id)}
-                      kind="user-id"
-                      oncopy={copyValue}
-                    />
-                  {/if}
-                </span>
-              </span>
-            </td>
+            <td data-label={at("user", {}, "User")}>{@render payer(p)}</td>
             <td
               class="admin-cell-purchases"
               data-label={at("payments_col_purchases", {}, "Add-ons")}
@@ -281,60 +250,33 @@
     </div>
     <ul class="admin-payments-mobile-list">
       {#each paymentsTable.rows as p (p.payment_id)}
-        {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
         <li class="admin-payment-mobile-card" data-mobile-payment-id={p.payment_id}>
           <div class="admin-payment-mobile-head">
-            <PaymentIdCell {at} payment={p} compact onopen={() => paymentsStore.openPayment(p)} />
-            <AdminBadge wrap variant={paymentStatusVariant(p.status)}
-              >{paymentStatusLabel(p.status, at)}</AdminBadge
-            >
-          </div>
-
-          <div class="admin-payment-mobile-user">
-            <AdminButton
-              class="admin-payments-user-btn"
-              variant="ghost"
-              size="icon"
-              title={at("payments_open_user", {}, "Open user card")}
-              aria-label={at("payments_open_user", {}, "Open user card")}
-              onclick={() => onOpenUserCard(p.user_id)}
-            >
-              <User size={14} />
-            </AdminButton>
-            <span class="admin-payment-mobile-user-copy">
-              <strong>{userLabel}</strong>
-              {#if p.user_minishop_id}<small>
-                  <AdminCopyableValue
-                    value={p.user_minishop_id}
-                    text={`ID ${p.user_minishop_id}`}
-                    copyLabel={copyLabel(p.user_minishop_id)}
-                    kind="user-id"
-                    oncopy={copyValue}
-                  />
-                </small>{/if}
+            {@render payer(p)}
+            <span class="admin-payment-mobile-sum">
+              <strong>{paymentAmountDisplay(p, fmtMoney, at)}</strong>
+              <AdminBadge wrap variant={paymentStatusVariant(p.status)}
+                >{paymentStatusLabel(p.status, at)}</AdminBadge
+              >
             </span>
-            <time datetime={p.created_at || undefined}>{fmtDate(p.created_at)}</time>
           </div>
 
-          <dl class="admin-payment-mobile-metrics">
-            <div>
-              <dt>{at("amount", {}, "Amount")}</dt>
-              <dd>{paymentAmountDisplay(p, fmtMoney, at)}</dd>
+          <div class="admin-payment-mobile-line">
+            <PaymentProviderCell {at} provider={p.provider} />
+            <span>{paymentDescriptionDisplay(p, at)}</span>
+          </div>
+          <!-- A card shows the discount only when there was one. -->
+          {#if paymentDiscountDisplay(p, fmtMoney) !== "—"}
+            <div class="admin-payment-mobile-line">
+              <span>{at("payments_col_discount", {}, "Discount")}</span>
+              <span>{paymentDiscountDisplay(p, fmtMoney)}</span>
             </div>
-            <!-- A card shows the discount only when there was one. -->
-            {#if paymentDiscountDisplay(p, fmtMoney) !== "—"}
-              <div>
-                <dt>{at("payments_col_discount", {}, "Discount")}</dt>
-                <dd>{paymentDiscountDisplay(p, fmtMoney)}</dd>
-              </div>
-            {/if}
-          </dl>
-
+          {/if}
           <PaymentPurchasesCell payment={p} {at} mode="mobile" />
 
           <div class="admin-payment-mobile-foot">
-            <PaymentProviderCell {at} provider={p.provider} />
-            <span>{paymentDescriptionDisplay(p, at)}</span>
+            <PaymentIdCell {at} payment={p} compact onopen={() => paymentsStore.openPayment(p)} />
+            <time datetime={p.created_at || undefined}>{fmtDate(p.created_at)}</time>
           </div>
         </li>
       {/each}
@@ -373,80 +315,11 @@
     line-height: 1.25;
   }
 
-  .admin-payments-user-cell {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .admin-payments-user-identity {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  :global(.admin-payments-user-name) {
-    display: block;
-    min-width: 0;
-    max-width: 100%;
-    margin: 0;
-    padding: 2px 0;
-    overflow: hidden;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    font: inherit;
-    font-weight: 650;
-    text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global(.admin-payments-user-name:hover),
-  :global(.admin-payments-user-name:focus-visible) {
-    color: var(--accent);
-  }
-
-  :global(.admin-payments-user-name:focus-visible) {
-    outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-
-  :global(.admin-payments-user-id) {
+  .admin-payments-table-shell :global(.admin-payments-user-id) {
+    min-height: 24px;
     color: var(--admin-muted);
     font-family: var(--font-mono);
     font-size: 11px;
-  }
-
-  :global(.admin-payments-user-popover) {
-    z-index: 1200;
-    max-width: min(440px, calc(100vw - 24px));
-    padding: 10px 12px;
-    overflow-wrap: anywhere;
-    border: 1px solid var(--admin-border);
-    border-radius: 9px;
-    background: var(--admin-surface);
-    box-shadow: var(--admin-card-shadow);
-    color: var(--admin-text);
-    font-size: 13px;
-  }
-
-  .admin-cell-user-with-action :global(.admin-payments-user-btn.admin-btn) {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    min-height: 30px;
-    flex-shrink: 0;
-    padding: 0;
-    border-radius: 7px;
-  }
-
-  .admin-cell-user-with-action :global(.admin-payments-user-btn svg) {
-    width: 14px;
-    height: 14px;
   }
 
   .admin-payments-table-shell :global(.admin-payments-table tbody td.admin-cell-id) {
@@ -499,117 +372,57 @@
     }
 
     .admin-payment-mobile-head,
-    .admin-payment-mobile-user,
+    .admin-payment-mobile-line,
     .admin-payment-mobile-foot {
-      min-width: 0;
       display: flex;
       align-items: center;
-    }
-
-    .admin-payment-mobile-head {
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .admin-payment-mobile-head :global(.admin-badge) {
-      flex: 0 0 auto;
-      max-width: 50%;
-    }
-
-    .admin-payment-mobile-user {
       gap: 9px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--admin-border);
-    }
-
-    .admin-payment-mobile-user-copy {
-      display: grid;
-      flex: 1 1 auto;
-      gap: 2px;
       min-width: 0;
     }
 
-    .admin-payment-mobile-user-copy strong,
-    .admin-payment-mobile-user-copy small,
-    .admin-payment-mobile-user time,
-    .admin-payment-mobile-foot > span {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    /* Who paid and how much; the rest of the card explains these two. */
+    .admin-payment-mobile-head :global(.admin-user-cell) {
+      flex: 1 1 auto;
     }
 
-    .admin-payment-mobile-user-copy strong {
-      color: var(--admin-text);
-      font-size: 13px;
-    }
-
-    .admin-payment-mobile-user-copy small,
-    .admin-payment-mobile-user time {
-      color: var(--admin-muted);
-      font-size: 11px;
-    }
-
-    .admin-payment-mobile-user-copy small {
-      font-family: var(--font-mono);
-    }
-
-    /* The date keeps its full width; the user ID line is what truncates. */
-    .admin-payment-mobile-user time {
+    .admin-payment-mobile-sum {
+      display: grid;
       flex: 0 0 auto;
+      justify-items: end;
+      gap: 4px;
+      max-width: 50%;
       text-align: right;
     }
 
-    .admin-payment-mobile-metrics {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-      min-width: 0;
-      margin: 0;
-    }
-
-    .admin-payment-mobile-metrics > div {
-      display: grid;
-      gap: 2px;
-      min-width: 0;
-    }
-
-    .admin-payment-mobile-metrics dt {
-      overflow: hidden;
-      color: var(--admin-muted);
-      font-size: 11px;
-      font-weight: 500;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .admin-payment-mobile-metrics dd {
-      min-width: 0;
-      margin: 0;
-      overflow-wrap: anywhere;
-      color: var(--admin-text);
-      font-size: 13px;
-      font-weight: 600;
+    .admin-payment-mobile-sum strong {
+      font-size: 15px;
       font-variant-numeric: tabular-nums;
     }
 
+    .admin-payment-mobile-line {
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .admin-payment-mobile-line > span:last-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      color: var(--admin-muted);
+      text-align: right;
+    }
+
     .admin-payment-mobile-foot {
-      gap: 9px;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px solid var(--admin-border);
       color: var(--admin-muted);
       font-size: 11px;
     }
 
-    .admin-payment-mobile-foot > span {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .admin-payment-mobile-card :global(.admin-payments-user-btn.admin-btn) {
-      width: 30px;
-      height: 30px;
-      min-width: 30px;
-      min-height: 30px;
+    /* The date keeps its full width; the transaction id is what truncates. */
+    .admin-payment-mobile-foot time {
       flex: 0 0 auto;
-      padding: 0;
+      font-variant-numeric: tabular-nums;
     }
   }
 </style>

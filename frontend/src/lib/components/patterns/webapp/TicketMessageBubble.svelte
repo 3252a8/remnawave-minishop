@@ -43,6 +43,9 @@
     userAvatarFallbackUrl?: string;
     userInitials?: string;
     authorName?: string;
+    /** Admin conversation: the photo and the name of the user lead to the user card. */
+    onopenuser?: () => void;
+    openUserLabel?: string;
     readByUserAt?: string | null;
     readByAdminAt?: string | null;
     supportBrand?: Record<string, unknown>;
@@ -66,6 +69,8 @@
     userAvatarFallbackUrl = "",
     userInitials = "",
     authorName = "",
+    onopenuser = undefined,
+    openUserLabel = "",
     readByUserAt = null,
     readByAdminAt = null,
     supportBrand = {},
@@ -121,31 +126,57 @@
     },
   ]}
 >
-  <span class="ticket-message-avatar" aria-hidden="true">
-    {#if isInternalNote}
-      <Lock size={15} />
-    {:else if showSupportAvatar}
-      <BrandMark brand={supportBrand} size="sm" />
-    {:else if showUserAvatar}
-      <AvatarImage src={userAvatarUrl} fallbackSrc={userAvatarFallbackUrl}>
-        {#snippet placeholder()}
-          {#if userInitials}
-            <strong>{userInitials}</strong>
-          {:else}
-            <UserRound size={15} />
-          {/if}
-        {/snippet}
-      </AvatarImage>
-    {:else if messageRole === "admin"}
-      <LifeBuoy size={15} />
-    {:else}
-      <MessageSquare size={15} />
-    {/if}
-  </span>
+  {#snippet userAvatar()}
+    <AvatarImage src={userAvatarUrl} fallbackSrc={userAvatarFallbackUrl}>
+      {#snippet placeholder()}
+        {#if userInitials}
+          <strong>{userInitials}</strong>
+        {:else}
+          <UserRound size={15} />
+        {/if}
+      {/snippet}
+    </AvatarImage>
+  {/snippet}
+  {#if showUserAvatar && onopenuser}
+    <!-- Out of the tab order: the person in the ticket details is the keyboard way to the card,
+         and a long conversation would put a stop on every message before the reply field. -->
+    <button
+      type="button"
+      class="ticket-message-avatar open-user"
+      tabindex="-1"
+      title={openUserLabel || undefined}
+      aria-label={openUserLabel || roleLabel}
+      onclick={onopenuser}>{@render userAvatar()}</button
+    >
+  {:else}
+    <span class="ticket-message-avatar" aria-hidden="true">
+      {#if isInternalNote}
+        <Lock size={15} />
+      {:else if showSupportAvatar}
+        <BrandMark brand={supportBrand} size="sm" />
+      {:else if showUserAvatar}
+        {@render userAvatar()}
+      {:else if messageRole === "admin"}
+        <LifeBuoy size={15} />
+      {:else}
+        <MessageSquare size={15} />
+      {/if}
+    </span>
+  {/if}
 
   <div class="ticket-message-content">
     <div class="ticket-message-meta">
-      <span class="ticket-message-author">{roleLabel}</span>
+      {#if showUserAvatar && onopenuser}
+        <button
+          type="button"
+          class="ticket-message-author open-user"
+          tabindex="-1"
+          title={openUserLabel || undefined}
+          onclick={onopenuser}>{roleLabel}</button
+        >
+      {:else}
+        <span class="ticket-message-author">{roleLabel}</span>
+      {/if}
       {#if timeLabel}
         <time datetime={createdAt}>{timeLabel}</time>
       {/if}
@@ -207,6 +238,24 @@
 </article>
 
 <style>
+  .open-user {
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .ticket-message-author.open-user {
+    border: 0;
+    background: transparent;
+    font-size: inherit;
+    line-height: inherit;
+    text-align: left;
+  }
+
+  .ticket-message-author.open-user:hover {
+    text-decoration: underline;
+  }
+
   .ticket-message-images {
     margin-bottom: 6px;
   }

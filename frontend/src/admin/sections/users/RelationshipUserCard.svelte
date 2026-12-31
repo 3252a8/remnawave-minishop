@@ -11,6 +11,7 @@
     userDisplayName,
     userInitials,
     expanded = false,
+    onopen,
   }: {
     user: AdminUser;
     at: TranslateFn;
@@ -18,6 +19,7 @@
     userDisplayName: (user: AdminUser) => string;
     userInitials: (user: AdminUser) => string;
     expanded?: boolean;
+    onopen?: () => void;
   } = $props();
 
   const fields = $derived([
@@ -50,6 +52,8 @@
     name={userDisplayName(user)}
     initials={userInitials(user)}
     avatarUrl={resolvedAvatarUrl(user)}
+    title={onopen ? at("user_open_related", {}, "Open user card") : ""}
+    {onopen}
   >
     {#snippet details()}
       <dl>

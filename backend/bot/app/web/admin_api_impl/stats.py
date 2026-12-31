@@ -42,6 +42,7 @@ from .common import (
     _panel_nodes_online_by_uuid,
     _serialize_payment,
 )
+from .user_briefs import load_user_briefs
 from bot.utils.ttl_cache import AsyncTTLCache
 
 logger = logging.getLogger(__name__)
@@ -186,6 +187,7 @@ async def _load_admin_db_stats_uncached(
         subscription_mrr = await get_active_subscription_mrr(session, currency=currency, now=now)
         sync_status = await panel_sync_dal.get_panel_sync_status(session)
         recent_payments = await payment_dal.get_recent_payment_logs_with_user(session, limit=10)
+        payers = await load_user_briefs(session, (p.user_id for p in recent_payments))
 
     return {
         "users": user_stats,
@@ -196,7 +198,7 @@ async def _load_admin_db_stats_uncached(
         "financial": financial_stats,
         "subscription_mrr": subscription_mrr,
         "panel_sync": AdminPanelSyncOut.from_sync_status(sync_status).model_dump(mode="json"),
-        "recent_payments": [_serialize_payment(p) for p in recent_payments],
+        "recent_payments": [_serialize_payment(p, payers) for p in recent_payments],
     }
 
 

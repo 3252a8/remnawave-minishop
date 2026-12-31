@@ -3,11 +3,11 @@
     AdminBadge,
     AdminButton,
     AdminField,
+    AdminHelpButton,
     AdminSelect,
   } from "$components/patterns/admin/index.js";
-  import { CircleQuestionMark, Gift } from "$components/ui/icons.js";
+  import { Gift } from "$components/ui/icons.js";
   import { Input } from "$components/ui/index.js";
-  import { Popover } from "$components/ui/primitives.js";
   import Dialog from "$components/ui/dialog.svelte";
   import { fmtAmount, fmtQuantity, moneySymbol } from "$lib/admin/format";
   import { currencyScale, majorInputToMinor, minorToMajorInput } from "$lib/admin/money";
@@ -111,29 +111,6 @@
   }
 </script>
 
-{#snippet help(topic: string, text: string)}
-  <Popover.Root>
-    <Popover.Trigger
-      type="button"
-      class="period-reward-help"
-      aria-label={at("period_rewards_help", { topic })}
-    >
-      <CircleQuestionMark size={14} />
-    </Popover.Trigger>
-    <Popover.Portal>
-      <Popover.Content
-        class="period-reward-help-content"
-        side="top"
-        align="start"
-        sideOffset={6}
-        collisionPadding={12}
-      >
-        {text}
-      </Popover.Content>
-    </Popover.Portal>
-  </Popover.Root>
-{/snippet}
-
 <div class="period-reward-strip">
   {#if configured.length}<small class="reward-order">{recipients}</small>{/if}
   <AdminButton
@@ -201,7 +178,10 @@
       </fieldset>
       <fieldset class="reward-pair" aria-label={balanceLegend}>
         <legend
-          >{balanceLegend}{@render help(balanceLegend, at("period_rewards_balance_hint"))}</legend
+          >{balanceLegend}<AdminHelpButton
+            label={at("period_rewards_help", { topic: balanceLegend })}
+            text={at("period_rewards_balance_hint")}
+          /></legend
         >
         <div class="reward-pair-fields">
           {#each rewardRoles as role (role)}
@@ -241,7 +221,12 @@
         </fieldset>
       {/each}
       <fieldset class="reward-pair" aria-label={modeLegend}>
-        <legend>{modeLegend}{@render help(modeLegend, at("period_rewards_traffic_hint"))}</legend>
+        <legend
+          >{modeLegend}<AdminHelpButton
+            label={at("period_rewards_help", { topic: modeLegend })}
+            text={at("period_rewards_traffic_hint")}
+          /></legend
+        >
         <div class="reward-pair-fields">
           {#each rewardRoles as role (role)}
             <AdminField label={at(`reward_role_${role}`)}>
@@ -345,39 +330,6 @@
     gap: 4px;
     font-weight: 600;
     padding: 0 8px 0 0;
-  }
-  .reward-pair :global(.period-reward-help) {
-    display: inline-grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--admin-muted);
-    cursor: help;
-  }
-  .reward-pair :global(.period-reward-help:hover),
-  .reward-pair :global(.period-reward-help[data-state="open"]) {
-    color: var(--admin-text);
-  }
-  .reward-pair :global(.period-reward-help:focus-visible) {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--admin-ring);
-  }
-  :global(.period-reward-help-content) {
-    z-index: 260;
-    box-sizing: border-box;
-    width: min(300px, calc(100vw - 32px));
-    padding: 10px 12px;
-    border: 1px solid var(--admin-border);
-    border-radius: 9px;
-    background: var(--admin-surface);
-    box-shadow: var(--shadow-popover);
-    color: var(--admin-text);
-    font-size: 13px;
-    line-height: 1.45;
   }
   .reward-pair-fields {
     display: grid;

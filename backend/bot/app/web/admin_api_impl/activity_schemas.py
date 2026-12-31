@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
@@ -9,6 +10,7 @@ from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.services.advertising.validation import start_code
 
 from .schema_helpers import display_label as _display_label
+from .user_brief_schema import AdminUserBriefOut
 
 
 class AdStatsOut(HttpResponseModel):
@@ -171,9 +173,18 @@ class LogOut(HttpResponseModel):
     timestamp: datetime | None = None
     # Structured terms of a ``reward.granted`` line; older lines without a grant keep `content`.
     reward: LogRewardOut | None = None
+    # The people of the event with avatars; only the journal list loads them.
+    user: AdminUserBriefOut | None = None
+    target_user: AdminUserBriefOut | None = None
 
     @classmethod
-    def from_orm_log(cls, entry: Any, reward: Any = None) -> LogOut:
+    def from_orm_log(
+        cls,
+        entry: Any,
+        reward: Any = None,
+        people: Mapping[int, AdminUserBriefOut] | None = None,
+    ) -> LogOut:
+        briefs = people or {}
         author_user = entry.__dict__.get("author_user")
         target_user = entry.__dict__.get("target_user")
         user_id = int(entry.user_id) if entry.user_id is not None else None
@@ -197,6 +208,8 @@ class LogOut(HttpResponseModel):
             target_user_label=_display_label(target_user, target_user_id),
             timestamp=entry.timestamp,
             reward=LogRewardOut.from_orm_grant(reward) if reward is not None else None,
+            user=briefs.get(user_id) if user_id is not None else None,
+            target_user=briefs.get(target_user_id) if target_user_id is not None else None,
         )
 
 

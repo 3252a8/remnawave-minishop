@@ -1,6 +1,10 @@
 <script lang="ts">
   import ReferralRewardDialog from "$components/patterns/ReferralRewardDialog.svelte";
-  import { AdminButton, AdminCopyableValue } from "$components/patterns/admin/index.js";
+  import {
+    AdminButton,
+    AdminCopyableValue,
+    AdminEntityLink,
+  } from "$components/patterns/admin/index.js";
   import { ExternalLink, Pencil, UsersRound } from "$components/ui/icons.js";
   import { openUserRelationshipsGraph } from "$lib/admin/userRelationships";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
@@ -162,7 +166,12 @@
     <li class="admin-user-ref-row">
       <span>{at("user_label_invited_by", {}, "Invited by")}</span>
       <strong class="admin-user-ref-value">
-        <span>{userDisplayName(referralInviter)}</span>
+        <AdminEntityLink
+          figure={false}
+          label={userDisplayName(referralInviter)}
+          title={at("user_open_related", {}, "Open user card")}
+          onclick={() => openRelatedUser(referralInviter)}
+        />
         <small>ID {referralInviter.minishop_id || "—"}</small>
       </strong>
       <AdminButton
@@ -180,7 +189,13 @@
     <li class="admin-user-ref-row">
       <span>{at("user_label_partner_attribution", {}, "Partner attribution")}</span>
       <strong class="admin-user-ref-value">
-        <span>{partnerAttribution.display_label}</span>
+        <AdminEntityLink
+          kind="partner"
+          figure={false}
+          label={partnerAttribution.display_label}
+          title={at("user_open_partner", {}, "Open partner card")}
+          onclick={() => onOpenPartnerCard(String(partnerAttribution.partner_id))}
+        />
         <small>
           ID {partnerAttribution.partner_id} · {at("user_partner_client_id", {}, "Client")}
           {partnerAttribution.public_client_id}
@@ -215,15 +230,16 @@
   {#if openedUserDetail.has_relationships}
     <li class="admin-user-ref-row">
       <span>{at("relationships_title", {}, "Referral and partner graph")}</span>
-      <strong>
+      <strong class="admin-user-ref-action">
         <AdminButton
           data-admin-action="show-in-relationships-graph"
           size="sm"
           variant="ghost"
-          style="max-width:100%;white-space:normal;height:auto;min-height:32px"
+          title={at("relationships_show_user", {}, "Show in graph")}
           onclick={() => openUserRelationshipsGraph(openedUser.user_id, routePrefix)}
         >
-          <UsersRound size={14} />{at("relationships_show_user", {}, "Show in graph")}
+          <UsersRound size={14} />
+          {at("user_invitees_open", {}, "Show")}
         </AdminButton>
       </strong>
     </li>

@@ -1,22 +1,43 @@
 <script lang="ts">
   import { cn } from "$lib/utils.js";
+  import AdminHelpButton from "./AdminHelpButton.svelte";
   import type { Snippet } from "svelte";
 
   type Props = {
     title: string;
     description?: string;
+    /** Longer explanation behind a "?" next to the title; needs `helpLabel`. */
+    help?: string;
+    helpLabel?: string;
+    /** Phones: a heading and its content, without a frame around cards or tiles. */
+    mobileFlat?: boolean;
     class?: string;
     actions?: Snippet;
     children?: Snippet;
   };
 
-  let { title, description = "", class: className = "", actions, children }: Props = $props();
+  let {
+    title,
+    description = "",
+    help = "",
+    helpLabel = "",
+    mobileFlat = false,
+    class: className = "",
+    actions,
+    children,
+  }: Props = $props();
 </script>
 
-<section class={cn("admin-settings-group", className)}>
+<section class={cn("admin-settings-group", mobileFlat && "is-mobile-flat", className)}>
   <header class="admin-settings-group-head">
     <div class="admin-settings-group-copy">
-      <strong>{title}</strong>
+      {#if help}
+        <span class="admin-settings-group-title"
+          ><strong>{title}</strong><AdminHelpButton label={helpLabel} text={help} /></span
+        >
+      {:else}
+        <strong>{title}</strong>
+      {/if}
       {#if description}<small>{description}</small>{/if}
     </div>
     {#if actions}
@@ -63,6 +84,15 @@
     line-height: 1.3;
   }
 
+  .admin-settings-group-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    /* The button is taller than the line; the header keeps its usual height. */
+    margin-block: -3px;
+  }
+
   .admin-settings-group-copy small {
     color: var(--admin-muted);
     font-size: 12px;
@@ -98,6 +128,35 @@
 
     .admin-settings-group-body {
       padding: 8px;
+    }
+
+    .admin-settings-group.is-mobile-flat {
+      gap: 8px;
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+
+    .is-mobile-flat > .admin-settings-group-head {
+      align-items: center;
+      flex-flow: row wrap;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    .is-mobile-flat > .admin-settings-group-head .admin-settings-group-actions,
+    .is-mobile-flat > .admin-settings-group-head .admin-settings-group-actions :global(.admin-btn) {
+      width: auto;
+    }
+
+    .is-mobile-flat > .admin-settings-group-head strong {
+      font-size: 15px;
+    }
+
+    .is-mobile-flat > .admin-settings-group-body {
+      padding: 0;
     }
   }
 </style>

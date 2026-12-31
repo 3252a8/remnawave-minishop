@@ -10,7 +10,6 @@
     AdminButton,
     AdminCardActions,
     AdminBadge,
-    AdminListToolbar,
     AdminSettingsGroup,
     AdminFormGrid,
     AdminField,
@@ -24,6 +23,7 @@
   import type { AdminSortSpec } from "$lib/admin/tableSort.js";
   import AdTouchUser from "./AdTouchUser.svelte";
   import { moneySymbol } from "$lib/admin/format";
+  import AdReportFiltersForm from "./AdReportFilters.svelte";
   import AdReportPanel from "./AdReportPanel.svelte";
   import AdLinksPanel from "./AdLinksPanel.svelte";
   import AdImportsPanel from "./AdImportsPanel.svelte";
@@ -31,7 +31,10 @@
     adErrorMessage,
     adDate,
     adMoney,
+    adReportQuery,
+    NO_AD_REPORT_FILTERS,
     type AdDetail,
+    type AdReportFilters,
     type Translate,
     type AdMutation,
   } from "./types";
@@ -56,9 +59,7 @@
   let exportKind = $state("report");
   let busy = $state(false);
   let error = $state("");
-  let start = $state("");
-  let end = $state("");
-  let periodMode = $state("events");
+  let filters = $state.raw<AdReportFilters>(NO_AD_REPORT_FILTERS);
   let page = $state(0);
   // The touches list is paged on the server, so its order travels with the request.
   let touchSort = $state("date_desc");
@@ -72,10 +73,6 @@
     columnWidths: ["7%", "25%", "12%", "14%", "14%", "12%", "16%"],
     minWidth: "0",
   };
-  let linkFilter = $state(""),
-    evidenceFilter = $state(""),
-    channelFilter = $state(""),
-    currencyFilter = $state("");
   let name = $state("");
   let description = $state("");
   let cost = $state("0");
@@ -103,18 +100,10 @@
     const current = ++version;
     busy = true;
     error = "";
-    const query = new URLSearchParams({
-      period_mode: periodMode,
-      page: String(page),
-      page_size: "25",
-      touch_sort: touchSort || "date_desc",
-    });
-    if (linkFilter) query.set("link_id", linkFilter);
-    if (evidenceFilter) query.set("evidence", evidenceFilter);
-    if (channelFilter) query.set("channel", channelFilter);
-    if (currencyFilter) query.set("currency", currencyFilter.toUpperCase());
-    if (start) query.set("start", `${start}T00:00:00Z`);
-    if (end) query.set("end", `${end}T00:00:00Z`);
+    const query = adReportQuery(filters);
+    query.set("page", String(page));
+    query.set("page_size", "25");
+    query.set("touch_sort", touchSort || "date_desc");
     try {
       const result = await store.request(buildAdvertisingPath("detail", campaignId, "", query));
       if (current !== version) return;
@@ -166,13 +155,8 @@
   async function download(kind: string) {
     if (!store.requestBlob) return;
     error = "";
-    const query = new URLSearchParams({ kind, period_mode: periodMode });
-    if (linkFilter) query.set("link_id", linkFilter);
-    if (evidenceFilter) query.set("evidence", evidenceFilter);
-    if (channelFilter) query.set("channel", channelFilter);
-    if (currencyFilter) query.set("currency", currencyFilter.toUpperCase());
-    if (start) query.set("start", `${start}T00:00:00Z`);
-    if (end) query.set("end", `${end}T00:00:00Z`);
+    const query = adReportQuery(filters);
+    query.set("kind", kind);
     try {
       const blob = await store.requestBlob(buildAdvertisingExportPath(campaignId, query));
       const url = URL.createObjectURL(blob);
@@ -244,103 +228,17 @@
     </Tabs.List>
   </Tabs.Root>
   {#if tab === "overview" || tab === "contacts"}
-    <AdminListToolbar
-      columns={4}
-      mobileColumns={1}
-      onsubmit={() => {
+    <AdReportFiltersForm
+      applied={filters}
+      links={data?.links ?? []}
+      {busy}
+      {at}
+      onapply={(next) => {
+        filters = next;
         page = 0;
         void load();
       }}
-    >
-      {#snippet filters()}
-        <AdminField label={at("ads_period_mode")}
-          ><AdminSelect
-            bind:value={periodMode}
-            items={[
-              { value: "events", label: at("ads_events_period") },
-              { value: "cohort", label: at("ads_cohort_period") },
-            ]}
-            ariaLabel={at("ads_period_mode")}
-          /></AdminField
-        >
-        <AdminField label={at("ads_period_start")}
-          ><DateInput
-            bind:value={start}
-            ariaLabel={at("ads_period_start")}
-            locale={at("ads_calendar_locale")}
-            clearLabel={at("ads_clear_date")}
-          /></AdminField
-        >
-        <AdminField label={at("ads_period_end")}
-          ><DateInput
-            bind:value={end}
-            ariaLabel={at("ads_period_end")}
-            locale={at("ads_calendar_locale")}
-            clearLabel={at("ads_clear_date")}
-          /></AdminField
-        >
-        <AdminField label={at("ads_link")}
-          ><AdminSelect
-            bind:value={linkFilter}
-            items={[
-              { value: "", label: at("ads_all") },
-              ...(data?.links || []).map((link) => ({
-                value: String(link.id),
-                label: link.label || link.code,
-              })),
-            ]}
-            ariaLabel={at("ads_link")}
-          /></AdminField
-        >
-        <AdminField label={at("ads_evidence")}
-          ><AdminSelect
-            bind:value={evidenceFilter}
-            items={[
-              "",
-              "tagged_link",
-              "operator_utm_mapping",
-              "promo_code",
-              "legacy_bot_start",
-              "unknown",
-            ].map((value) => ({ value, label: value ? at(`ads_${value}`) : at("ads_all") }))}
-            ariaLabel={at("ads_evidence")}
-          /></AdminField
-        >
-        <AdminField label={at("ads_channel")}
-          ><AdminSelect
-            bind:value={channelFilter}
-            items={["", "web", "bot", "telegram", "miniapp"].map((value) => ({
-              value,
-              label: value ? at(`ads_${value}`) : at("ads_all"),
-            }))}
-            ariaLabel={at("ads_channel")}
-          /></AdminField
-        >
-        <AdminField label={at("ads_currency")}
-          ><Input
-            bind:value={currencyFilter}
-            placeholder="RUB / XTR / TON"
-            maxlength={8}
-          /></AdminField
-        >
-      {/snippet}
-      {#snippet actions()}<AdminButton variant="primary" type="submit" disabled={busy}
-          >{at("ads_apply_filters")}</AdminButton
-        ><AdminButton
-          disabled={busy}
-          onclick={() => {
-            start = "";
-            end = "";
-            periodMode = "events";
-            linkFilter = "";
-            evidenceFilter = "";
-            channelFilter = "";
-            currencyFilter = "";
-            page = 0;
-            void load();
-          }}>{at("reset_filters")}</AdminButton
-        >{/snippet}
-    </AdminListToolbar>
+    />
   {/if}
   <div class="ad-export-toolbar">
     <div class="ad-export-actions">
@@ -373,10 +271,17 @@
   {:else if tab === "offers"}<AdLinksPanel {data} {at} {mutate} offers />
   {:else if tab === "imports"}<AdImportsPanel {data} {at} {mutate} />
   {:else if tab === "contacts"}
-    <AdminSettingsGroup title={at("ads_tab_contacts")} description={at("ads_contacts_hint")}>
-      <AdminButton onclick={() => store.loadAdPurchases(data!.campaign)}
-        >{at("btn_purchases")}</AdminButton
-      >
+    <AdminSettingsGroup
+      mobileFlat
+      title={at("ads_tab_contacts")}
+      help={at("ads_contacts_hint")}
+      helpLabel={at("period_rewards_help", { topic: at("ads_tab_contacts") })}
+    >
+      {#snippet actions()}
+        <AdminButton size="sm" onclick={() => store.loadAdPurchases(data!.campaign)}
+          >{at("btn_purchases")}</AdminButton
+        >
+      {/snippet}
       {#if data.touches.length}
         <div class="ad-touches" aria-busy={busy}>
           <AdminTable layout="fixed" aria-label={at("ads_tab_contacts")} {...touchLayout}

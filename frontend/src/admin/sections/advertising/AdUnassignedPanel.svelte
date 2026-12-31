@@ -81,26 +81,13 @@
 </script>
 
 <section class="ad-unassigned" aria-busy={busy}>
-  <div class="ad-unassigned-copy">
-    <h2>{at("ads_unassigned")}</h2>
-    <p class="admin-muted">{at("ads_unassigned_hint")}</p>
-  </div>
-  <AdminListToolbar {total} totalLabel={at("total")} columns={1}>
-    {#snippet filters()}<AdminField label={at("ads_assign_campaign")}
-        ><AdminSelect
-          bind:value={campaign}
-          {items}
-          placeholder={at("ads_select_campaign")}
-          ariaLabel={at("ads_assign_campaign")}
-          disabled={busy}
-        /></AdminField
-      >{/snippet}
+  <AdminListToolbar {total} totalLabel={at("total")}>
     {#snippet actions()}<AdminButton variant="ghost" disabled={busy} onclick={load}
         ><RefreshCw size={15} />{at("refresh")}</AdminButton
       >{/snippet}
-    {#snippet footer()}<small class="admin-muted">{at("ads_unassigned_rule_hint")}</small>{/snippet}
+    {#snippet footer()}<small class="admin-muted">{at("ads_unassigned_hint")}</small>{/snippet}
   </AdminListToolbar>
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error && !pendingTouch}<p role="alert">{error}</p>{/if}
   {#if !touches.length}{#if !loaded}<AdminTableSkeleton
         headers={[at("ads_date"), at("ads_user"), "UTM", at("actions")]}
         rows={5}
@@ -136,7 +123,7 @@
             <td class="admin-cell-primary" data-label={at("ads_user")}
               ><AdTouchUser {touch} {at} onopenuser={onOpenUserCard} /></td
             >
-            <td class="admin-cell-wrap" data-label="UTM"
+            <td class="admin-cell-wrap admin-cell-wide" data-label="UTM"
               ><div class="ad-unassigned-utm">
                 {#each Object.entries(touch.utm) as [key, value] (key)}<span
                     ><strong>{key}</strong> = {value}</span
@@ -146,7 +133,7 @@
             <td class="admin-cell-actions" data-label={at("actions")}
               ><AdminButton
                 size="sm"
-                disabled={!campaign || busy || !Object.keys(touch.utm).length}
+                disabled={busy || !Object.keys(touch.utm).length}
                 onclick={() => {
                   pendingTouch = touch;
                 }}>{at("ads_assign_utm")}</AdminButton
@@ -185,12 +172,21 @@
   }}
 >
   <div class="admin-dialog-content">
-    <p>{choices[campaign] || campaign}</p>
     {#if pendingTouch}<div class="ad-unassigned-utm">
         {#each Object.entries(pendingTouch.utm) as [key, value] (key)}<span
             ><strong>{key}</strong> = {value}</span
           >{/each}
       </div>{/if}
+    <AdminField label={at("ads_campaign")}
+      ><AdminSelect
+        bind:value={campaign}
+        {items}
+        placeholder={at("ads_select_campaign")}
+        ariaLabel={at("ads_campaign")}
+        disabled={busy}
+      /></AdminField
+    >
+    {#if error}<p role="alert">{error}</p>{/if}
     <div class="admin-dialog-actions">
       <AdminButton
         disabled={busy}
@@ -202,7 +198,7 @@
         disabled={busy || !campaign}
         onclick={() => {
           if (pendingTouch) void assign(pendingTouch.utm);
-        }}>{at("confirm")}</AdminButton
+        }}>{at("ads_assign_confirm")}</AdminButton
       >
     </div>
   </div>
@@ -213,18 +209,6 @@
     display: grid;
     gap: 16px;
     min-width: 0;
-  }
-  .ad-unassigned-copy {
-    display: grid;
-    gap: 6px;
-  }
-  .ad-unassigned-copy h2 {
-    margin: 0;
-    font-size: 18px;
-  }
-  .ad-unassigned-copy p {
-    margin: 0;
-    font-size: 13px;
   }
   .ad-unassigned-utm {
     display: grid;

@@ -264,12 +264,14 @@
                         size="icon"
                         variant="ghost"
                         aria-label={at("survey_preview_named", { name: s.question })}
+                        title={at("survey_preview_named", { name: s.question })}
                         onclick={() => onpreview(s)}><Eye size={15} /></AdminButton
                       >
                       {#if s.editable}<AdminButton
                           size="icon"
                           variant="ghost"
                           aria-label={at("survey_edit_named", { name: s.question })}
+                          title={at("survey_edit_named", { name: s.question })}
                           onclick={() => onopen(s)}><Pencil size={15} /></AdminButton
                         >
                       {:else}
@@ -277,12 +279,14 @@
                           size="icon"
                           variant="ghost"
                           aria-label={at("survey_settings_named", { name: s.question })}
+                          title={at("survey_settings_named", { name: s.question })}
                           onclick={() => onopen(s)}><Sliders size={15} /></AdminButton
                         >
                         <AdminButton
                           size="icon"
                           variant="ghost"
                           aria-label={at("survey_copy_named", { name: s.question })}
+                          title={at("survey_copy_named", { name: s.question })}
                           onclick={() => onopen(s, true)}><Copy size={15} /></AdminButton
                         >{/if}
                     </div>

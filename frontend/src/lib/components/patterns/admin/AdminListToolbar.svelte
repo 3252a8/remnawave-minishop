@@ -12,6 +12,7 @@
     footer,
     total,
     totalLabel,
+    totalDetails,
     columns = 3,
     filterBasis,
     mobileColumns,
@@ -28,6 +29,8 @@
     footer?: Snippet;
     total?: number;
     totalLabel?: string;
+    /** More about the selection next to its total, e.g. the sum. */
+    totalDetails?: Snippet;
     columns?: number;
     filterBasis?: string;
     mobileColumns?: number;
@@ -40,7 +43,10 @@
 <form
   class={[
     cn("admin-list-toolbar", className),
-    { "single-row": Boolean(search && !filters && !metadata && (actions || total !== undefined)) },
+    {
+      "single-row": Boolean(search && !filters && !metadata && (actions || total !== undefined)),
+      "single-filter": Boolean(filters && columns === 1),
+    },
   ]}
   data-mobile-filters={mobileFilterMode}
   style={`--toolbar-columns: ${columns}; --toolbar-mobile-columns: ${mobileColumns ?? Math.min(2, columns)}`}
@@ -63,6 +69,7 @@
       {#if total !== undefined}
         <div class="admin-list-toolbar-summary">
           <span>{totalLabel}</span><strong>{total}</strong>
+          {@render totalDetails?.()}
         </div>
       {/if}
       {#if actions}<div class="admin-list-toolbar-actions">{@render actions()}</div>{/if}
@@ -152,6 +159,15 @@
   .without-filters .admin-list-toolbar-summary {
     margin-right: auto;
   }
+  /* One select does not need the whole width of a desktop. */
+  @media (min-width: 721px) {
+    .single-filter .admin-list-toolbar-filters {
+      flex: 0 1 320px;
+    }
+    .single-filter .admin-list-toolbar-summary {
+      margin-left: auto;
+    }
+  }
   .admin-list-toolbar-actions {
     display: flex;
     flex-wrap: wrap;
@@ -196,9 +212,13 @@
       grid-template-columns: repeat(var(--toolbar-mobile-columns), minmax(0, 1fr));
     }
     .admin-list-toolbar-summary {
+      flex-wrap: wrap;
       margin-right: auto;
     }
-    [data-mobile-filters="dialog"] .admin-list-toolbar-filters {
+    [data-mobile-filters="dialog"] .admin-list-toolbar-filters,
+    /* Filters moved to the dialog leave no empty strip behind. */
+    [data-mobile-filters="dialog"]
+      .admin-list-toolbar-controls:not(:has(> :not(.admin-list-toolbar-filters))) {
       display: none;
     }
     .admin-list-toolbar-mobile {

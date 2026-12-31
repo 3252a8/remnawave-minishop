@@ -25,6 +25,7 @@
     statusLabel,
     onPartnerSort,
     onOpenPartner,
+    openPartnerById,
     onOpenWithdrawal,
     onViewPartners,
     onViewWithdrawals,
@@ -39,6 +40,7 @@
     statusLabel: (status: string) => string;
     onPartnerSort: (sort: string) => void;
     onOpenPartner: (partner: PartnerRow) => void;
+    openPartnerById: (partnerId: string) => void;
     onOpenWithdrawal: (withdrawal: WithdrawalRow) => void;
     onViewPartners: () => void;
     onViewWithdrawals: () => void;
@@ -104,20 +106,26 @@
           <tr>
             <td class="admin-cell-primary" data-label={at("partners_col_partner", {}, "Partner")}>
               <AdminEntityLink
-                kind="withdrawal"
+                kind="partner"
                 label={withdrawal.partner}
                 secondary={withdrawal.handle}
-                idText={withdrawal.id}
-                title={at("partners_open_withdrawal", {}, "Open withdrawal")}
-                onclick={() => onOpenWithdrawal(withdrawal)}
+                avatarUrl={withdrawal.avatarUrl}
+                title={at("partners_open_partner_card", {}, "Open partner card")}
+                onclick={() => openPartnerById(withdrawal.partnerId)}
               />
             </td>
             <td
               class="partners-dashboard-method"
               data-label={at("partners_col_method", {}, "Method")}
             >
-              <span>{at(`partners_method_${withdrawal.method}`, {}, withdrawal.method)}</span>
-              <small>{withdrawal.masked}</small>
+              <AdminEntityLink
+                kind="withdrawal"
+                figure={false}
+                label={at(`partners_method_${withdrawal.method}`, {}, withdrawal.method)}
+                secondary={withdrawal.masked}
+                title={at("partners_open_withdrawal", {}, "Open withdrawal")}
+                onclick={() => onOpenWithdrawal(withdrawal)}
+              />
             </td>
             <td data-label={at("partners_col_amount", {}, "Amount")}>{money(withdrawal.amount)}</td>
             <td data-label={at("partners_col_status", {}, "Status")}>

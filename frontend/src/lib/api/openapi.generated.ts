@@ -7628,6 +7628,8 @@ export interface components {
       promo_code_id: number | null;
       /** Provider */
       provider: string;
+      /** @default null */
+      purchaser: components["schemas"]["AdminUserBriefOut"] | null;
       /** Purchaser Id */
       purchaser_id: number | null;
       /** Purchaser Label */
@@ -7637,6 +7639,8 @@ export interface components {
        * @default null
        */
       purchaser_minishop_id: string | null;
+      /** @default null */
+      recipient: components["schemas"]["AdminUserBriefOut"] | null;
       /**
        * Recipient Email
        * @default null
@@ -8451,12 +8455,24 @@ export interface components {
     };
     /** AdminPaymentsListOut */
     AdminPaymentsListOut: {
+      /**
+       * Amounts
+       * @description Sum of the selected payments per currency; without a status filter only paid ones are added up.
+       */
+      amounts?: {
+        [key: string]: number;
+      };
       /** Page */
       page: number;
       /** Page Size */
       page_size: number;
       /** Payments */
       payments: components["schemas"]["PaymentOut"][];
+      /**
+       * Providers
+       * @description Providers with at least one payment.
+       */
+      providers?: string[];
       /** Total */
       total: number;
     };
@@ -9132,6 +9148,10 @@ export interface components {
       total: number;
       /** Total Unread Admin */
       total_unread_admin: number;
+      /** Unread By Status */
+      unread_by_status?: {
+        [key: string]: number;
+      };
     } & {
       [key: string]: unknown;
     };
@@ -14733,6 +14753,8 @@ export interface components {
       log_id: number;
       /** @default null */
       reward: components["schemas"]["LogRewardOut"] | null;
+      /** @default null */
+      target_user: components["schemas"]["AdminUserBriefOut"] | null;
       /**
        * Target User Id
        * @default null
@@ -14758,6 +14780,8 @@ export interface components {
        * @default null
        */
       timestamp: string | null;
+      /** @default null */
+      user: components["schemas"]["AdminUserBriefOut"] | null;
       /**
        * User Id
        * @default null
@@ -15760,6 +15784,8 @@ export interface components {
        * @default null
        */
       updated_at: string | null;
+      /** @default null */
+      user: components["schemas"]["AdminUserBriefOut"] | null;
       /** User Id */
       user_id: number;
       /** User Label */
@@ -16015,6 +16041,8 @@ export interface components {
        * @default null
        */
       transaction_id: string | null;
+      /** @default null */
+      user: components["schemas"]["AdminUserBriefOut"] | null;
       /** User Id */
       user_id: number;
       /** User Label */
@@ -16273,6 +16301,8 @@ export interface components {
        * @default null
        */
       traffic_multiplier: number | null;
+      /** @default null */
+      user: components["schemas"]["AdminUserBriefOut"] | null;
       /** User Id */
       user_id: number;
       /** User Label */
@@ -23685,7 +23715,14 @@ export interface operations {
   };
   get_admin_logs_route: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Name, username, email or ID of a person on either side. */
+        search?: string;
+        /** @description Only events of this topic. */
+        group?: "bot" | "cabinet" | "payments" | "messages" | "support" | "admin" | "plugins";
+        /** @description Only events of this internal user ID. */
+        user_id?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -24592,7 +24629,16 @@ export interface operations {
   };
   get_admin_payments_list_route: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Payer name, username, email or ID, or a transaction ID. */
+        search?: string;
+        status?: "paid" | "pending" | "canceled" | "refunded" | "failed";
+        provider?: string;
+        /** @description Created at or after this moment, with a UTC offset. */
+        start?: string;
+        /** @description Created before this moment, with a UTC offset. */
+        end?: string;
+      };
       header?: never;
       path?: never;
       cookie?: never;

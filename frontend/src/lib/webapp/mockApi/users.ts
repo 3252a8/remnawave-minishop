@@ -397,15 +397,21 @@ export function demoSupportCounts(items: DemoTicket[] = demoSupportTickets()): D
     resolved: 0,
     closed: 0,
   };
-  for (const item of items)
-    byStatus[String(item.status)] = (byStatus[String(item.status)] || 0) + 1;
+  const unread: Record<string, number> = {};
+  for (const item of items) {
+    const status = String(item.status);
+    byStatus[status] = (byStatus[status] || 0) + 1;
+    const messages = Number(item.unread_admin_count || 0);
+    if (messages) unread[status] = (unread[status] || 0) + messages;
+  }
   const closed = (byStatus.closed || 0) + (byStatus.resolved || 0);
   return {
     ...byStatus,
     active: items.length - closed,
     closed,
     total: items.length,
-    total_unread_admin: items.reduce((sum, item) => sum + Number(item.unread_admin_count || 0), 0),
+    total_unread_admin: Object.values(unread).reduce((sum, messages) => sum + messages, 0),
+    unread_by_status: unread,
   };
 }
 

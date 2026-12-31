@@ -218,14 +218,4 @@
   .partner-promo-number {
     font-variant-numeric: tabular-nums;
   }
-  /* Phone cards: the partner takes the full card width under its label, so the
-     name and handle are not squeezed into the value column. */
-  @media (max-width: 720px) {
-    .partner-promo-table :global(.admin-table tbody td.partner-promo-person[data-label]) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .partner-promo-table :global(.admin-table tbody td.partner-promo-person[data-label] > *) {
-      grid-column: 1;
-    }
-  }
 </style>

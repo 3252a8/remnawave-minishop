@@ -212,7 +212,10 @@ a.admin-btn {
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
+  /* Half of one line plus the padding and border: a pill on one line, the same
+     corners on two. */
   border-radius: 999px;
+  border-radius: calc(0.5lh + 3px);
   border: 1px solid var(--admin-border);
   background: var(--admin-surface-2);
   color: var(--admin-muted);

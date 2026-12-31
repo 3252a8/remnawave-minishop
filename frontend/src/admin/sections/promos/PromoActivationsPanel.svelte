@@ -1,11 +1,10 @@
 <script lang="ts">
   import { ScrollArea } from "$components/ui/index.js";
-  import { User } from "$components/ui/icons.js";
   import {
     AdminBadge,
-    AdminButton,
     AdminEmptyState,
     AdminPagination,
+    AdminPersonCell,
     AdminSortableHeader,
     AdminTable,
     AdminTableSkeleton,
@@ -275,23 +274,14 @@
         <tbody>
           {#each rows as row (row.activation_id)}
             <tr>
-              <td class="admin-cell-user-with-action" data-label={at("user", {}, "User")}>
-                <span class="admin-promos-user-cell">
-                  <AdminButton
-                    class="admin-promos-user-btn"
-                    variant="ghost"
-                    size="icon"
-                    title={at("payments_open_user", {}, "Open user card")}
-                    aria-label={at("payments_open_user", {}, "Open user card")}
-                    onclick={() => onOpenUserCard(row.user_id)}
-                  >
-                    <User size={14} />
-                  </AdminButton>
-                  <span class="admin-promos-user-name">
-                    {row.user_label || row.user_minishop_id || "—"}
-                    {#if row.user_minishop_id}<small>ID {row.user_minishop_id}</small>{/if}
-                  </span>
-                </span>
+              <td data-label={at("user", {}, "User")}>
+                <AdminPersonCell
+                  user={row.user}
+                  fallbackName={row.user_label}
+                  fallbackId={row.user_minishop_id}
+                  title={at("payments_open_user", {}, "Open user card")}
+                  onopen={() => onOpenUserCard(row.user_id)}
+                />
               </td>
               <td data-label={at("date", {}, "Date")}>{fmtDate(row.activated_at)}</td>
               <td
@@ -425,38 +415,6 @@
 
   :global(.admin-promo-activations-scroll .scroll-area__viewport) {
     min-height: 0;
-  }
-
-  .admin-promos-user-cell {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .admin-promos-user-name {
-    display: grid;
-    min-width: 0;
-    gap: 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .admin-promos-user-name small {
-    color: var(--admin-muted);
-    font-family: var(--font-mono);
-    font-size: 11px;
-  }
-
-  .admin-cell-user-with-action :global(.admin-promos-user-btn.admin-btn) {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    min-height: 30px;
-    flex-shrink: 0;
-    padding: 0;
-    border-radius: 7px;
   }
 
   @media (max-width: 720px) {

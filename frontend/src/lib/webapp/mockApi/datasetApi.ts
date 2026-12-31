@@ -10,18 +10,13 @@ import { createDemoAdminSupportTickets } from "./adminSupportCreate";
 import { adminUserResourceDemoResponse } from "./adminUserResources";
 import { advertisingCampaignsDemoResponse } from "./advertisingDemo";
 import { demoTicketArticle, documentsDemoResponse } from "./documentsDemo";
+import { demoLogsList, demoPaymentsList, withDemoPayer } from "./adminLists";
 import { DEV_MOCK } from "../previewMock.js";
 import { adminGiftDemoStats } from "./giftsDemo";
 import { switchDemoLanguage } from "../previewMock/demoLanguage";
 import { withDemoAvatarTicket } from "../demoAvatars.js";
 import { jsonBody, paged, queryParams } from "../demoMockRuntime.js";
-import {
-  DATASET,
-  defaultClone,
-  receiptNeedsReview,
-  type DemoRecord,
-  type MockApiContext,
-} from "./dataset";
+import { DATASET, defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
 import {
   adminDemoBalance,
   applyDemoBalanceAdjustment,
@@ -98,6 +93,7 @@ export function demoApiResponse(
       manual_maintenance_enabled:
         demoSettingsChanges.get("MAINTENANCE_MODE_ENABLED")?.value === true,
       financial: { ...(stats.financial as DemoRecord), ...adminGiftDemoStats() },
+      recent_payments: (stats.recent_payments as DemoRecord[]).map(withDemoPayer),
     };
   }
   const broadcastResponse = adminBroadcastDemoResponse({
@@ -163,110 +159,13 @@ export function demoApiResponse(
     };
   }
 
-  if (cleanPath === "/admin/payments") {
-    const query = (params.get("search") || "")
-      .trim()
-      .replace(/^[@#]+/, "")
-      .toLowerCase();
-    const payments = (DATASET.adminPayments || []).filter((payment) => {
-      if (params.get("receipt") === "review" && !receiptNeedsReview(payment)) return false;
-      if (!query) return true;
-      const user = (DATASET.adminUsers || []).find((item) => item.user_id === payment.user_id);
-      return (
-        String(payment.user_id) === query ||
-        String(user?.telegram_id) === query ||
-        (/^[0-9a-f]{8,64}$/.test(query) &&
-          typeof payment.transaction_id === "string" &&
-          payment.transaction_id.toLowerCase().startsWith(query)) ||
-        [
-          payment.user_label,
-          payment.user_minishop_id,
-          user?.username,
-          user?.email,
-          [user?.first_name, user?.last_name].filter(Boolean).join(" "),
-        ].some((value) =>
-          String(value || "")
-            .toLowerCase()
-            .includes(query)
-        )
-      );
-    });
-    const sort = params.get("sort") || "date_desc";
-    const sorted = sortAdminRows(payments, sort, [
-      {
-        asc: "id_asc",
-        desc: "id_desc",
-        defaultDirection: "desc",
-        value: (row) => row.payment_id as number,
-      },
-      {
-        asc: "user_asc",
-        desc: "user_desc",
-        defaultDirection: "asc",
-        value: (row) => row.user_label as string,
-      },
-      {
-        asc: "user_id_asc",
-        desc: "user_id_desc",
-        defaultDirection: "desc",
-        value: (row) => row.user_id as number,
-      },
-      {
-        asc: "traffic_regular_asc",
-        desc: "traffic_regular_desc",
-        defaultDirection: "desc",
-        value: (row) => row.traffic_regular_gb as number | null,
-      },
-      {
-        asc: "traffic_premium_asc",
-        desc: "traffic_premium_desc",
-        defaultDirection: "desc",
-        value: (row) => row.traffic_premium_gb as number | null,
-      },
-      {
-        asc: "amount_asc",
-        desc: "amount_desc",
-        defaultDirection: "desc",
-        value: (row) => row.amount as number,
-      },
-      {
-        asc: "provider_asc",
-        desc: "provider_desc",
-        defaultDirection: "asc",
-        value: (row) => row.provider as string,
-      },
-      {
-        asc: "description_asc",
-        desc: "description_desc",
-        defaultDirection: "asc",
-        value: (row) => row.description as string,
-      },
-      {
-        asc: "status_asc",
-        desc: "status_desc",
-        defaultDirection: "asc",
-        value: (row) => row.status as string,
-      },
-      {
-        asc: "date_asc",
-        desc: "date_desc",
-        defaultDirection: "desc",
-        value: (row) => row.created_at as string,
-      },
-    ] satisfies AdminSortColumn<(typeof payments)[number]>[]);
-    const page = paged(sorted, params, 25);
-    return {
-      ok: true,
-      payments: clone(page.items),
-      total: page.total,
-      page: page.page,
-      page_size: page.pageSize,
-    };
-  }
+  if (cleanPath === "/admin/payments") return clone(demoPaymentsList(params));
   if (/^\/admin\/payments\/\d+$/.test(cleanPath)) {
     const id = Number(cleanPath.split("/").pop());
     const payment = (DATASET.adminPayments || []).find((item) => item.payment_id === id);
-    return payment ? { ok: true, payment: clone(payment) } : { ok: false, error: "not_found" };
+    return payment
+      ? { ok: true, payment: clone(withDemoPayer(payment)) }
+      : { ok: false, error: "not_found" };
   }
 
   if (cleanPath === "/admin/users/relationships") return demoUserRelationships();
@@ -375,57 +274,7 @@ export function demoApiResponse(
     return clone(decoratedDetail);
   }
 
-  if (cleanPath === "/admin/logs") {
-    let logs = [...(DATASET.adminLogs || [])];
-    const userId = params.get("user_id");
-    if (userId) {
-      logs = logs.filter(
-        (item) =>
-          String(item.user_id || "") === userId || String(item.target_user_id || "") === userId
-      );
-    }
-    const sort = params.get("sort") || "date_desc";
-    logs = sortAdminRows(logs, sort, [
-      {
-        asc: "date_asc",
-        desc: "date_desc",
-        defaultDirection: "desc",
-        value: (row) => row.timestamp as string,
-      },
-      {
-        asc: "event_asc",
-        desc: "event_desc",
-        defaultDirection: "asc",
-        value: (row) => row.event_type as string,
-      },
-      {
-        asc: "user_asc",
-        desc: "user_desc",
-        defaultDirection: "asc",
-        value: (row) => (row.user_label || row.user_id) as string | number,
-      },
-      {
-        asc: "target_asc",
-        desc: "target_desc",
-        defaultDirection: "asc",
-        value: (row) => (row.target_user_label || row.target_user_id) as string | number,
-      },
-      {
-        asc: "content_asc",
-        desc: "content_desc",
-        defaultDirection: "asc",
-        value: (row) => row.content as string,
-      },
-    ] satisfies AdminSortColumn<(typeof logs)[number]>[]);
-    const page = paged(logs, params, 50);
-    return {
-      ok: true,
-      logs: clone(page.items),
-      total: page.total,
-      page: page.page,
-      page_size: page.pageSize,
-    };
-  }
+  if (cleanPath === "/admin/logs") return clone(demoLogsList(params));
 
   if (cleanPath === "/admin/promos/birthday") {
     if (method === "PUT") demoBirthdayCampaign = jsonBody(options);

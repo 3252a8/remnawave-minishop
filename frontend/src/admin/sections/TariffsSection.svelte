@@ -2,6 +2,7 @@
   import { takeSectionAction } from "$lib/admin/sectionActions.svelte";
   import { getSettingsStore, getTariffsStore } from "$lib/admin/context";
   import { Input, Sortable } from "$components/ui/index.js";
+  import { currencyChoices } from "$lib/admin/settingsChoices";
   import {
     ChevronRight,
     Gift,
@@ -16,7 +17,13 @@
     focusSettingsSearchTarget,
     settingsSearchTargetKey,
   } from "$lib/admin/settingsSearchTarget";
-  import { AdminBadge, AdminButton, AdminEmptyState } from "$components/patterns/admin/index.js";
+  import {
+    AdminBadge,
+    AdminButton,
+    AdminCombobox,
+    AdminEmptyState,
+  } from "$components/patterns/admin/index.js";
+  import PaymentProviderCell from "$components/patterns/admin/PaymentProviderCell.svelte";
   import { Switch } from "$components/ui/primitives.js";
   import TariffTrialSettings from "./tariffs/TariffTrialSettings.svelte";
   import { normalizeCurrencyKey } from "$lib/admin/tariffDraft";
@@ -57,11 +64,13 @@
   let {
     at,
     fmtMoney,
+    currentLang = "en",
     onSettingsSaved = () => {},
     onOpenSettingsPath = () => {},
   }: {
     at: TranslateFn;
     fmtMoney: MoneyFormatter;
+    currentLang?: string;
     onSettingsSaved?: (payload: SettingsSavedPayload) => void | Promise<void>;
     onOpenSettingsPath?: (path: string[]) => void;
   } = $props();
@@ -86,6 +95,12 @@
   const tariffReconciliationLoading = $derived(Boolean(tariffsState.tariffReconciliationLoading));
   const tariffReconciliationApplying = $derived(Boolean(tariffsState.tariffReconciliationApplying));
   const tariffReconciliationItems = $derived(tariffReconciliation?.items || []);
+  const tariffReconciliationClean = $derived(
+    Boolean(tariffReconciliation) &&
+      !tariffReconciliation?.candidates &&
+      !tariffReconciliation?.unresolved &&
+      !tariffReconciliationItems.length
+  );
   const settingsSections: SettingsSection[] = $derived(settingsStore.settingsSections || []);
   const settingsDirty: SettingsDirtyState = $derived(settingsStore.settingsDirty || {});
   const settingsSaving = $derived(Boolean(settingsStore.settingsSaving));
@@ -185,15 +200,6 @@
     await tariffsStore.setDefaultCurrency(defaultCurrencyDraft);
   }
 
-  function handleDefaultCurrencyInput(event: Event): void {
-    const input = event.currentTarget as HTMLInputElement | null;
-    defaultCurrencyDraft = (input?.value ?? "").toUpperCase();
-  }
-
-  function handleDefaultCurrencyKeydown(event: KeyboardEvent): void {
-    if (event.key === "Enter" && defaultCurrencyDirty) void saveDefaultCurrency();
-  }
-
   function providerCurrencyLabel(provider: ProviderCurrencySupport): string {
     if (provider.accepts_any_currency) return at("tariff_provider_any_currency", {}, "Any");
     return (
@@ -213,7 +219,7 @@
     if (!provider.enabled) return at("disabled", {}, "Disabled");
     if (!provider.configured) return at("status_not_configured", {}, "Not configured");
     if (provider.supports_default_currency) return at("tariff_currency_supported", {}, "Available");
-    return at("tariff_currency_unsupported", {}, "Blocked");
+    return at("tariff_currency_unsupported", {}, "Other currency");
   }
 
   function openProviderSettings(provider: ProviderCurrencySupport): void {
@@ -334,18 +340,19 @@
                     disabled={tariffsSaving}
                   >
                     {tariff.enabled === false
-                      ? at("btn_enable", {}, "On")
-                      : at("btn_disable", {}, "Off")}
+                      ? at("btn_enable", {}, "Turn on")
+                      : at("btn_disable", {}, "Turn off")}
                   </AdminButton>
-                  <AdminButton
-                    size="sm"
-                    onclick={() => tariffsStore.setDefaultTariff(tariff.key)}
-                    disabled={tariffsSaving ||
-                      tariff.enabled === false ||
-                      tariff.key === tariffsCatalog.default_tariff}
-                  >
-                    {at("btn_set_default", {}, "Set Default")}
-                  </AdminButton>
+                  <!-- The default tariff says so in its badge. -->
+                  {#if tariff.key !== tariffsCatalog.default_tariff}
+                    <AdminButton
+                      size="sm"
+                      onclick={() => tariffsStore.setDefaultTariff(tariff.key)}
+                      disabled={tariffsSaving || tariff.enabled === false}
+                    >
+                      {at("btn_set_default", {}, "Set Default")}
+                    </AdminButton>
+                  {/if}
                   <AdminButton
                     data-admin-action="open-tariff-delete"
                     size="sm"
@@ -373,11 +380,17 @@
         <div>
           <h3>{at("tariff_reconciliation_title", {}, "Subscription tariff bindings")}</h3>
           <small>
-            {at(
-              "tariff_reconciliation_subtitle",
-              {},
-              "Preview and safely repair active subscriptions that are missing a canonical tariff."
-            )}
+            {tariffReconciliationClean
+              ? at(
+                  "tariff_reconciliation_empty",
+                  { count: tariffReconciliation?.healthy ?? 0 },
+                  "Every active subscription has a tariff of this catalog. Checked: {count}."
+                )
+              : at(
+                  "tariff_reconciliation_subtitle",
+                  {},
+                  "Finds active subscriptions without a tariff of this catalog and picks a matching one."
+                )}
           </small>
         </div>
         <div class="admin-editor-section-actions">
@@ -387,107 +400,101 @@
             disabled={tariffReconciliationLoading || tariffReconciliationApplying}
           >
             <RefreshCw size={13} />
-            {at("btn_refresh", {}, "Refresh")}
+            {at("tariff_reconciliation_check", {}, "Check again")}
           </AdminButton>
-          <AdminButton
-            size="sm"
-            variant="primary"
-            onclick={tariffsStore.applyTariffReconciliation}
-            disabled={tariffReconciliationLoading ||
-              tariffReconciliationApplying ||
-              !tariffReconciliation?.candidates}
-          >
-            <Save size={13} />
-            {tariffReconciliationApplying
-              ? at("tariff_reconciliation_applying", {}, "Applying…")
-              : at("tariff_reconciliation_apply", {}, "Apply safe matches")}
-          </AdminButton>
+          {#if tariffReconciliation?.candidates}
+            <AdminButton
+              size="sm"
+              variant="primary"
+              onclick={tariffsStore.applyTariffReconciliation}
+              disabled={tariffReconciliationLoading || tariffReconciliationApplying}
+            >
+              <Save size={13} />
+              {tariffReconciliationApplying
+                ? at("tariff_reconciliation_applying", {}, "Applying…")
+                : at("tariff_reconciliation_apply", {}, "Assign the matched tariffs")}
+            </AdminButton>
+          {/if}
         </div>
       </header>
-      <div class="admin-card-body">
-        {#if tariffReconciliationLoading && !tariffReconciliation}
-          <AdminEmptyState>{at("loading", {}, "Loading…")}</AdminEmptyState>
-        {:else if tariffReconciliation}
-          <div class="admin-provider-summary">
-            <AdminBadge variant="success">
-              {at(
-                "tariff_reconciliation_healthy",
-                { count: tariffReconciliation.healthy ?? 0 },
-                "Healthy: {count}"
-              )}
-            </AdminBadge>
-            <AdminBadge variant={tariffReconciliation.candidates ? "warning" : "muted"}>
-              {at(
-                "tariff_reconciliation_candidates",
-                { count: tariffReconciliation.candidates ?? 0 },
-                "Safe matches: {count}"
-              )}
-            </AdminBadge>
-            <AdminBadge variant={tariffReconciliation.unresolved ? "danger" : "muted"}>
-              {at(
-                "tariff_reconciliation_unresolved",
-                { count: tariffReconciliation.unresolved ?? 0 },
-                "Needs review: {count}"
-              )}
-            </AdminBadge>
-          </div>
-          {#if tariffReconciliationItems.length}
-            <div class="admin-provider-currency-grid">
-              {#each tariffReconciliationItems.slice(0, 20) as item (item.subscription_id)}
-                <div class="admin-provider-currency">
-                  <div class="admin-provider-currency-main">
-                    <strong>
-                      {at(
-                        "tariff_reconciliation_user",
-                        { user_id: item.user_minishop_id || "—" },
-                        "User {user_id}"
-                      )}
-                    </strong>
-                    <small>
-                      {item.current_tariff_key || at("user_tariff_none", {}, "No tariff")}
-                      →
-                      {item.proposed_tariff_key ||
-                        at("tariff_reconciliation_manual", {}, "manual review")}
-                    </small>
-                    <code>{item.reason}</code>
-                  </div>
-                  <AdminBadge variant={item.status === "unresolved" ? "danger" : "warning"}>
-                    {item.status === "unresolved"
-                      ? at("tariff_reconciliation_manual", {}, "Manual review")
-                      : at("tariff_reconciliation_safe", {}, "Safe")}
-                  </AdminBadge>
-                </div>
-              {/each}
-            </div>
-            {#if tariffReconciliation.items_truncated}
-              <p class="admin-muted">
-                <TriangleAlert size={14} />
+      {#if !tariffReconciliationClean}
+        <div class="admin-card-body">
+          {#if tariffReconciliationLoading && !tariffReconciliation}
+            <AdminEmptyState>{at("loading", {}, "Loading…")}</AdminEmptyState>
+          {:else if tariffReconciliation}
+            <div class="admin-provider-summary">
+              <AdminBadge variant="success">
                 {at(
-                  "tariff_reconciliation_truncated",
-                  {},
-                  "Only the first reconciliation items are shown."
+                  "tariff_reconciliation_healthy",
+                  { count: tariffReconciliation.healthy ?? 0 },
+                  "Healthy: {count}"
                 )}
-              </p>
+              </AdminBadge>
+              <AdminBadge variant={tariffReconciliation.candidates ? "warning" : "muted"}>
+                {at(
+                  "tariff_reconciliation_candidates",
+                  { count: tariffReconciliation.candidates ?? 0 },
+                  "Safe matches: {count}"
+                )}
+              </AdminBadge>
+              <AdminBadge variant={tariffReconciliation.unresolved ? "danger" : "muted"}>
+                {at(
+                  "tariff_reconciliation_unresolved",
+                  { count: tariffReconciliation.unresolved ?? 0 },
+                  "Needs review: {count}"
+                )}
+              </AdminBadge>
+            </div>
+            {#if tariffReconciliationItems.length}
+              <div class="admin-provider-currency-grid">
+                {#each tariffReconciliationItems.slice(0, 20) as item (item.subscription_id)}
+                  <div class="admin-provider-currency">
+                    <div class="admin-provider-currency-main">
+                      <strong>
+                        {at(
+                          "tariff_reconciliation_user",
+                          { user_id: item.user_minishop_id || "—" },
+                          "User {user_id}"
+                        )}
+                      </strong>
+                      <small>
+                        {item.current_tariff_key || at("user_tariff_none", {}, "No tariff")}
+                        →
+                        {item.proposed_tariff_key ||
+                          at("tariff_reconciliation_manual", {}, "manual review")}
+                      </small>
+                      <code>{item.reason}</code>
+                    </div>
+                    <AdminBadge variant={item.status === "unresolved" ? "danger" : "warning"}>
+                      {item.status === "unresolved"
+                        ? at("tariff_reconciliation_manual", {}, "Manual review")
+                        : at("tariff_reconciliation_safe", {}, "Safe")}
+                    </AdminBadge>
+                  </div>
+                {/each}
+              </div>
+              {#if tariffReconciliation.items_truncated}
+                <p class="admin-muted">
+                  <TriangleAlert size={14} />
+                  {at(
+                    "tariff_reconciliation_truncated",
+                    {},
+                    "Only the first reconciliation items are shown."
+                  )}
+                </p>
+              {/if}
             {/if}
           {:else}
             <AdminEmptyState>
               {at(
-                "tariff_reconciliation_empty",
+                "tariff_reconciliation_unavailable",
                 {},
-                "All active subscriptions have canonical tariff bindings."
+                "Tariff binding diagnostics are unavailable."
               )}
             </AdminEmptyState>
           {/if}
-        {:else}
-          <AdminEmptyState>
-            {at(
-              "tariff_reconciliation_unavailable",
-              {},
-              "Tariff binding diagnostics are unavailable."
-            )}
-          </AdminEmptyState>
-        {/if}
-      </div>
+        </div>
+      {/if}
     </article>
 
     <article class="admin-card admin-tariff-providers-card">
@@ -530,17 +537,18 @@
       </header>
       <div class="admin-card-body admin-tariff-providers-body">
         <div class="admin-tariff-currency-bar">
-          <label class="admin-tariff-currency-field">
+          <div class="admin-tariff-currency-field">
             <span>{at("tariffs_currency_title", {}, "Catalog currency")}</span>
-            <Input
-              class="input admin-currency-input"
-              type="text"
-              maxlength={12}
+            <AdminCombobox
+              class="admin-currency-select"
               value={defaultCurrencyDraft}
-              oninput={handleDefaultCurrencyInput}
-              onkeydown={handleDefaultCurrencyKeydown}
+              items={currencyChoices(currentLang)}
+              codes
+              ariaLabel={at("tariffs_currency_title", {}, "Catalog currency")}
+              emptyMessage={at("settings_currency_own")}
+              onValueChange={(value) => (defaultCurrencyDraft = value.toUpperCase())}
             />
-          </label>
+          </div>
           {#if defaultCurrencyDirty}
             <AdminButton
               size="sm"
@@ -581,7 +589,13 @@
                 onclick={() => openProviderSettings(provider)}
               >
                 <div class="admin-provider-currency-main">
-                  <strong>{providerName}</strong>
+                  <strong>
+                    <PaymentProviderCell
+                      {at}
+                      provider={provider.provider_key || provider.id}
+                      label={providerName}
+                    />
+                  </strong>
                   <small>{providerCurrencyLabel(provider)}</small>
                 </div>
                 <AdminBadge variant={providerCurrencyVariant(provider)}>
@@ -611,23 +625,17 @@
     <article class="admin-card tariff-referral-moved-card">
       <span class="tariff-referral-moved-icon"><Gift size={20} /></span>
       <div>
-        <strong
-          >{at(
-            "tariffs_referral_moved_title",
-            {},
-            "Referral bonuses moved to Marketing programs"
-          )}</strong
-        >
+        <h3>{at("tariffs_referral_moved_title", {}, "Referral program settings")}</h3>
         <small
           >{at(
             "tariffs_referral_moved_hint",
             {},
-            "The tariff catalog values are unchanged. Edit the tariff × period bonus matrix in the dedicated referral settings."
+            "The welcome bonus, link channels and accrual rules are in Settings → Referrals and partners. Extra days per period are set here, in the tariff."
           )}</small
         >
       </div>
       <AdminButton onclick={() => onOpenSettingsPath(["referral"])}>
-        {at("tariffs_referral_moved_action", {}, "Configure referral bonuses")}
+        {at("tariffs_referral_moved_action", {}, "Open referral settings")}
         <ChevronRight size={15} />
       </AdminButton>
     </article>
@@ -862,7 +870,14 @@
     gap: 4px;
   }
 
+  .tariff-referral-moved-card h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
   .tariff-referral-moved-card small {
+    font-size: 12px;
     color: var(--admin-muted);
     line-height: 1.4;
   }

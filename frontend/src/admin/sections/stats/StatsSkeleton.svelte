@@ -45,7 +45,7 @@
 {/snippet}
 
 <AdminDashboardStack>
-  <AdminDashboardGrid columns={4}>
+  <AdminDashboardGrid columns={4} class="admin-stats-audience-grid">
     {#each Array(4) as _, i (i)}
       <Card.Root class="admin-cn-card-skeleton admin-stats-audience-card">
         <Card.Header>
@@ -116,33 +116,13 @@
         {/each}
       </AdminDashboardGrid>
 
-      <div class="admin-revenue-kpis" aria-hidden="true">
-        {#each Array(7) as _, i (i)}
-          <div class="admin-revenue-kpi">
-            <span
-              class="admin-skeleton admin-skeleton-line admin-skeleton-line-tiny"
-              style="width:72%"
-            ></span>
-            <span
-              class="admin-skeleton admin-skeleton-line admin-skeleton-line-strong"
-              style="width:58%;height:20px;margin-top:4px"
-            ></span>
+      <div class="stats-skeleton-periods" aria-hidden="true">
+        {#each Array(4) as _, i (i)}
+          <div>
+            <span class="admin-skeleton admin-skeleton-line" style="width:16%"></span>
+            <span class="admin-skeleton admin-skeleton-line" style="width:14%"></span>
           </div>
         {/each}
-        <div class="admin-revenue-kpi">
-          <span
-            class="admin-skeleton admin-skeleton-line admin-skeleton-line-tiny"
-            style="width:46%"
-          ></span>
-          <span
-            class="admin-skeleton admin-skeleton-line admin-skeleton-line-strong"
-            style="width:36%;height:20px;margin-top:4px"
-          ></span>
-          <span
-            class="admin-skeleton admin-skeleton-line"
-            style="width:92%;height:9px;margin-top:6px"
-          ></span>
-        </div>
       </div>
     </Card.Content>
   </Card.Root>
@@ -233,3 +213,12 @@
     </Card.Content>
   </Card.Root>
 </AdminDashboardStack>
+
+<style>
+  .stats-skeleton-periods > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 38px;
+  }
+</style>

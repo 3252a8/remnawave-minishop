@@ -23,3 +23,6 @@ export class UserAvatars {
     return userAvatarUrl(user) || (user.email ? this.#gravatars.gravatarUrl(user.email) : "");
   };
 }
+
+/** One cache for every list, so a photo does not blink back to initials on scroll. */
+export const adminAvatars = new UserAvatars();

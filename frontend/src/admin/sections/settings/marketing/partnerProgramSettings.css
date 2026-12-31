@@ -34,7 +34,7 @@
 .partner-settings-chips button {
   min-height: 30px;
   border: 1px solid var(--admin-border);
-  border-radius: 999px;
+  border-radius: 15px;
   padding: 4px 12px;
   color: var(--admin-muted);
   background: var(--admin-surface-2);

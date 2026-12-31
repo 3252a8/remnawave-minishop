@@ -785,7 +785,7 @@ a {
   max-width: 100%;
   padding: var(--role-space-1, 4px) var(--role-space-2, 8px);
   border: 1px solid var(--surface-subtle-border);
-  border-radius: var(--role-radius-pill, 999px);
+  border-radius: min(var(--role-radius-pill, 999px), calc(0.75em + 5px));
   color: var(--text);
   font-size: 11px;
   white-space: normal;

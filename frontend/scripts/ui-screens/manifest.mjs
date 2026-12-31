@@ -254,11 +254,6 @@ const adminDialogs = [
   ["admin.promos.edit", "/admin/promos", [{ click: "button[aria-label='Редактировать']" }]],
   ["admin.ads.campaign", "/admin/ads", [{ click: "button.admin-btn:has-text('Открыть')" }]],
   [
-    "admin.appearance.preferences",
-    "/admin/appearance",
-    [{ click: ".appearance-preferences-trigger" }],
-  ],
-  [
     "admin.appearance.add-themes",
     "/admin/appearance",
     [{ click: "button.admin-btn-primary:has-text('Добавить темы')" }],

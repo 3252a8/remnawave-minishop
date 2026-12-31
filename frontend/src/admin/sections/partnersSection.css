@@ -296,7 +296,7 @@
   max-width: 100%;
   gap: 7px;
 }
-.partners-dashboard-table .admin-entity-link-figure {
+.partners-dashboard-table .admin-entity-link .admin-entity-link-figure {
   width: 26px;
   height: 26px;
 }
@@ -305,18 +305,6 @@
 }
 .partners-dashboard-method {
   overflow: hidden;
-}
-.partners-dashboard-method span,
-.partners-dashboard-method small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.partners-dashboard-method small {
-  margin-top: 1px;
-  color: var(--admin-muted);
-  font-size: 10px;
 }
 .partners-dashboard-table-card > .admin-chart-empty {
   border: 0;
@@ -416,12 +404,10 @@
 }
 .partners-detail-head {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px;
-}
-.partners-detail-head {
   flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
 }
 .partners-kpi-detail {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -453,11 +439,15 @@
   gap: 8px;
   padding: 14px 16px;
 }
-.partners-links-card > div span {
+.partners-links-card > div > span {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* One width for both badges, so the addresses start on one line. */
+  grid-template-columns: 52px minmax(0, 1fr) auto;
   gap: 9px;
   align-items: center;
+}
+.partners-links-card .admin-badge {
+  justify-content: center;
 }
 .partners-links-card code {
   overflow: hidden;
@@ -471,12 +461,9 @@
   background: transparent;
 }
 .partners-detail-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-}
-.partners-detail-actions > button {
-  justify-content: center;
 }
 .partners-detail-tabs {
   overflow: hidden;
@@ -717,7 +704,24 @@
     grid-template-columns: 1fr;
   }
   .partners-detail-actions {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .partners-detail-actions .admin-btn {
+    height: auto;
+    min-height: 36px;
+    padding-block: 6px;
+    white-space: normal;
+  }
+  .partners-detail-tab-list > .admin-tabs-trigger {
+    flex-basis: 30%;
+  }
+  .partners-detail-head-meta {
+    width: 100%;
+    margin-left: 0;
+  }
+  .partners-detail-head-meta > .admin-btn {
+    flex: 1 1 auto;
   }
   .partners-segmented {
     flex-wrap: wrap;
@@ -800,6 +804,7 @@
   box-shadow: var(--shadow-soft);
 }
 .partners-detail-head-meta {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 10px;

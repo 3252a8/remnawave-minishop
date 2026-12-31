@@ -1,10 +1,11 @@
 import asyncio
+from typing import Any
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from db.activity_models import SupportChangeClock
 from db.dal import support_dal
-from db.models import Base, User
+from db.models import Base, SupportTicket, User
 
 
 def test_support_dal_status_groups_are_future_close_ready():
@@ -155,3 +156,41 @@ def test_count_recent_tickets_for_user_excludes_admin_initiated_tickets():
             await engine.dispose()
 
     asyncio.run(run())
+
+
+def test_admin_stats_count_unread_messages_by_status():
+    async def run() -> dict[str, Any]:
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+            factory = async_sessionmaker(engine, expire_on_commit=False)
+            async with factory() as session:
+                session.add(User(user_id=1))
+                session.add_all(
+                    SupportTicket(
+                        user_id=1,
+                        subject="Question",
+                        category="other",
+                        priority="normal",
+                        status=status,
+                        unread_admin_count=unread,
+                    )
+                    for status, unread in (
+                        ("awaiting_admin", 2),
+                        ("awaiting_admin", 1),
+                        ("awaiting_user", 0),
+                        ("closed", 1),
+                    )
+                )
+                await session.flush()
+                stats: dict[str, Any] = await support_dal.admin_stats(session)
+                return stats
+        finally:
+            await engine.dispose()
+
+    stats = asyncio.run(run())
+
+    assert (stats["active"], stats["closed"], stats["total"]) == (3, 1, 4)
+    assert stats["unread_by_status"] == {"awaiting_admin": 3, "closed": 1}
+    assert stats["total_unread_admin"] == 4

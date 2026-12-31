@@ -26,7 +26,7 @@
     VirtualTableRows,
   } from "$components/patterns/admin/index.js";
   import Input from "$components/ui/input.svelte";
-  import { Tabs } from "$components/ui/primitives.js";
+  import { Switch, Tabs } from "$components/ui/primitives.js";
   import { TableHandler } from "@vincjo/datatables";
   import PromoCreateDialog from "./promos/PromoCreateDialog.svelte";
   import BirthdayActivationSettings from "./promos/BirthdayActivationSettings.svelte";
@@ -752,9 +752,6 @@
       >
         {#snippet children(p)}
           {const status = $derived(promoStatus(p))}
-          {const toggleLabel = $derived(
-            p.is_active ? at("btn_disable", {}, "Off") : at("btn_enable", {}, "On")
-          )}
           <tr data-admin-code-id={p.id}>
             <td class="admin-cell-primary" data-label={at("promo_csv_code", {}, "Code")}>
               <AdminEntityLink
@@ -865,15 +862,15 @@
                 >
                   <Sliders size={14} />
                 </AdminButton>
-                <AdminButton
-                  class="admin-promo-toggle-btn"
+                <Switch.Root
                   data-admin-action="toggle-code"
-                  size="sm"
-                  title={toggleLabel}
-                  onclick={() => promosStore.togglePromo(p)}
+                  class="admin-switch-root"
+                  title={p.is_active ? at("btn_disable") : at("btn_enable")}
+                  aria-label={at("promo_switch", { code: p.code })}
+                  bind:checked={() => Boolean(p.is_active), () => void promosStore.togglePromo(p)}
                 >
-                  <span class="admin-promo-toggle-label">{toggleLabel}</span>
-                </AdminButton>
+                  <Switch.Thumb class="admin-switch-thumb" />
+                </Switch.Root>
                 <AdminButton
                   data-admin-action="delete-code"
                   size="icon"
@@ -896,10 +893,8 @@
 <AdminPagination
   page={promosPage}
   pageCount={promosPageCount}
-  total={promosTotal}
   pageLabel={at("page_short", {}, "Page")}
   ofLabel={at("pagination_of", {}, "of")}
-  totalLabel={at("total", {}, "Total")}
   jumpLabel={at("page_short", {}, "Page")}
   jumpAriaLabel={at("pagination_jump_aria", {}, "Go to page")}
   goLabel={at("pagination_go", {}, "Go")}

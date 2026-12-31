@@ -438,7 +438,7 @@ for (const layout of [
   { name: "desktop", width: 1280, addCardFillsRow: true },
   { name: "mobile", width: 390, addCardFillsRow: true },
 ]) {
-  test(`theme grid cards have equal heights on ${layout.name}`, async ({ page }) => {
+  test(`theme grid cards in one row have equal heights on ${layout.name}`, async ({ page }) => {
     await page.setViewportSize({ width: layout.width, height: 900 });
     await page.goto(url);
     const library = page.locator(".appearance-library");
@@ -450,12 +450,23 @@ for (const layout of [
         gridWidth: grid.getBoundingClientRect().width,
         themeWidth: themes[0]?.getBoundingClientRect().width || 0,
         addCardWidth: addCard?.getBoundingClientRect().width || 0,
-        heights: [...themes, addCard]
-          .filter((card): card is Element => Boolean(card))
-          .map((card) => card.getBoundingClientRect().height),
+        addCardHeight: addCard?.getBoundingClientRect().height || 0,
+        themes: themes.map((card) => {
+          const { top, height } = card.getBoundingClientRect();
+          return { top: Math.round(top), height };
+        }),
       };
     });
-    expect(Math.max(...metrics.heights) - Math.min(...metrics.heights)).toBeLessThanOrEqual(1);
+    for (const { top, height } of metrics.themes) {
+      const row = metrics.themes.filter((theme) => theme.top === top);
+      for (const theme of row) expect(Math.abs(theme.height - height)).toBeLessThanOrEqual(1);
+    }
+    const themeHeight = Math.min(...metrics.themes.map((theme) => theme.height));
+    // Beside a theme the add card has its height; on a row of its own it is a low strip.
+    if (layout.addCardFillsRow) {
+      expect(metrics.addCardHeight).toBeGreaterThan(0);
+      expect(metrics.addCardHeight).toBeLessThan(themeHeight * 0.75);
+    } else expect(Math.abs(metrics.addCardHeight - themeHeight)).toBeLessThanOrEqual(1);
     expect(metrics.addCardWidth).toBeCloseTo(
       layout.addCardFillsRow ? metrics.gridWidth : metrics.themeWidth,
       0

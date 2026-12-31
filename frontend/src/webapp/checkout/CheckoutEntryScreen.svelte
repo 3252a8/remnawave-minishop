@@ -685,6 +685,7 @@
     .checkout-options small {
       padding: 4px 8px;
       border-radius: 999px;
+      border-radius: calc(0.5lh + 4px);
       background: var(--surface-muted);
     }
   }

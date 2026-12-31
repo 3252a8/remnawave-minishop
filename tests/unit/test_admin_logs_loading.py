@@ -52,20 +52,24 @@ class AdminLogsLoadingTests(unittest.IsolatedAsyncioTestCase):
             patch.object(admin_logs_module, "_require_admin_user_id", return_value=1),
             patch.object(
                 admin_logs_module.message_log_dal,
-                "get_user_message_logs",
+                "get_all_message_logs",
                 AsyncMock(return_value=[log_entry]),
-            ) as get_user_logs,
+            ) as get_logs,
             patch.object(
                 admin_logs_module.message_log_dal,
-                "count_user_message_logs",
+                "count_all_message_logs",
                 AsyncMock(return_value=1),
             ),
+            patch.object(admin_logs_module, "load_user_briefs", AsyncMock(return_value={})),
         ):
             response = await admin_logs_module.admin_logs_route(request)
         payload = json.loads(response.text)
         self.assertEqual(payload["logs"][0]["event_type"], "plugin:sample:sample.completed")
         self.assertEqual(payload["logs"][0]["user_id"], 42)
-        get_user_logs.assert_awaited_once_with(session_factory.session, 42, 50, 0, sort="event_asc")
+        get_logs.assert_awaited_once()
+        self.assertEqual(get_logs.await_args.args, (session_factory.session, 50, 0))
+        self.assertEqual(get_logs.await_args.kwargs["sort"], "event_asc")
+        self.assertIn("message_logs.user_id = ", str(get_logs.await_args.kwargs["condition"]))
 
     async def test_web_admin_logs_route_returns_serialized_rows(self):
         session_factory = _SessionFactory()
@@ -87,6 +91,7 @@ class AdminLogsLoadingTests(unittest.IsolatedAsyncioTestCase):
                 "count_all_message_logs",
                 AsyncMock(return_value=1),
             ),
+            patch.object(admin_logs_module, "load_user_briefs", AsyncMock(return_value={})),
         ):
             response = await admin_logs_module.admin_logs_route(request)
 
@@ -97,7 +102,9 @@ class AdminLogsLoadingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["logs"][0]["log_id"], 101)
         self.assertEqual(payload["logs"][0]["user_label"], "Alice")
         self.assertEqual(payload["logs"][0]["email"], "alice@example.test")
-        get_all_logs.assert_awaited_once_with(session_factory.session, 50, 0, sort="event_asc")
+        get_all_logs.assert_awaited_once_with(
+            session_factory.session, 50, 0, sort="event_asc", condition=None
+        )
 
     async def test_telegram_admin_logs_handler_uses_message_log_dal(self):
         callback = SimpleNamespace(

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { getStatsStore } from "$lib/admin/context";
-  import { TrendingDown, TrendingUp } from "$components/ui/icons.js";
   import { onMount } from "svelte";
   import type AdminRevenueChart from "$components/patterns/admin/AdminRevenueChart.svelte";
   import { loadDynamicComponent } from "../adminLazyComponents";
@@ -20,6 +19,7 @@
   import StatsAudienceOverview from "./stats/StatsAudienceOverview.svelte";
   import StatsChartPanel from "./stats/StatsChartPanel.svelte";
   import StatsRenewalForecast from "./stats/StatsRenewalForecast.svelte";
+  import StatsRevenuePeriods from "./stats/StatsRevenuePeriods.svelte";
   import StatsSkeleton from "./stats/StatsSkeleton.svelte";
   import StatsSyncStrip from "./stats/StatsSyncStrip.svelte";
   import {
@@ -30,7 +30,6 @@
   import { ChartRange, chartRangeBounds } from "$lib/admin/chartRange.svelte";
   import {
     computeRevenueKpis,
-    growthBadgeVariant,
     parsePanelBandwidth,
     parsePanelNodeTraffic,
     parsePanelSystem,
@@ -225,12 +224,6 @@
   });
 </script>
 
-{#snippet revenueKpi(label: string, net: number | null, fees: number | undefined)}
-  <AdminKpiTile class="admin-revenue-kpi" {label}
-    >{@render revenueBreakdown(net, fees)}</AdminKpiTile
-  >
-{/snippet}
-
 {#snippet revenueBreakdown(net: number | null, fees: number | undefined, gross?: unknown)}
   <dl class="admin-revenue-breakdown">
     <div>
@@ -272,7 +265,7 @@
   <StatsSkeleton {at} headers={recentPaymentHeaders} />
 {:else if stats}
   <AdminDashboardStack>
-    <AdminDashboardGrid columns={4}>
+    <AdminDashboardGrid columns={4} class="admin-stats-audience-grid">
       <Card.Root class="admin-stats-audience-card">
         <Card.Header>
           <Card.Description>{at("stats_label_users", {}, "")}</Card.Description>
@@ -492,84 +485,50 @@
             hint={at("stats_subscription_mrr_hint")}
           />
           <StatsRenewalForecast forecast={stats.renewal_forecast} {currentLang} {at} />
-          {@render revenueKpi(
-            at("stats_revenue_selected_period"),
-            revenueDailyFiltered.length ? chartRangeSum : null,
-            chartRangeFees
-          )}
+          <AdminKpiTile class="admin-revenue-kpi" label={at("stats_revenue_selected_period")}
+            >{@render revenueBreakdown(
+              revenueDailyFiltered.length ? chartRangeSum : null,
+              chartRangeFees
+            )}</AdminKpiTile
+          >
           <AdminKpiTile
             class="admin-revenue-kpi admin-revenue-kpi--net"
             label={at("stats_label_today_rev")}
-            >{@render revenueBreakdown(
+          >
+            {@render revenueBreakdown(
               netRevenue(fin.today_revenue, fin.today_fees),
               fin.today_fees,
               fin.today_revenue ?? 0
-            )}</AdminKpiTile
-          >
+            )}
+            <dl class="admin-revenue-breakdown">
+              <div>
+                <dt>{at("stats_today_payments")}</dt>
+                <dd>{fin.today_payments_count ?? 0}</dd>
+              </div>
+              {#if revenueKpis.avgToday != null}
+                <div>
+                  <dt>{at("stats_today_average")}</dt>
+                  <dd>{fmtMoney(revenueKpis.avgToday, currency)}</dd>
+                </div>
+              {/if}
+            </dl>
+          </AdminKpiTile>
         </AdminDashboardGrid>
 
-        <div class="admin-revenue-kpis">
-          <AdminKpiTile
-            class="admin-revenue-kpi"
-            label={at("gifts_free_stats")}
-            value={fin.admin_gifts_count ?? 0}
-            hint={at("gifts_free_stats_hint", { count: fin.admin_gifts_activated_count ?? 0 })}
-          />
-          <AdminKpiTile
-            class="admin-revenue-kpi"
-            label={at("stats_today_payments_label", {}, "Payments today")}
-            value={fin.today_payments_count ?? 0}
-          />
-          <AdminKpiTile
-            class="admin-revenue-kpi"
-            label={at("stats_revenue_avg_ticket_label", {}, "")}
-            value={revenueKpis.avgToday != null ? fmtMoney(revenueKpis.avgToday, currency) : "—"}
-            hint={revenueKpis.avgToday == null ? at("stats_revenue_avg_none", {}, "") : ""}
-          />
-          {@render revenueKpi(
-            at("stats_revenue_rolling_week"),
-            netRevenue(fin.week_revenue, fin.week_fees),
-            fin.week_fees
-          )}
-          {@render revenueKpi(
-            at("stats_revenue_rolling_month"),
-            netRevenue(fin.month_revenue, fin.month_fees),
-            fin.month_fees
-          )}
-          {@render revenueKpi(
-            at("stats_revenue_last_7_calendar"),
-            revenueKpis.last7,
-            sumFees(dailySeries.slice(-7))
-          )}
-          {@render revenueKpi(
-            at("stats_label_all_time"),
-            netRevenue(fin.all_time_revenue, fin.all_time_fees),
-            fin.all_time_fees
-          )}
-          <AdminKpiTile class="admin-revenue-kpi" label={at("stats_revenue_total_14", {}, "")}>
-            {@render revenueBreakdown(revenueKpis.total14, sumFees(dailySeries.slice(-14)))}
-            {#snippet delta()}
-              {#if revenueKpis.growthPct != null}
-                <Badge variant={growthBadgeVariant(revenueKpis.growthPct)} wrap>
-                  {#if revenueKpis.growthPct >= 0}
-                    <TrendingUp />
-                  {:else}
-                    <TrendingDown />
-                  {/if}
-                  {at(
-                    "stats_revenue_growth",
-                    {
-                      value: `${revenueKpis.growthPct > 0 ? "+" : ""}${revenueKpis.growthPct.toFixed(1)}`,
-                    },
-                    ""
-                  )}
-                </Badge>
-              {:else}
-                {at("stats_revenue_growth_na", {}, "")}
-              {/if}
-            {/snippet}
-          </AdminKpiTile>
-        </div>
+        <StatsRevenuePeriods
+          financial={fin}
+          growthPct={revenueKpis.growthPct}
+          {at}
+          money={(value) => fmtMoney(value, currency)}
+        />
+        {#if Number(fin.admin_gifts_count) > 0}
+          <p class="admin-stats-gifts-note">
+            {at("stats_free_gifts", {
+              count: fin.admin_gifts_count,
+              activated: fin.admin_gifts_activated_count ?? 0,
+            })}
+          </p>
+        {/if}
       </Card.Content>
     </Card.Root>
 
@@ -604,6 +563,24 @@
   :global(.admin-stats-audience-card .admin-cn-card-header) {
     padding-bottom: 18px;
   }
+  /* The number and the footer start on the same line in every card of the row. */
+  :global(.admin-stats-audience-card .admin-cn-card-footer) {
+    align-content: start;
+    min-height: 66px;
+  }
+  @media (max-width: 720px) {
+    :global(.admin-stats-audience-grid) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    :global(.admin-stats-audience-card .admin-cn-card-header) {
+      padding: 12px;
+    }
+    :global(.admin-stats-audience-card .admin-cn-card-footer) {
+      min-height: 0;
+      padding: 10px 12px;
+    }
+  }
 
   .admin-stats-user-filter {
     appearance: none;
@@ -622,6 +599,12 @@
     transition:
       color 140ms ease,
       text-decoration-color 140ms ease;
+  }
+
+  .admin-stats-gifts-note {
+    margin: 0;
+    color: var(--admin-muted);
+    font-size: 12px;
   }
 
   .admin-stats-segments {

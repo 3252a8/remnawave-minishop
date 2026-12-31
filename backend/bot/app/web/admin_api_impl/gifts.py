@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from aiohttp import web
 from pydantic import ConfigDict, Field, model_validator
 
@@ -16,6 +18,8 @@ from db.payment_identity import payment_transaction_id
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok
+from .user_brief_schema import AdminUserBriefOut
+from .user_briefs import load_user_briefs
 
 
 class AdminGiftView(GiftView):
@@ -37,6 +41,9 @@ class AdminGiftView(GiftView):
     promo_code_id: int | None
     delivery_attempts: int
     balance_enabled: bool
+    # Both people with their avatars; ``None`` for a missing or deleted account.
+    purchaser: AdminUserBriefOut | None = None
+    recipient: AdminUserBriefOut | None = None
 
     @classmethod
     def from_orm_admin_gift(
@@ -48,7 +55,9 @@ class AdminGiftView(GiftView):
         *,
         language: str,
         balance_enabled: bool,
+        people: Mapping[int, AdminUserBriefOut] | None = None,
     ) -> AdminGiftView:
+        people = people or {}
         # Administrative lists intentionally never return the bearer token.
         public = GiftView.from_orm_gift(
             gift, payment, viewer_id=int(gift.purchaser_id or 0), base_url="", language=language
@@ -104,6 +113,8 @@ class AdminGiftView(GiftView):
             promo_code_id=payment.promo_code_id,
             delivery_attempts=int(gift.delivery_attempts or 0),
             balance_enabled=balance_enabled,
+            purchaser=people.get(int(gift.purchaser_id or 0)),
+            recipient=people.get(int(gift.recipient_id or 0)),
         )
 
 
@@ -174,6 +185,9 @@ async def admin_gifts_route(request: web.Request) -> web.Response:
             sort=sort,
             source=source,
         )
+        people = await load_user_briefs(
+            session, (uid for row in rows for uid in (row[0].purchaser_id, row[0].recipient_id))
+        )
         result = AdminGiftsList(
             gifts=[
                 AdminGiftView.from_orm_admin_gift(
@@ -183,6 +197,7 @@ async def admin_gifts_route(request: web.Request) -> web.Response:
                     recipient,
                     language=get_settings(request).DEFAULT_LANGUAGE,
                     balance_enabled=get_settings(request).balance_settings.enabled,
+                    people=people,
                 )
                 for gift, payment, buyer, recipient in rows
             ],
@@ -230,5 +245,6 @@ async def admin_gift_revoke_route(request: web.Request) -> web.Response:
             recipient,
             language=settings.DEFAULT_LANGUAGE,
             balance_enabled=settings.balance_settings.enabled,
+            people=await load_user_briefs(session, (gift.purchaser_id, gift.recipient_id)),
         )
     return _ok({"gift": result.model_dump(mode="json")})

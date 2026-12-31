@@ -60,7 +60,7 @@
     max-width: 100%;
     padding: 4px 10px 4px 8px;
     border: 1px solid color-mix(in srgb, var(--status-ground) 34%, transparent);
-    border-radius: var(--role-radius-pill, 999px);
+    border-radius: min(var(--role-radius-pill, 999px), calc(0.75em + 5px));
     background: color-mix(in srgb, var(--status-ground) 15%, transparent);
     font-weight: 700;
   }

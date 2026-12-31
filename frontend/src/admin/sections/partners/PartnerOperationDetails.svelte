@@ -131,9 +131,13 @@
         label={selectedPartner.name}
         secondary={selectedPartner.handle}
         idText={selectedPartner.id}
+        avatarUrl={selectedPartner.avatarUrl}
         title={at("partners_open_user_card", {}, "Open user card")}
         onclick={() => onOpenUserCard(selectedPartner.userId)}
       />
+      <AdminBadge variant={partnerStatusVariant(selectedPartner.status)}>
+        {statusLabel(selectedPartner.status)}
+      </AdminBadge>
       <div class="partners-detail-head-meta">
         {#if hasRelationships}
           <AdminButton
@@ -144,19 +148,31 @@
             {at("relationships_show_user", {}, "Show in graph")}
           </AdminButton>
         {/if}
-        <AdminBadge variant={partnerStatusVariant(selectedPartner.status)}>
-          {statusLabel(selectedPartner.status)}
-        </AdminBadge>
         <AdminButton size="sm" onclick={() => onOpenUserCard(selectedPartner.userId)}>
-          <UserRound size={14} />{at("partners_open_user_card", {}, "Open user card")}
+          <UserRound size={14} />{at("partners_user_card", {}, "User card")}
         </AdminButton>
       </div>
     </header>
+    <div class="partners-detail-actions">
+      {#each partnerActions as action (action.key)}
+        {const ActionIcon = $derived(action.icon)}
+        <AdminButton
+          variant={action.key === "status" && selectedPartner.status === "active"
+            ? "dangerSoft"
+            : "default"}
+          onclick={() => (dialog = action.key)}
+        >
+          <ActionIcon size={15} />{action.key === "status"
+            ? partnerStatusActionLabel
+            : at(`partners_action_${action.key}`, {}, action.key)}
+        </AdminButton>
+      {/each}
+    </div>
     <section class="partners-kpi-grid partners-kpi-detail">
-      {#each [["rate", `${selectedPartner.rate}%`], ["clients", String(selectedPartner.clients)], ["payments", String(selectedPartner.payments)], ["gross", money(selectedPartner.gross)], ["earned", money(selectedPartner.earned)], ["available", money(selectedPartner.available)]] as metric (metric[0])}
+      {#each [["kpi_rate", `${selectedPartner.rate}%`], ["col_clients", String(selectedPartner.clients)], ["kpi_payments", String(selectedPartner.payments)], ["kpi_gross", money(selectedPartner.gross)], ["kpi_earned", money(selectedPartner.earned)], ["kpi_available", money(selectedPartner.available)]] as metric (metric[0])}
         <article class="partners-kpi-card">
           <div>
-            <small>{at(`partners_kpi_${metric[0]}`, {}, metric[0])}</small>
+            <small>{at(`partners_${metric[0]}`, {}, metric[0])}</small>
             <strong>{metric[1]}</strong>
           </div>
         </article>
@@ -204,21 +220,6 @@
         {/each}
       </div>
     </article>
-    <div class="partners-detail-actions">
-      {#each partnerActions as action (action.key)}
-        {const ActionIcon = $derived(action.icon)}
-        <AdminButton
-          variant={action.key === "status" && selectedPartner.status === "active"
-            ? "dangerSoft"
-            : "default"}
-          onclick={() => (dialog = action.key)}
-        >
-          <ActionIcon size={15} />{action.key === "status"
-            ? partnerStatusActionLabel
-            : at(`partners_action_${action.key}`, {}, action.key)}
-        </AdminButton>
-      {/each}
-    </div>
     <PartnerDetailActivity
       {at}
       {money}

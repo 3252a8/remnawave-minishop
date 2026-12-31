@@ -630,6 +630,7 @@
           {userDisplayName}
           {userInitials}
           expanded
+          onopen={() => onOpenUserCard(selected.user_id)}
         />
         <AdminButton onclick={() => onOpenUserCard(selected.user_id)}
           ><ExternalLink size={14} />{at("user_open_related", {}, "Open user card")}</AdminButton

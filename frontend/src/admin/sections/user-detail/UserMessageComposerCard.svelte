@@ -385,6 +385,19 @@
     display: grid;
     gap: 12px;
   }
+  /* Hints are sentences: they wrap instead of being cut to one line. */
+  .admin-user-message-body :global(.admin-field-label > small) {
+    overflow: visible;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .admin-check {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
   .admin-user-message-channels .is-disabled {
     opacity: 0.6;
   }

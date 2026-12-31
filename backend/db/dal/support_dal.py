@@ -556,12 +556,15 @@ async def count_user_unread(session: AsyncSession, user_id: int) -> int:
 
 async def admin_stats(session: AsyncSession) -> dict:
     status_result = await session.execute(
-        select(SupportTicket.status, func.count()).group_by(SupportTicket.status)
+        select(
+            SupportTicket.status,
+            func.count(),
+            func.coalesce(func.sum(SupportTicket.unread_admin_count), 0),
+        ).group_by(SupportTicket.status)
     )
-    by_status = {str(status): int(count or 0) for status, count in status_result.all()}
-    unread_result = await session.execute(
-        select(func.coalesce(func.sum(SupportTicket.unread_admin_count), 0))
-    )
+    rows = [(str(status), int(count), int(unread)) for status, count, unread in status_result]
+    by_status = {status: count for status, count, _ in rows}
+    unread = {status: messages for status, _, messages in rows if messages}
     active = sum(by_status.get(status, 0) for status in ACTIVE_STATUSES)
     closed = sum(by_status.get(status, 0) for status in CLOSED_STATUSES)
     return {
@@ -572,7 +575,8 @@ async def admin_stats(session: AsyncSession) -> dict:
         "open": by_status.get("open", 0),
         "awaiting_admin": by_status.get("awaiting_admin", 0),
         "awaiting_user": by_status.get("awaiting_user", 0),
-        "total_unread_admin": int(unread_result.scalar_one() or 0),
+        "total_unread_admin": sum(unread.values()),
+        "unread_by_status": unread,
     }
 
 

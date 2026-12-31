@@ -203,7 +203,7 @@
     justify-self: center;
     padding: 7px 11px;
     border: 1px solid var(--border);
-    border-radius: var(--role-radius-pill, 999px);
+    border-radius: min(var(--role-radius-pill, 999px), calc(0.75em + 8px));
     color: var(--muted);
     font-size: 12px;
   }

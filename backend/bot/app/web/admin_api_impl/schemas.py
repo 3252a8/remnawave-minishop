@@ -691,9 +691,12 @@ class PromoActivationOut(HttpResponseModel):
     granted_gb: float | None = None
     granted_regular_traffic_gb: float | None = None
     granted_premium_traffic_gb: float | None = None
+    user: AdminUserBriefOut | None = None
 
     @classmethod
-    def from_orm_activation(cls, activation: Any) -> PromoActivationOut:
+    def from_orm_activation(
+        cls, activation: Any, user: AdminUserBriefOut | None = None
+    ) -> PromoActivationOut:
         loaded_user = activation.__dict__.get("user")
         loaded_payment = activation.__dict__.get("payment")
         user_label = _display_label(loaded_user, int(activation.user_id)) or str(activation.user_id)
@@ -704,6 +707,7 @@ class PromoActivationOut(HttpResponseModel):
             except (TypeError, ValueError):
                 telegram_id = None
         return cls(
+            user=user,
             activation_id=int(activation.activation_id),
             promo_id=int(activation.promo_code_id),
             user_id=int(activation.user_id),
@@ -813,3 +817,11 @@ class AdminPaymentsListOut(HttpResponseModel):
     page: int
     page_size: int
     total: int
+    amounts: dict[str, float] = Field(
+        default_factory=dict,
+        description="Sum of the selected payments per currency; "
+        "without a status filter only paid ones are added up.",
+    )
+    providers: list[str] = Field(
+        default_factory=list, description="Providers with at least one payment."
+    )

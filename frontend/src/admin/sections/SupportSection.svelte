@@ -23,7 +23,6 @@
     SupportInboxRow,
     SupportTicketHeader,
     SupportUserContextPanel,
-    AdminKpiTile,
   } from "$components/patterns/admin/index.js";
   import SupportComposer from "$components/patterns/admin/SupportComposer.svelte";
   import SupportCreateDialog from "./SupportCreateDialog.svelte";
@@ -99,6 +98,7 @@
       awaiting_admin: 0,
       awaiting_user: 0,
       total_unread_admin: 0,
+      unread_by_status: {},
     }
   );
   const loading = $derived(Boolean(supportStore.loading));
@@ -142,28 +142,50 @@
     reset: at("image_viewer_reset", {}, "Reset zoom"),
   });
 
+  function unreadIn(...statuses: string[]): number {
+    return statuses.reduce((sum, status) => sum + (stats.unread_by_status?.[status] || 0), 0);
+  }
+
+  // A dot marks a tab with something the team has not opened yet.
   const statusTabs = $derived([
     {
       value: "active",
       label: at("support_filter_active", {}, "Open"),
       count: stats?.active || 0,
+      fresh: stats?.open || 0,
+      unread: unreadIn("open", "awaiting_admin", "awaiting_user"),
     },
     {
       value: "awaiting_admin",
       label: at("support_status_awaiting_admin", {}, "Awaiting admin"),
       count: stats?.awaiting_admin || 0,
+      fresh: 0,
+      unread: unreadIn("awaiting_admin"),
     },
     {
       value: "awaiting_user",
       label: at("support_status_awaiting_user", {}, "Awaiting user"),
       count: stats?.awaiting_user || 0,
+      fresh: 0,
+      unread: unreadIn("awaiting_user"),
     },
     {
       value: "closed",
       label: at("support_filter_closed", {}, "Closed"),
       count: stats?.closed || 0,
+      fresh: 0,
+      unread: unreadIn("resolved", "closed"),
     },
   ]);
+
+  function attentionLabel(tab: { fresh: number; unread: number }): string {
+    return [
+      tab.fresh ? `${at("support_summary_new", {}, "New")}: ${tab.fresh}` : "",
+      tab.unread ? `${at("support_unread", {}, "Unread")}: ${tab.unread}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
   const priorityFilterOptions = $derived([
     { value: "all", label: at("support_filter_all_priorities", {}, "Any priority") },
     { value: "low", label: at("support_priority_low", {}, "Low") },
@@ -451,19 +473,6 @@
 {/snippet}
 
 <div class="support-admin-layout">
-  <div class="support-admin-summary" aria-label={at("support_summary", {}, "Support summary")}>
-    <AdminKpiTile label={at("support_summary_new", {}, "New")} value={stats?.open || 0} />
-    <AdminKpiTile
-      label={at("support_status_awaiting_admin", {}, "Awaiting admin")}
-      value={stats?.awaiting_admin || 0}
-      tone={stats?.awaiting_admin ? "warning" : "default"}
-    />
-    <AdminKpiTile
-      label={at("support_unread", {}, "Unread")}
-      value={stats?.total_unread_admin || 0}
-    />
-  </div>
-
   <section class="support-admin-list-panel">
     <div
       class="support-admin-ticket-tabs"
@@ -471,14 +480,20 @@
       aria-label={at("support_status", {}, "Status")}
     >
       {#each statusTabs as tab (tab.value)}
+        {const attention = $derived(attentionLabel(tab))}
         <button
           type="button"
+          title={attention || undefined}
           class={{ active: ticketFilters.status === tab.value }}
           aria-pressed={ticketFilters.status === tab.value}
           onclick={() => supportStore.setStatusView(tab.value)}
         >
           <span>{tab.label}</span>
           <b>{tab.count}</b>
+          {#if attention}
+            <span class="support-tab-dot" aria-hidden="true"></span>
+            <span class="sr-only">{attention}</span>
+          {/if}
         </button>
       {/each}
     </div>
@@ -500,7 +515,7 @@
         />
       {/snippet}
       {#snippet searchActions()}
-        <AdminButton type="submit">{at("apply", {}, "Apply")}</AdminButton>
+        <AdminButton type="submit">{at("find", {}, "Find")}</AdminButton>
       {/snippet}
       {#snippet mobileFilters()}
         <AdminButton
@@ -755,6 +770,10 @@
                   userAvatarUrl={openedTicketUserAvatarUrl}
                   userInitials={openedTicketUserInitials}
                   authorName={messageAuthorName(message)}
+                  onopenuser={openedTicketUser.user_id
+                    ? () => onOpenUserCard(openedTicketUser.user_id ?? undefined)
+                    : undefined}
+                  openUserLabel={at("payments_open_user", {}, "Open user card")}
                   readByUserAt={message.read_by_user_at}
                   readByAdminAt={message.read_by_admin_at}
                   t={messageT}

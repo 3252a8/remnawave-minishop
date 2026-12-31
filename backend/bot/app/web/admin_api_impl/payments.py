@@ -1,8 +1,10 @@
 import csv
 import io
 from datetime import UTC, datetime, timedelta
+from typing import get_args
 
 from aiohttp import web
+from pydantic import ValidationError
 from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
@@ -25,6 +27,12 @@ from bot.services.payment_fulfillment import (
 )
 from bot.utils.csv_export import spreadsheet_cell
 from db.dal import payment_dal
+from db.dal.payment_selection_dal import (
+    PaymentStatusGroup,
+    list_payment_providers,
+    payment_selection_condition,
+    payment_selection_totals,
+)
 from db.dal.payment_user_search import payment_user_search
 from db.models import Payment, User
 from db.payment_identity import payment_transaction_id
@@ -37,20 +45,58 @@ from .common import (
     _error_payload,
     _ok,
     _payment_user_display_label,
+    _serialize_payment,
 )
 from .payment_schemas import (
     AdminPaymentFinalizeBody,
     AdminPaymentReverseBody,
+    AdminPaymentsFilterQuery,
     PaymentDetailOut,
     PaymentOut,
 )
 from .schemas import AdminPaymentsListOut
+from .user_briefs import load_user_briefs
 
 register_contract(
     "admin_payments_list_route",
     RouteContract(
         response_schema=ok_envelope_for(AdminPaymentsListOut),
         models=(AdminPaymentsListOut, PaymentOut),
+        query_parameters=(
+            {
+                "name": "search",
+                "in": "query",
+                "required": False,
+                "description": "Payer name, username, email or ID, or a transaction ID.",
+                "schema": {"type": "string"},
+            },
+            {
+                "name": "status",
+                "in": "query",
+                "required": False,
+                "schema": {"type": "string", "enum": list(get_args(PaymentStatusGroup))},
+            },
+            {
+                "name": "provider",
+                "in": "query",
+                "required": False,
+                "schema": {"type": "string"},
+            },
+            {
+                "name": "start",
+                "in": "query",
+                "required": False,
+                "description": "Created at or after this moment, with a UTC offset.",
+                "schema": {"type": "string", "format": "date-time"},
+            },
+            {
+                "name": "end",
+                "in": "query",
+                "required": False,
+                "description": "Created before this moment, with a UTC offset.",
+                "schema": {"type": "string", "format": "date-time"},
+            },
+        ),
     ),
 )
 register_contract(
@@ -93,12 +139,30 @@ async def admin_payments_list_route(request: web.Request) -> web.Response:
     page_size = min(100, max(1, int(request.query.get("page_size", 25) or 25)))
     sort = str(request.query.get("sort") or "date_desc").lower()
     search = str(request.query.get("search") or "").strip()
-    user_filter = payment_user_search(search)
+    try:
+        filters = AdminPaymentsFilterQuery.model_validate(
+            {
+                name: request.query[name]
+                for name in AdminPaymentsFilterQuery.model_fields
+                if request.query.get(name)
+            }
+        )
+    except ValidationError:
+        return _error(400, "invalid_payment_filter")
+    selection = and_(
+        payment_user_search(search),
+        payment_selection_condition(
+            status=filters.status,
+            provider=filters.provider,
+            start=filters.start,
+            end=filters.end,
+        ),
+    )
     review_receipts = request.query.get("receipt") == "review"
     if review_receipts:
         cutoff = datetime.now(UTC) - timedelta(minutes=10)
-        user_filter = and_(
-            user_filter,
+        selection = and_(
+            selection,
             or_(
                 Payment.lknpd_receipt_status == "failed",
                 and_(
@@ -169,31 +233,26 @@ async def admin_payments_list_route(request: web.Request) -> web.Response:
             select(Payment)
             .outerjoin(User, User.user_id == Payment.user_id)
             .options(selectinload(Payment.user))
-            .where(user_filter)
+            .where(selection)
             .order_by(order, tie_breaker)
             .offset(page * page_size)
             .limit(page_size)
         )
         rows = (await session.execute(stmt)).scalars().all()
-        total = (
-            (
-                await session.execute(
-                    select(func.count())
-                    .select_from(Payment)
-                    .outerjoin(User, User.user_id == Payment.user_id)
-                    .where(user_filter)
-                )
-            ).scalar_one()
-            if search or review_receipts
-            else await payment_dal.get_all_payments_count(session)
+        total, amounts = await payment_selection_totals(
+            session, selection, paid_only=filters.status is None
         )
+        providers = await list_payment_providers(session)
+        people = await load_user_briefs(session, (payment.user_id for payment in rows))
 
     return _ok(
         {
-            "payments": [PaymentOut.from_orm_payment(p).model_dump(mode="json") for p in rows],
+            "payments": [_serialize_payment(payment, people) for payment in rows],
             "page": page,
             "page_size": page_size,
-            "total": int(total or 0),
+            "total": total,
+            "amounts": amounts,
+            "providers": providers,
         }
     )
 
@@ -227,7 +286,11 @@ async def _payment_detail_payload(
 ) -> dict[str, object]:
     detail = PaymentDetailOut.from_orm_payment_detail(payment, balance_enabled=balance_enabled)
     action_state = await payment_action_state(session, payment)
-    return detail.model_copy(update=action_state).model_dump(mode="json")
+    user_id = int(payment.user_id)
+    people = await load_user_briefs(session, (user_id,))
+    return detail.model_copy(update={**action_state, "user": people.get(user_id)}).model_dump(
+        mode="json"
+    )
 
 
 async def admin_payment_finalize_route(request: web.Request) -> web.Response:

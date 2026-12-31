@@ -2900,6 +2900,11 @@
   },
   "aliases": {},
   "removed": {
+    "admin-header-count": {
+      "since": "v3.9.1+dev",
+      "reason": "the total of a list moved from the page title to its toolbar",
+      "replacement": "admin-list-toolbar-summary"
+    },
     "appearance-favicon-preview": {
       "since": "v3.9.1+dev",
       "reason": "the appearance page of the admin panel has new cards"

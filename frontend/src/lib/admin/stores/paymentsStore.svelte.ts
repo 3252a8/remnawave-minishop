@@ -13,6 +13,7 @@ import {
 import type { components } from "../../api/openapi.generated";
 import { adminErrorMessage, adminLoadErrorMessage } from "../errors.js";
 import { createAdminPerfSpan } from "../adminPerfMarks";
+import { periodRange, type PeriodFilter } from "../periodFilter";
 import { defineRawStateProperty } from "./rawStateProperty";
 import { fetchAdminQuery, type AdminQueryClient, type AdminQueryKey } from "./adminQueryCache";
 
@@ -32,12 +33,25 @@ export type AdminPayment = Partial<PaymentOut> &
   Partial<PaymentDetailOut> & {
     payment_id: number;
   };
+export type PaymentsFilters = PeriodFilter & { status: string; provider: string };
+export const EMPTY_PAYMENTS_FILTERS: PaymentsFilters = {
+  status: "",
+  provider: "",
+  preset: "",
+  from: "",
+  until: "",
+};
 type PaymentsState = {
   payments: PaymentOut[];
   paymentsTotal: number;
   paymentsPage: number;
   paymentsSort: string;
   paymentsSearch: string;
+  paymentsFilters: PaymentsFilters;
+  /** Money of the whole selection by currency; only paid rows while no status is chosen. */
+  paymentsAmounts: Record<string, number>;
+  /** Every provider that has payments, for the filter. */
+  paymentsProviders: string[];
   reviewReceipts: boolean;
   paymentsLoading: boolean;
   openedPaymentId: number | null;
@@ -76,6 +90,8 @@ export type PaymentsStore = PaymentsState & {
   setPage: (page: number) => void;
   setSort: (sort: string) => void;
   setSearch: (search: string) => void;
+  setFilters: (filters: Partial<PaymentsFilters>) => void;
+  resetFilters: () => void;
   setReviewReceipts: (value: boolean) => void;
   openPayment: (
     paymentOrId: AdminPayment | PaymentOut | number | string,
@@ -126,6 +142,9 @@ export function createPaymentsStore({
     paymentsPage: 0,
     paymentsSort: "date_desc",
     paymentsSearch: "",
+    paymentsFilters: EMPTY_PAYMENTS_FILTERS,
+    paymentsAmounts: {},
+    paymentsProviders: [],
     reviewReceipts: false,
     paymentsLoading: false,
     openedPaymentId: null,
@@ -159,41 +178,22 @@ export function createPaymentsStore({
     window.history.pushState(null, "", `${target}${window.location.search}${window.location.hash}`);
   }
 
-  function paymentsListQueryKey(
-    page: number,
-    sort: string,
-    search: string,
-    review: boolean
-  ): AdminQueryKey {
-    return [
-      PAYMENTS_QUERY_KEY[0],
-      PAYMENTS_QUERY_KEY[1],
-      {
-        page,
-        sort,
-        search,
-        ...(review ? { receipt: "review" } : {}),
-      },
-    ];
+  function listParams(): Record<string, string> {
+    const { status, provider, ...period } = state.paymentsFilters;
+    return {
+      page: String(state.paymentsPage),
+      page_size: String(PAYMENTS_PAGE_SIZE),
+      sort: state.paymentsSort,
+      ...(state.paymentsSearch ? { search: state.paymentsSearch } : {}),
+      ...(status ? { status } : {}),
+      ...(provider ? { provider } : {}),
+      ...periodRange(period),
+      ...(state.reviewReceipts ? { receipt: "review" } : {}),
+    };
   }
 
-  async function requestPayments(
-    page: number,
-    sort: string,
-    search: string,
-    review: boolean
-  ): Promise<PaymentsListResponse> {
-    const data = await api(
-      buildAdminPaymentsPath(
-        new URLSearchParams({
-          page: String(page),
-          page_size: String(PAYMENTS_PAGE_SIZE),
-          sort,
-          ...(search ? { search } : {}),
-          ...(review ? { receipt: "review" } : {}),
-        })
-      )
-    );
+  async function requestPayments(params: Record<string, string>): Promise<PaymentsListResponse> {
+    const data = await api(buildAdminPaymentsPath(new URLSearchParams(params)));
     if (!isOkResponse(data)) {
       throw new AdminPaymentsError(adminLoadErrorMessage(data, at), data);
     }
@@ -224,17 +224,14 @@ export function createPaymentsStore({
   async function loadPayments({ refresh = false }: { refresh?: boolean } = {}): Promise<void> {
     const requestSeq = ++paymentsRequestSeq;
     state.paymentsLoading = true;
-    const currentPage = state.paymentsPage;
-    const currentSort = state.paymentsSort;
-    const currentSearch = state.paymentsSearch;
-    const review = state.reviewReceipts;
+    const params = listParams();
     const perf = createAdminPerfSpan("payments");
 
     try {
       const data = await fetchAdminQuery({
         queryClient,
-        queryKey: paymentsListQueryKey(currentPage, currentSort, currentSearch, review),
-        queryFn: () => requestPayments(currentPage, currentSort, currentSearch, review),
+        queryKey: [...PAYMENTS_QUERY_KEY, params],
+        queryFn: () => requestPayments(params),
         refresh,
       });
       perf.apiResponse();
@@ -242,6 +239,8 @@ export function createPaymentsStore({
       if (requestSeq === paymentsRequestSeq) {
         payments = result.payments || [];
         state.paymentsTotal = result.total || 0;
+        state.paymentsAmounts = result.amounts || {};
+        state.paymentsProviders = result.providers || [];
         perf.stateAssign();
         void perf.renderSettled();
       }
@@ -268,6 +267,16 @@ export function createPaymentsStore({
     state.paymentsSearch = search.trim();
     state.paymentsPage = 0;
     void loadPayments();
+  }
+
+  function setFilters(filters: Partial<PaymentsFilters>): void {
+    state.paymentsFilters = { ...state.paymentsFilters, ...filters };
+    setPage(0);
+  }
+
+  function resetFilters(): void {
+    state.reviewReceipts = false;
+    setFilters(EMPTY_PAYMENTS_FILTERS);
   }
 
   let paymentDetailRequestSeq = 0;
@@ -460,6 +469,8 @@ export function createPaymentsStore({
     setPage,
     setSort,
     setSearch,
+    setFilters,
+    resetFilters,
     setReviewReceipts(value: boolean) {
       state.reviewReceipts = value;
       setPage(0);

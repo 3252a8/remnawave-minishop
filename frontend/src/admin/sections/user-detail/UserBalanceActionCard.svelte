@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getUsersStore } from "$lib/admin/context";
+  import { fmtDateTime, fmtMoney } from "$lib/admin/format";
   import {
     AdminBadge,
     AdminButton,
@@ -137,16 +138,7 @@
   });
 
   function formatMoney(amountMinor: number | undefined, currency?: string): string {
-    const value = Number(amountMinor || 0) / amountFactor;
-    try {
-      return new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: currency || balance?.currency || "RUB",
-        maximumFractionDigits: currencyScale,
-      }).format(value);
-    } catch {
-      return `${value.toFixed(currencyScale)} ${currency || balance?.currency || ""}`.trim();
-    }
+    return fmtMoney(Number(amountMinor || 0) / amountFactor, currency || balance?.currency);
   }
 
   function operationKey(prefix: string): string {
@@ -544,8 +536,7 @@
                     balance.currency
                   )}</strong
                 >
-                <time datetime={entry.created_at || undefined}
-                  >{entry.created_at ? new Date(entry.created_at).toLocaleString() : "—"}</time
+                <time datetime={entry.created_at || undefined}>{fmtDateTime(entry.created_at)}</time
                 >
               </div>
             </div>

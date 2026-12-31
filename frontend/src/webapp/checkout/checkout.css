@@ -1505,6 +1505,7 @@
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
+  border-radius: calc(0.5lh + 7px);
   background: var(--co-surface);
   color: var(--muted);
   font-size: 12.5px;

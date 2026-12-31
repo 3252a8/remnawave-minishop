@@ -45,13 +45,15 @@
           "message-locale-tab",
           {
             "message-locale-tab--active": language.code === active,
-            "message-locale-tab--empty": !filled.has(language.code),
           },
         ]}
         aria-selected={language.code === active}
         onclick={() => onSelect(language.code)}
       >
         {language.label || language.code.toUpperCase()}
+        {#if filled.size && !filled.has(language.code)}
+          <small>{at("message_locale_empty", {}, "no text")}</small>
+        {/if}
       </button>
     {/each}
   </div>
@@ -69,6 +71,7 @@
     padding: 5px 10px;
     border: 1px solid var(--admin-border);
     border-radius: 999px;
+    border-radius: calc(0.5lh + 6px);
     background: var(--admin-surface-2);
     color: var(--admin-muted);
     font-size: 12px;
@@ -82,8 +85,8 @@
 
   /* An unwritten language is marked while authoring rather than discovered
      when its customers receive somebody else's language. */
-  .message-locale-tab--empty::after {
-    content: " •";
-    color: var(--warning);
+  .message-locale-tab small {
+    color: var(--warning-text);
+    font-size: 11px;
   }
 </style>

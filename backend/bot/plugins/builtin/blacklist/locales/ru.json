@@ -11,7 +11,7 @@
   "admin_minishop_blacklist_display": "Где показывать совпадения",
   "admin_minishop_blacklist_display_users": "Раздел «Чёрный список» в меню",
   "admin_minishop_blacklist_display_user_card": "Вкладка в карточке пользователя",
-  "admin_minishop_blacklist_display_ticket": "Блок в открытом тикете",
+  "admin_minishop_blacklist_display_ticket": "Блок в открытом обращении",
   "admin_minishop_blacklist_alerts": "Уведомления в Telegram",
   "admin_minishop_blacklist_chat_id": "ID чата",
   "admin_minishop_blacklist_topic_id": "ID топика",

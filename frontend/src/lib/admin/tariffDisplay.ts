@@ -40,8 +40,9 @@ export function tariffDisplayPriceSummary(
       const stars = tariff.prices_stars?.[String(month)];
       if (price) return `${label} ${formatMoney(price, currencyCode)}`;
       if (stars) return `${label} ${stars} ⭐`;
-      return `${label}`;
+      return label;
     })
+    .map((period) => period.replaceAll(" ", " ")) // a price never leaves its period
     .join(" · ");
 }
 

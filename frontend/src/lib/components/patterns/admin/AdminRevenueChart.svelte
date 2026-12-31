@@ -232,6 +232,9 @@
   ).flat();
   const X_AXIS_FONT = "11px system-ui,Segoe UI,sans-serif";
   const Y_AXIS_FONT = "10px system-ui,Segoe UI,sans-serif";
+  const X_TICK_SIZE = 6;
+  const X_LABEL_GAP = 6;
+  const X_AXIS_SIZE = 28;
   const Y_TICK_SIZE = 10;
   const Y_LABEL_GAP = 8;
   const PLOT_RIGHT_PADDING = 12;
@@ -683,7 +686,7 @@
       height: plotHeight,
       class: "admin-uplot",
       pxAlign: true,
-      padding: [10, plotRightPadding, 12, 10],
+      padding: [10, plotRightPadding, 2, 10],
       // The floating card below the plot replaces uPlot's live legend, and the
       // overlay draws its own drop line, so uPlot's crosshair stays off.
       legend: { show: false },
@@ -750,9 +753,11 @@
       axes: [
         {
           stroke: muted,
-          gap: 8,
+          // uPlot reserves 50px by default: a blank strip between the dates and the readout.
+          size: X_AXIS_SIZE,
+          gap: X_LABEL_GAP,
           grid: { show: true, stroke: border, width: 1 },
-          ticks: { stroke: border },
+          ticks: { stroke: border, size: X_TICK_SIZE },
           font: X_AXIS_FONT,
           // Points sit at 12:00 UTC of their bucket while uPlot's own ticks land on
           // local midnight, which put every label ~0.4 period off its point. Take

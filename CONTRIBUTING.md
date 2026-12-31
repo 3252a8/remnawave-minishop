@@ -367,6 +367,8 @@ UI-примитив. Например, для провайдера нужен `P
 | Провайдер и его логотип/эмодзи | `lib/components/patterns/admin/PaymentProviderCell.svelte` | `admin/sections/PaymentTable.svelte`, `admin/sections/GiftsSection.svelte` |
 | Значение с копированием в таблице | `lib/components/patterns/admin/AdminCopyableValue.svelte` | `admin/sections/PaymentTable.svelte`, `admin/sections/PaymentDetailModal.svelte` |
 | Поле ссылки с копированием | `lib/components/patterns/CopyLinkField.svelte` | `webapp/screens/InviteScreen.svelte`, `webapp/gifts/GiftCard.svelte`; вариант `admin` в `GiftsSection.svelte` |
+| Пользователь в строке списка | `lib/components/patterns/admin/AdminPersonCell.svelte` | `admin/sections/PaymentTable.svelte`, `admin/sections/LogsSection.svelte`; пустое место (`vacant`) — в `GiftsSection.svelte` |
+| Пояснение за знаком вопроса | `lib/components/patterns/admin/AdminHelpButton.svelte` | `admin/sections/tariffs/TariffPeriodRewardAction.svelte`; через `help` у `AdminSettingsGroup` — `admin/sections/advertising/AdReportPanel.svelte` |
 | Диалог | `lib/components/ui/dialog.svelte` | `admin/sections/GiftCreateDialog.svelte`, `webapp/gifts/GiftFeature.svelte` |
 
 Для поиска конкретных вложенных форм используй `rg` по имени компонента. Если второй потребитель
@@ -378,7 +380,7 @@ UI-примитив. Например, для провайдера нужен `P
 |---|---|
 | Пользователи, платежи, подарки | `AdminListToolbar`: поиск, фильтры, счётчик и действия |
 | Партнёры, заявки на участие, выводы | Тот же компонент во всех трёх вкладках `PartnerProgramTables.svelte` |
-| Логи | Тот же компонент: фильтр пользователя, сброс, счётчик и обновление |
+| Логи | Тот же компонент: поиск по пользователю, тип события, счётчик и обновление |
 | Поддержка | Тот же компонент: поиск и фильтры; счётчики статусов остаются во вкладках, неизвестный общий итог не подменяется длиной загруженной страницы |
 | Резервные копии | Тот же компонент без поиска и отдельного счётчика: действия и каталог в слоте `metadata`; на десктопе в одной строке, на мобильном с переносом |
 | Промокоды, реклама, история рассылок | Таблицы без отдельной панели фильтров; общие `AdminTable`/`AdminPagination`, действия страницы остаются в её заголовке |

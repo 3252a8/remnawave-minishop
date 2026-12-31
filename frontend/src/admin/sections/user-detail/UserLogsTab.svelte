@@ -6,6 +6,7 @@
     AdminBadge,
     AdminButton,
     AdminEmptyState,
+    AdminEntityLink,
     AdminPagination,
     AdminSortableHeader,
     AdminTable,
@@ -15,6 +16,7 @@
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type { DateFormatter, TranslateFn, UserLogRow } from "./userDetailTypes";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
+  import { logEventName } from "$lib/admin/logEvents";
   import { journalContentText } from "$lib/admin/rewardLog";
 
   type Props = {
@@ -115,26 +117,30 @@
         </thead>
         <tbody>
           {#each userLogsRows as entry (entry.log_id)}
+            {const eventCode = $derived(String(entry.event_type || ""))}
             <tr>
               <td data-label={at("date", {}, "Date")}>{fmtDate(entry.timestamp)}</td>
-              <td class="admin-cell-mono" data-label={at("event", {}, "Event")}>
+              <td data-label={at("event", {}, "Event")}>
                 <span class="admin-user-log-event">
-                  <span>{entry.event_type || "—"}</span>
-                  {#if typeof entry.event_type === "string" && entry.event_type.startsWith("plugin:")}
-                    <AdminBadge>{at("user_logs_plugin_event", {}, "Plugin")}</AdminBadge>
-                  {/if}
+                  <span title={eventCode}>{logEventName(eventCode, at)}</span>
                   {#if entry.is_admin_event}
                     <AdminBadge variant="warning"
                       >{at("user_logs_admin_event", {}, "Admin")}</AdminBadge
                     >
                   {/if}
                   {#if entry.target_user_id && entry.target_user_id !== openedUser?.user_id}
-                    <small class="admin-muted">→ {entry.target_user_label || "—"}</small>
+                    <span class="admin-muted" aria-hidden="true">→</span>
+                    <AdminEntityLink
+                      figure={false}
+                      label={String(entry.target_user_label || `#${entry.target_user_id}`)}
+                      title={at("user_open_related", {}, "Open user card")}
+                      onclick={() => void usersStore.openUser(Number(entry.target_user_id))}
+                    />
                   {/if}
                 </span>
               </td>
               <td
-                class="admin-cell-wrap admin-user-log-content"
+                class="admin-cell-wrap admin-cell-wide admin-user-log-content"
                 data-label={at("content", {}, "Content")}
               >
                 {journalContentText(entry, at)}

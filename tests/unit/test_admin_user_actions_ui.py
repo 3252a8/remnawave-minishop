@@ -314,7 +314,9 @@ def test_stats_recent_payments_open_payment_and_user_cards():
     assert "payments_open_user" in table
     assert "admin-payment-id-btn" in cell
     assert "onclick={onopen}" in cell
-    assert "admin-payments-user-btn" in table
+    # The table and the phone cards show the payer with the shared person cell.
+    assert "<AdminPersonCell" in table
+    assert table.count("{@render payer(p)}") == 2
 
 
 def test_stats_recent_payment_user_button_stays_in_current_section():
@@ -358,8 +360,9 @@ def test_payment_tables_keep_identity_and_primary_fields_visible_first():
     assert 'class="admin-payments-table"' in table
     assert "table-layout: fixed" in table
     assert "overflow-x: auto" in table
-    assert "<Popover.Trigger" in table
-    assert "admin-payments-user-popover" in table
+    # The row shows both ends of the user ID and copies the whole one.
+    assert "text={compactUserId(p.user_minishop_id" in table
+    assert "value={p.user_minishop_id}" in table
     assert header.index('at("amount"') < header.index('at("provider"')
     assert header.index('at("status"') < header.index('at("provider"')
     assert header.index('at("date"') < header.index('at("provider"')

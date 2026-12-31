@@ -1,5 +1,5 @@
 import { adminErrorMessage } from "$lib/admin/errors.js";
-import { fmtMoney } from "$lib/admin/format.js";
+import { fmtDate, fmtMoney } from "$lib/admin/format.js";
 import type { components } from "$lib/api/openapi.generated";
 
 export type AdDetail = components["schemas"]["AdDetailOut"];
@@ -8,6 +8,24 @@ export type Translate = (
   params?: Record<string, unknown>,
   fallback?: string
 ) => string;
+export type AdReportFilters = {
+  periodMode: string;
+  start: string;
+  end: string;
+  link: string;
+  evidence: string;
+  channel: string;
+  currency: string;
+};
+export const NO_AD_REPORT_FILTERS: Readonly<AdReportFilters> = {
+  periodMode: "events",
+  start: "",
+  end: "",
+  link: "",
+  evidence: "",
+  channel: "",
+  currency: "",
+};
 export type AdMutation =
   | "edit"
   | "archive"
@@ -47,9 +65,8 @@ export function adMoney(
   return `${minor < 0n ? "-" : ""}${whole}${fraction ? separator + fraction : ""} ${currency}`;
 }
 
-export function adDate(value: string | null | undefined): string {
-  return value ? new Date(value).toLocaleString() : "—";
-}
+/** Dates look the same as in every other admin list, whatever the browser's language is. */
+export const adDate = fmtDate;
 
 export function adError(value: unknown): string {
   if (!value || typeof value !== "object") return "";
@@ -104,4 +121,22 @@ export function adErrorMessage(value: unknown, at: Translate): string {
   return reason && !RAW_ERROR_CODE.test(reason)
     ? at("ads_action_failed", { reason })
     : at("ads_action_failed_generic", {}, "Action failed. Check the data and try again.");
+}
+
+export function countAdReportFilters(filters: AdReportFilters): number {
+  return Object.entries(NO_AD_REPORT_FILTERS).filter(
+    ([key, value]) => filters[key as keyof AdReportFilters] !== value
+  ).length;
+}
+
+/** Query parameters shared by the campaign report and its CSV export. */
+export function adReportQuery(filters: AdReportFilters): URLSearchParams {
+  const query = new URLSearchParams({ period_mode: filters.periodMode });
+  if (filters.link) query.set("link_id", filters.link);
+  if (filters.evidence) query.set("evidence", filters.evidence);
+  if (filters.channel) query.set("channel", filters.channel);
+  if (filters.currency) query.set("currency", filters.currency.toUpperCase());
+  if (filters.start) query.set("start", `${filters.start}T00:00:00Z`);
+  if (filters.end) query.set("end", `${filters.end}T00:00:00Z`);
+  return query;
 }

@@ -165,6 +165,7 @@
     idText={u.minishop_id}
     initials={userInitials(u)}
     avatarUrl={avatarUrl(u)}
+    title={at("payments_open_user", {}, "Open user card")}
     onopen={onopenuser ? () => onopenuser(u.user_id) : undefined}
   />
 {/snippet}

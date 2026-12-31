@@ -5,16 +5,18 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, cast
 
-from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, ConfigDict, Field, field_validator, model_validator
 
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.app.web.payment_purchases import PaymentPurchaseOut as PaymentPurchaseOut
 from bot.app.web.payment_purchases import payment_purchases as _payment_purchases
+from db.dal.payment_selection_dal import PaymentStatusGroup
 from db.payment_identity import payment_transaction_id
 
 from .schema_helpers import float_or_none as _float_or_none
 from .schema_helpers import payment_user_display_label as _payment_user_display_label
 from .schema_helpers import traffic_gb_split as _traffic_gb_split
+from .user_brief_schema import AdminUserBriefOut
 
 
 class AdminPaymentFinalizeBody(HttpBodyModel):
@@ -49,6 +51,21 @@ class AdminPaymentReverseBody(HttpBodyModel):
         return self
 
 
+class AdminPaymentsFilterQuery(HttpBodyModel):
+    """Filters of the payments list; `end` is exclusive."""
+
+    status: PaymentStatusGroup | None = None
+    provider: str = Field("", max_length=64)
+    start: AwareDatetime | None = None
+    end: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _period(self) -> AdminPaymentsFilterQuery:
+        if self.start and self.end and self.end <= self.start:
+            raise ValueError("end must be after start")
+        return self
+
+
 class PaymentOut(HttpResponseModel):
     payment_id: int
     transaction_id: str | None = None
@@ -80,9 +97,11 @@ class PaymentOut(HttpResponseModel):
     checkout_discount_amount: float | None = None
     fulfillment_source: str | None = None
     created_at: datetime | None = None
+    # The payer with an avatar, where the route loads one.
+    user: AdminUserBriefOut | None = None
 
     @classmethod
-    def from_orm_payment(cls, payment: Any) -> PaymentOut:
+    def from_orm_payment(cls, payment: Any, user: AdminUserBriefOut | None = None) -> PaymentOut:
         telegram_id = None
         loaded_user = payment.__dict__.get("user")
         user_label = _payment_user_display_label(loaded_user, int(payment.user_id))
@@ -133,6 +152,7 @@ class PaymentOut(HttpResponseModel):
             ),
             fulfillment_source=(str(getattr(payment, "fulfillment_source", "") or "") or None),
             created_at=payment.created_at,
+            user=user,
         )
 
 

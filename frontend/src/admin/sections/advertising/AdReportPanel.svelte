@@ -22,7 +22,12 @@
 </script>
 
 <div class="ad-report-panel">
-  <AdminSettingsGroup title={at("ads_contacts")} description={at("ads_report_definition")}>
+  <AdminSettingsGroup
+    mobileFlat
+    title={at("ads_contacts")}
+    help={at("ads_report_definition")}
+    helpLabel={at("period_rewards_help", { topic: at("ads_contacts") })}
+  >
     <AdminFormGrid columns={4} minWidth="min(100%, 120px)" class="ad-report-metrics">
       {#each counters as [label, value] (label)}
         <AdminKpiTile label={at(label)} {value} />
@@ -35,7 +40,7 @@
     {/if}
   </AdminSettingsGroup>
 
-  <AdminSettingsGroup title={at("ads_product_report")}>
+  <AdminSettingsGroup mobileFlat title={at("ads_product_report")}>
     {#if stats.currencies.length}
       <AdminTable layout="fixed" class="admin-table-compact" aria-label={at("ads_product_report")}>
         <thead>
@@ -86,7 +91,12 @@
   </AdminSettingsGroup>
 
   {#if stats.currencies.length}
-    <AdminSettingsGroup title={at("ads_cohorts")} description={at("ads_cohorts_hint")}>
+    <AdminSettingsGroup
+      mobileFlat
+      title={at("ads_cohorts")}
+      help={at("ads_cohorts_hint")}
+      helpLabel={at("period_rewards_help", { topic: at("ads_cohorts") })}
+    >
       <AdminTable layout="fixed" class="admin-table-compact" aria-label={at("ads_cohorts")}>
         <thead>
           <tr>
@@ -125,7 +135,7 @@
                       )}</span
                     >
                     <small class="admin-muted"
-                      >{stats.mature_cohorts[String(days)] || 0} {at("ads_mature")}</small
+                      >{at("ads_mature")}: {stats.mature_cohorts[String(days)] || 0}</small
                     >
                   </div>
                 </td>
@@ -137,7 +147,7 @@
     </AdminSettingsGroup>
   {/if}
 
-  <AdminSettingsGroup title={at("ads_platform")}>
+  <AdminSettingsGroup mobileFlat title={at("ads_platform")}>
     <AdminFormGrid columns={3} minWidth="min(100%, 120px)" class="ad-report-metrics">
       {#each Object.entries(stats.platform) as [label, count] (label)}
         <AdminKpiTile label={at(`ads_${label}`)} value={count ?? "—"} />
@@ -168,8 +178,10 @@
     margin: 0;
     line-height: 1.5;
   }
-  .ad-report-panel :global(.ad-report-metrics .admin-cn-card-header) {
-    padding-bottom: 14px;
+  /* A label in two lines does not leave its neighbour shorter. */
+  .ad-report-panel :global(.ad-report-metrics) {
+    align-items: stretch;
+    gap: 8px;
   }
   .ad-report-panel :global(th:not(:first-child)),
   .ad-report-panel :global(td:not(:first-child)) {
@@ -184,6 +196,12 @@
     min-width: 0;
   }
   @media (max-width: 720px) {
+    .ad-report-panel :global(.ad-report-metrics) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ad-report-panel :global(.ad-report-metrics > :last-child:nth-child(odd)) {
+      grid-column: 1 / -1;
+    }
     .ad-report-panel :global(td:not(:first-child)) {
       text-align: left;
     }

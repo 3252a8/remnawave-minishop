@@ -202,8 +202,8 @@
       <AdminListToolbar
         total={adsStore.adsTotal}
         totalLabel={at("total")}
-        columns={4}
-        mobileColumns={1}
+        columns={3}
+        mobileColumns={2}
         onsubmit={() => filter()}
       >
         {#snippet search()}
@@ -215,7 +215,7 @@
           />
         {/snippet}
         {#snippet searchActions()}<AdminButton type="submit" disabled={adsLoading}
-            >{at("ads_apply_filters")}</AdminButton
+            >{at("find")}</AdminButton
           >{/snippet}
         {#snippet filters()}
           <AdminField label={at("ads_status")}
@@ -228,6 +228,17 @@
               ariaLabel={at("ads_status")}
             /></AdminField
           >
+          <!-- A phone has no table headers to sort by. -->
+          <div class="ads-sort">
+            <AdminField label={at("sort")}
+              ><AdminSelect
+                bind:value={adsSort}
+                items={sortItems}
+                ariaLabel={at("sort")}
+                onValueChange={setAdsSort}
+              /></AdminField
+            >
+          </div>
           <AdminField label={at("ads_created_from")}
             ><DateInput
               bind:value={since}
@@ -244,19 +255,13 @@
               clearLabel={at("ads_clear_date")}
             /></AdminField
           >
-          <AdminField label={at("sort")}
-            ><AdminSelect
-              bind:value={adsSort}
-              items={sortItems}
-              ariaLabel={at("sort")}
-              onValueChange={setAdsSort}
-            /></AdminField
-          >
         {/snippet}
         {#snippet actions()}
-          <AdminButton onclick={resetFilters} disabled={adsLoading}
-            >{at("reset_filters")}</AdminButton
-          >
+          {#if hasAppliedFilters}
+            <AdminButton onclick={resetFilters} disabled={adsLoading}
+              >{at("reset_filters")}</AdminButton
+            >
+          {/if}
           <AdminButton
             variant="ghost"
             onclick={() => filter(adsStore.adsPage)}
@@ -394,11 +399,9 @@
         {#if adsStore.adsTotal > ADS_PAGE_SIZE}<AdminPagination
             page={adsStore.adsPage}
             pageCount={Math.ceil(adsStore.adsTotal / ADS_PAGE_SIZE)}
-            total={adsStore.adsTotal}
             onPageChange={(page) => filter(page)}
             pageLabel={at("page_short")}
             ofLabel={at("pagination_of")}
-            totalLabel={at("total")}
             jumpLabel={at("page_short")}
             jumpAriaLabel={at("pagination_jump_aria")}
             goLabel={at("pagination_go")}
@@ -584,6 +587,10 @@
     font-size: 11px;
     overflow-wrap: anywhere;
   }
+  .ads-sort {
+    display: none;
+    min-width: 0;
+  }
   .ads-number {
     font-variant-numeric: tabular-nums;
   }
@@ -608,6 +615,9 @@
     width: min(100%, 840px);
   }
   @media (max-width: 720px) {
+    .ads-sort {
+      display: block;
+    }
     .ads-form-actions {
       flex-wrap: wrap;
     }

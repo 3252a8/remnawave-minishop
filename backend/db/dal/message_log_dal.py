@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy import SQLColumnExpression, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.sql.elements import ColumnElement
 
 from ..models import MessageLog, User
 
@@ -70,15 +71,26 @@ def _message_logs_query(sort: str) -> Any:
 
 
 async def get_all_message_logs(
-    session: AsyncSession, limit: int, offset: int, *, sort: str = "date_desc"
+    session: AsyncSession,
+    limit: int,
+    offset: int,
+    *,
+    sort: str = "date_desc",
+    condition: ColumnElement[bool] | None = None,
 ) -> list[MessageLog]:
-    stmt = _message_logs_query(sort).limit(limit).offset(offset)
-    result = await session.execute(stmt)
+    stmt = _message_logs_query(sort)
+    if condition is not None:
+        stmt = stmt.where(condition)
+    result = await session.execute(stmt.limit(limit).offset(offset))
     return list(result.scalars().all())
 
 
-async def count_all_message_logs(session: AsyncSession) -> int:
+async def count_all_message_logs(
+    session: AsyncSession, condition: ColumnElement[bool] | None = None
+) -> int:
     stmt = select(func.count()).select_from(MessageLog)
+    if condition is not None:
+        stmt = stmt.where(condition)
     result = await session.execute(stmt)
     return result.scalar_one()
 
@@ -91,34 +103,17 @@ async def get_user_message_logs(
     *,
     sort: str = "date_desc",
 ) -> list[MessageLog]:
-    stmt = (
-        _message_logs_query(sort)
-        .where(
-            or_(
-                MessageLog.user_id == user_id_to_search,
-                MessageLog.target_user_id == user_id_to_search,
-            )
-        )
-        .limit(limit)
-        .offset(offset)
+    return await get_all_message_logs(
+        session, limit, offset, sort=sort, condition=user_logs_condition(user_id_to_search)
     )
-    result = await session.execute(stmt)
-    return list(result.scalars().all())
 
 
 async def count_user_message_logs(session: AsyncSession, user_id_to_search: int) -> int:
-    stmt = (
-        select(func.count())
-        .select_from(MessageLog)
-        .where(
-            or_(
-                MessageLog.user_id == user_id_to_search,
-                MessageLog.target_user_id == user_id_to_search,
-            )
-        )
-    )
-    result = await session.execute(stmt)
-    return result.scalar_one()
+    return await count_all_message_logs(session, user_logs_condition(user_id_to_search))
+
+
+def user_logs_condition(user_id: int) -> ColumnElement[bool]:
+    return or_(MessageLog.user_id == user_id, MessageLog.target_user_id == user_id)
 
 
 async def has_recent_target_event(

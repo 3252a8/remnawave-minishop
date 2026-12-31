@@ -75,12 +75,11 @@
     <div class="support-ticket-actions">
       <AdminButton
         class="support-ticket-close"
-        variant="dangerSoft"
         onclick={onClose}
         disabled={ticket.status === "closed"}
       >
         <CheckCheck size={14} />
-        {at("support_close_ticket", {}, "Close")}
+        {at("support_close_ticket", {}, "Close ticket")}
       </AdminButton>
     </div>
   </div>

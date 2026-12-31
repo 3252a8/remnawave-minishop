@@ -762,7 +762,7 @@
   .compact-traffic-help-scope span {
     padding: 2px 5px;
     border: 1px solid var(--border);
-    border-radius: var(--role-radius-pill, 999px);
+    border-radius: min(var(--role-radius-pill, 999px), calc(0.75em + 3px));
     color: var(--muted);
     font-size: 9px;
     background: var(--surface-muted);

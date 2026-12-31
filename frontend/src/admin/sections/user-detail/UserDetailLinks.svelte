@@ -12,156 +12,69 @@
     usersStore: UsersStoreBridge;
     openedUserDetail: AdminUserDetail;
   } = $props();
+
+  type UserLink = { id: string; label: string; url: string; copied: string };
+  const links = $derived.by((): UserLink[] => {
+    const referralCopied = at("user_ref_link_copied", {}, "Referral link copied");
+    const rows = [
+      {
+        id: "panel",
+        label: at("user_label_remnawave_card", {}, "Remnawave user card"),
+        url: openedUserDetail.panel_user_url,
+        copied: at("user_panel_link_copied", {}, "Remnawave user card link copied"),
+      },
+      {
+        id: "subscription",
+        label: at("status_subscription", {}, "Subscription"),
+        url: openedUserDetail.subscription_url,
+        copied: at("user_sub_link_copied", {}, "Subscription link copied"),
+      },
+      {
+        id: "install",
+        label: at("user_label_install_share", {}, "Install guide"),
+        url: openedUserDetail.install_share_url,
+        copied: at("user_install_share_link_copied", {}, "Install guide link copied"),
+      },
+      {
+        id: "referral-bot",
+        label: at("user_label_ref_bot", {}, "Referral link (bot)"),
+        url: openedUserDetail.referral?.bot_link,
+        copied: referralCopied,
+      },
+      {
+        id: "referral-web",
+        label: at("user_label_ref_web", {}, "Referral link (web)"),
+        url: openedUserDetail.referral?.webapp_link,
+        copied: referralCopied,
+      },
+    ];
+    return rows.flatMap((row) => (row.url ? [{ ...row, url: String(row.url) }] : []));
+  });
 </script>
 
-{#if openedUserDetail.panel_user_url || openedUserDetail.subscription_url || openedUserDetail.install_share_url || openedUserDetail.referral?.bot_link || openedUserDetail.referral?.webapp_link}
+{#if links.length}
   <section class="admin-user-links-panel">
     <div class="admin-subsection-title">{at("user_section_links", {}, "Links")}</div>
     <div class="admin-link-list">
-      {#if openedUserDetail.panel_user_url}
+      {#each links as link (link.id)}
         <div class="admin-link-row">
           <div class="admin-link-row-meta">
-            <span class="admin-link-row-label"
-              >{at("user_label_remnawave_card", {}, "Remnawave user card")}</span
-            >
-            <a
-              class="admin-link-row-url"
-              href={openedUserDetail.panel_user_url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {openedUserDetail.panel_user_url}
+            <span class="admin-link-row-label">{link.label}</span>
+            <a class="admin-link-row-url" href={link.url} target="_blank" rel="noopener noreferrer">
+              {link.url}
             </a>
           </div>
           <AdminButton
             size="icon"
-            variant="icon"
+            variant="ghost"
+            aria-label={`${at("user_copy_tooltip", {}, "Copy")}: ${link.label}`}
             title={at("user_copy_tooltip", {}, "Copy")}
-            onclick={() =>
-              usersStore.copyToClipboard(
-                openedUserDetail.panel_user_url!,
-                at("user_panel_link_copied", {}, "Remnawave user card link copied")
-              )}
+            onclick={() => usersStore.copyToClipboard(link.url, link.copied)}
           >
             <Copy size={14} />
           </AdminButton>
         </div>
-      {/if}
-      {#if openedUserDetail.subscription_url}
-        <div class="admin-link-row">
-          <div class="admin-link-row-meta">
-            <span class="admin-link-row-label">{at("status_subscription", {}, "Subscription")}</span
-            >
-            <a
-              class="admin-link-row-url"
-              href={openedUserDetail.subscription_url}
-              target="_blank"
-              rel="noopener"
-            >
-              {openedUserDetail.subscription_url}
-            </a>
-          </div>
-          <AdminButton
-            size="icon"
-            variant="icon"
-            title={at("user_copy_tooltip", {}, "Copy")}
-            onclick={() =>
-              usersStore.copyToClipboard(
-                openedUserDetail.subscription_url,
-                at("user_sub_link_copied", {}, "Subscription link copied")
-              )}
-          >
-            <Copy size={14} />
-          </AdminButton>
-        </div>
-      {/if}
-      {#if openedUserDetail.install_share_url}
-        <div class="admin-link-row">
-          <div class="admin-link-row-meta">
-            <span class="admin-link-row-label"
-              >{at("user_label_install_share", {}, "Install guide")}</span
-            >
-            <a
-              class="admin-link-row-url"
-              href={openedUserDetail.install_share_url}
-              target="_blank"
-              rel="noopener"
-            >
-              {openedUserDetail.install_share_url}
-            </a>
-          </div>
-          <AdminButton
-            size="icon"
-            variant="icon"
-            title={at("user_copy_tooltip", {}, "Copy")}
-            onclick={() =>
-              usersStore.copyToClipboard(
-                openedUserDetail.install_share_url,
-                at("user_install_share_link_copied", {}, "Install guide link copied")
-              )}
-          >
-            <Copy size={14} />
-          </AdminButton>
-        </div>
-      {/if}
-      {#if openedUserDetail.referral?.bot_link}
-        <div class="admin-link-row">
-          <div class="admin-link-row-meta">
-            <span class="admin-link-row-label"
-              >{at("user_label_ref_bot", {}, "Referral link (bot)")}</span
-            >
-            <a
-              class="admin-link-row-url"
-              href={openedUserDetail.referral.bot_link}
-              target="_blank"
-              rel="noopener"
-            >
-              {openedUserDetail.referral.bot_link}
-            </a>
-          </div>
-          <AdminButton
-            size="icon"
-            variant="icon"
-            title={at("user_copy_tooltip", {}, "Copy")}
-            onclick={() =>
-              usersStore.copyToClipboard(
-                openedUserDetail.referral.bot_link,
-                at("user_ref_link_copied", {}, "Referral link copied")
-              )}
-          >
-            <Copy size={14} />
-          </AdminButton>
-        </div>
-      {/if}
-      {#if openedUserDetail.referral?.webapp_link}
-        <div class="admin-link-row">
-          <div class="admin-link-row-meta">
-            <span class="admin-link-row-label"
-              >{at("user_label_ref_web", {}, "Referral link (web)")}</span
-            >
-            <a
-              class="admin-link-row-url"
-              href={openedUserDetail.referral.webapp_link}
-              target="_blank"
-              rel="noopener"
-            >
-              {openedUserDetail.referral.webapp_link}
-            </a>
-          </div>
-          <AdminButton
-            size="icon"
-            variant="icon"
-            title={at("user_copy_tooltip", {}, "Copy")}
-            onclick={() =>
-              usersStore.copyToClipboard(
-                openedUserDetail.referral.webapp_link,
-                at("user_ref_link_copied", {}, "Referral link copied")
-              )}
-          >
-            <Copy size={14} />
-          </AdminButton>
-        </div>
-      {/if}
+      {/each}
     </div>
   </section>
 {/if}

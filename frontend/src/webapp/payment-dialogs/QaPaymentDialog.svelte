@@ -119,6 +119,7 @@
     padding: 5px 9px;
     border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
     border-radius: 999px;
+    border-radius: calc(0.5lh + 6px);
     color: var(--muted);
     font-size: 12px;
     font-weight: 700;

@@ -1658,7 +1658,7 @@ for (const [device, viewport] of [
         const radios = page.getByRole("radio");
         const choices = page.locator(".backups-archive-choice");
         await expect(radios).toHaveCount(2);
-        await expect(page.getByRole("checkbox", { name: "БД" })).toBeDisabled();
+        await expect(page.getByRole("checkbox", { name: "БД" })).toHaveCount(0);
         await choices.nth(1).locator("span").last().click();
         await expect(radios.nth(1)).toBeChecked();
         await expect(page.getByRole("checkbox", { name: "БД" })).toBeEnabled();
@@ -1678,7 +1678,7 @@ for (const [device, viewport] of [
         }
       } else {
         await alignedSearch(page);
-        await toolbar.getByRole("button", { name: "Применить", exact: true }).click();
+        await toolbar.getByRole("button", { name: "Найти", exact: true }).click();
         if (route === "support") {
           await expect(toolbar.locator(".admin-list-toolbar-summary")).toHaveCount(0);
           if (device === "mobile") {
@@ -1945,13 +1945,17 @@ for (const [device, viewport] of [
     });
     expect(gap).toBeLessThanOrEqual(8);
     const search = page.locator('.admin-list-toolbar input[type="search"]');
+    const paidSum = summary.locator(".payments-sum strong");
+    await expect(paidSum).toContainText("₽");
     await search.fill("not-a-real-user@example.invalid");
     await search.press("Enter");
-    await expect(summary.locator("strong")).toHaveText("0");
+    await expect(summary.locator("strong").first()).toHaveText("0");
+    await expect(paidSum).toHaveCount(0);
     await expect(rows).toHaveCount(0);
     await search.fill("");
     await search.press("Enter");
     await expect(rows.first()).toBeVisible();
+    await expect(paidSum).toContainText("₽");
     await noOverflow(page.locator(".admin-list-toolbar"));
     await rows
       .first()

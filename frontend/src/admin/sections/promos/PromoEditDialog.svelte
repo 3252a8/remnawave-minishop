@@ -173,6 +173,7 @@
           {/if}
           <AdminBadge variant={editStatus.variant}>{editStatus.label}</AdminBadge>
           <span class="admin-promo-edit-summary-uses">
+            {at("promo_col_activations", {}, "Uses")}:
             {promoEditing.current_activations}/{promoEditing.max_activations}
           </span>
         </div>
@@ -279,16 +280,6 @@
                     >
                   {/if}
                 </div>
-                <div class="admin-promo-field-shell admin-promo-field-shell-static">
-                  <AdminField label={at("promo_col_activations", {}, "Uses")}>
-                    <Input
-                      type="text"
-                      class="input"
-                      value={`${promoEditing.current_activations}/${promoEditing.max_activations}`}
-                      disabled
-                    />
-                  </AdminField>
-                </div>
                 <div
                   class={["admin-promo-field-shell", { "is-dirty": editFieldDirty("valid_until") }]}
                 >
@@ -319,7 +310,7 @@
                 <div
                   class={["admin-promo-field-shell", { "is-dirty": editFieldDirty("valid_until") }]}
                 >
-                  <AdminField label={at("unlimited", {}, "Unlimited")}>
+                  <AdminField label={at("promo_label_term", {}, "Term")}>
                     <label class="admin-promo-check-row">
                       <!-- A code without an end date is already unlimited, not "unset". -->
                       <Checkbox

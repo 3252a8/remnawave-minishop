@@ -497,7 +497,8 @@
     top: 6px;
     left: 6px;
     padding: 1px 7px;
-    border-radius: 99px;
+    border-radius: 999px;
+    border-radius: calc(0.5lh + 1px);
     background: rgb(0 0 0 / 62%);
     color: #fff;
     font-size: 11px;

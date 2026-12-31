@@ -203,7 +203,7 @@
       )}
     />
     <div class="admin-user-action-sheet-body admin-user-offline-payment-body">
-      <AdminButton variant="primary" onclick={() => (offlinePayment = "extend")}
+      <AdminButton onclick={() => (offlinePayment = "extend")}
         >{at("user_offline_payment_accept", {}, "Accept payment")}</AdminButton
       >
     </div>
@@ -327,7 +327,6 @@
   }
 
   .admin-user-offline-payment-body {
-    display: flex;
-    justify-content: flex-start;
+    align-items: flex-start;
   }
 </style>

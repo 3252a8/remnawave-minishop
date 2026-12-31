@@ -238,7 +238,7 @@
     min-height: 30px;
     padding: 0 11px;
     border: 1px solid var(--admin-border-strong);
-    border-radius: 999px;
+    border-radius: 15px;
     background: transparent;
     color: var(--admin-muted);
     font: inherit;

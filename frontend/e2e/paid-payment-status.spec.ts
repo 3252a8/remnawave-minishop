@@ -166,7 +166,7 @@ for (const [device, viewport] of [
       await dialog.getByRole("button", { name: "Закрыть", exact: true }).last().click();
     }
 
-    await rows.first().locator(".admin-payments-user-btn").click();
+    await rows.first().locator(".admin-user-cell-name").click();
     const user = page.locator(".admin-user-detail-page");
     await user.getByRole("tab", { name: "Платежи", exact: true }).click();
     const recentPayments = user.locator(".admin-user-payments-table tbody tr");

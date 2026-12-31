@@ -4058,6 +4058,17 @@
             "title": "Provider",
             "type": "string"
           },
+          "purchaser": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "purchaser_id": {
             "anyOf": [
               {
@@ -4084,6 +4095,17 @@
             ],
             "default": null,
             "title": "Purchaser Minishop Id"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "recipient_email": {
             "anyOf": [
@@ -6134,6 +6156,14 @@
       },
       "AdminPaymentsListOut": {
         "properties": {
+          "amounts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Sum of the selected payments per currency; without a status filter only paid ones are added up.",
+            "title": "Amounts",
+            "type": "object"
+          },
           "page": {
             "title": "Page",
             "type": "integer"
@@ -6147,6 +6177,14 @@
               "$ref": "#/components/schemas/PaymentOut"
             },
             "title": "Payments",
+            "type": "array"
+          },
+          "providers": {
+            "description": "Providers with at least one payment.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Providers",
             "type": "array"
           },
           "total": {
@@ -7789,6 +7827,13 @@
           "total_unread_admin": {
             "title": "Total Unread Admin",
             "type": "integer"
+          },
+          "unread_by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unread By Status",
+            "type": "object"
           }
         },
         "required": [
@@ -21039,6 +21084,17 @@
             ],
             "default": null
           },
+          "target_user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "target_user_id": {
             "anyOf": [
               {
@@ -21099,6 +21155,17 @@
             ],
             "default": null,
             "title": "Timestamp"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "user_id": {
             "anyOf": [
@@ -23398,6 +23465,17 @@
             "default": null,
             "title": "Updated At"
           },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "user_id": {
             "title": "User Id",
             "type": "integer"
@@ -23980,6 +24058,17 @@
             ],
             "default": null,
             "title": "Transaction Id"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "user_id": {
             "title": "User Id",
@@ -24581,6 +24670,17 @@
             ],
             "default": null,
             "title": "Traffic Multiplier"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "user_id": {
             "title": "User Id",
@@ -41303,6 +41403,44 @@
     "/api/admin/logs": {
       "get": {
         "operationId": "get_admin_logs_route",
+        "parameters": [
+          {
+            "description": "Name, username, email or ID of a person on either side.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only events of this topic.",
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "enum": [
+                "bot",
+                "cabinet",
+                "payments",
+                "messages",
+                "support",
+                "admin",
+                "plugins"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only events of this internal user ID.",
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -43117,6 +43255,60 @@
     "/api/admin/payments": {
       "get": {
         "operationId": "get_admin_payments_list_route",
+        "parameters": [
+          {
+            "description": "Payer name, username, email or ID, or a transaction ID.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "paid",
+                "pending",
+                "canceled",
+                "refunded",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Created at or after this moment, with a UTC offset.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Created before this moment, with a UTC offset.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

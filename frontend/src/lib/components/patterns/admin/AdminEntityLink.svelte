@@ -16,6 +16,8 @@
     avatarUrl?: string;
     /** Accessible name for the action, e.g. "Open user card". */
     title?: string;
+    /** `false` leaves the text alone: a name inside a line or a narrow column. */
+    figure?: boolean;
     /** Omit to render the same cell as plain, non-interactive text. */
     onclick?: () => void;
   };
@@ -28,6 +30,7 @@
     initials = "",
     avatarUrl = "",
     title = "",
+    figure = true,
     onclick,
   }: Props = $props();
 
@@ -42,21 +45,26 @@
      opened, so a partner, a client, a payment and a payout all look and behave
      the same wherever they are mentioned. -->
 {#snippet body()}
-  <span class="admin-entity-link-figure" aria-hidden="true">
-    {#if isPerson}
-      {#if avatarUrl}
-        <img src={avatarUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
+  {#if figure}
+    <span
+      class={["admin-entity-link-figure", { "admin-avatar admin-avatar-sm": isPerson }]}
+      aria-hidden="true"
+    >
+      {#if isPerson}
+        {#if avatarUrl}
+          <img src={avatarUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
+        {:else}
+          <span>{fallbackInitials}</span>
+        {/if}
+      {:else if kind === "payment"}
+        <CreditCard size={15} />
+      {:else if kind === "withdrawal"}
+        <WalletCards size={15} />
       {:else}
-        <span>{fallbackInitials}</span>
+        <FileText size={15} />
       {/if}
-    {:else if kind === "payment"}
-      <CreditCard size={15} />
-    {:else if kind === "withdrawal"}
-      <WalletCards size={15} />
-    {:else}
-      <FileText size={15} />
-    {/if}
-  </span>
+    </span>
+  {/if}
   <span class="admin-entity-link-text">
     <span class="admin-entity-link-label">{label}</span>
     {#if secondary || idText}
@@ -73,7 +81,7 @@
 {#if onclick}
   <button
     type="button"
-    class={["admin-entity-link is-actionable", { "is-person": isPerson }]}
+    class={["admin-entity-link is-actionable", { "is-person": isPerson, "is-text": !figure }]}
     title={title || label}
     {onclick}
   >
@@ -104,30 +112,21 @@
     cursor: pointer;
   }
 
-  .admin-entity-link-figure {
+  .admin-entity-link.is-actionable.is-text {
+    min-height: 24px;
+    max-width: 100%;
+  }
+
+  /* People use the shared avatar; a record gets a quieter glyph. */
+  .admin-entity-link-figure:not(.admin-avatar) {
     width: 30px;
     height: 30px;
     display: grid;
     flex: 0 0 auto;
     place-items: center;
-    overflow: hidden;
     border-radius: 9px;
     color: var(--admin-muted);
     background: var(--admin-surface-2);
-    font-size: 11px;
-    font-weight: 700;
-  }
-
-  .is-person .admin-entity-link-figure {
-    border-radius: 999px;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 14%, var(--admin-surface-2));
-  }
-
-  .admin-entity-link-figure img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
   }
 
   .admin-entity-link-text {
@@ -155,10 +154,6 @@
     font-size: 13px;
     font-weight: 650;
     line-height: 1.25;
-  }
-
-  .is-actionable .admin-entity-link-label {
-    color: var(--accent);
   }
 
   .is-actionable:hover .admin-entity-link-label {

@@ -114,6 +114,10 @@
 .admin-user-facts .admin-user-ref-row > strong {
   line-height: 1.6;
 }
+/* A lone text button starts on the line of the label above it. */
+.admin-user-facts .admin-user-ref-row > .admin-user-ref-action {
+  margin-left: -10px;
+}
 .admin-user-facts .admin-user-ref-value small {
   display: block;
   font-size: 11px;
@@ -173,17 +177,35 @@
 }
 .admin-user-links-panel {
   display: grid;
-  gap: 12px;
+  gap: 6px;
   min-width: 0;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid var(--admin-border);
   border-radius: 12px;
   background: var(--admin-surface);
 }
 .admin-user-links-panel .admin-link-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+  gap: 8px;
+}
+/* The whole address is on screen: a long one wraps instead of losing its end. */
+.admin-user-links-panel .admin-link-row {
+  border: 0;
+  background: var(--admin-surface-2);
+}
+.admin-user-links-panel .admin-link-row-url {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.admin-user-links-panel .admin-link-row-label {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .admin-user-preference-row {
   display: flex;
@@ -194,11 +216,6 @@
 .admin-user-preference-row {
   font-size: 13px;
   color: var(--admin-muted);
-}
-.admin-user-detail-page .admin-link-row-url {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  overflow: visible;
 }
 .admin-user-page-state {
   display: grid;
@@ -357,9 +374,6 @@
   .admin-user-detail-page .admin-user-aside {
     grid-template-columns: minmax(0, 1fr);
   }
-  .admin-user-links-panel .admin-link-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .admin-user-detail-page .admin-user-extend-days-field,
   .admin-user-detail-page .admin-user-extend-tariff-field {
     flex: 1 1 100%;
@@ -392,6 +406,11 @@
   .admin-user-facts.admin-meta-list.admin-user-referrals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 12px;
+  }
+  .admin-user-detail-page .admin-user-subscription-facts,
+  .admin-user-detail-page .admin-user-trial-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
   }
   .admin-user-facts .admin-user-ref-row:has(.admin-user-ref-value small),
   .admin-user-facts:not(.admin-user-referrals, :has(.wide-panel-id)) > li:last-child:nth-child(odd),
@@ -757,24 +776,6 @@
 }
 .admin-user-referrals-table-wrap {
   min-height: 120px;
-}
-.admin-referral-user-cell {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.admin-referral-user-cell strong {
-  color: var(--admin-text);
-  font-weight: 650;
-  word-break: break-word;
-}
-.admin-referral-user-cell small {
-  color: var(--admin-muted);
-  font-size: 12px;
-  word-break: break-word;
-}
-.admin-referral-user-actions {
-  text-align: right;
 }
 @media (max-width: 560px) {
   .admin-user-ref-row {

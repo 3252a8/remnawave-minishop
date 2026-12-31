@@ -14,7 +14,10 @@
     background 0.14s ease;
 }
 
-.admin-promo-effect-row:hover,
+.admin-promo-effect-row:hover {
+  border-color: var(--admin-border-strong);
+}
+
 .admin-promo-effect-row.is-selected {
   border-color: var(--accent);
 }

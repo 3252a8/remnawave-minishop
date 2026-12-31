@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getBackupsStore } from "$lib/admin/context";
-  import { onMount } from "svelte";
+  import { registerSectionCreate } from "$lib/admin/sectionActions.svelte";
+  import { onMount, tick } from "svelte";
   import {
     AdminBadge,
     AdminButton,
@@ -16,7 +17,6 @@
     CheckCircle2,
     Database,
     Download,
-    Plus,
     RefreshCw,
     Server,
     TriangleAlert,
@@ -32,6 +32,7 @@
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
+  let restoreCard = $state<HTMLElement | null>(null);
   let {
     at = (key) => key,
     fmtDate = (value) => value,
@@ -167,6 +168,7 @@
     const token = ++inspectionToken;
     detailsLoading = !details;
     if (!details) void inspectSelectedArchive(name, token);
+    void tick().then(() => restoreCard?.scrollIntoView({ block: "nearest" }));
   }
 
   async function inspectSelectedArchive(name: string, token: number): Promise<void> {
@@ -201,7 +203,18 @@
     }
   }
 
+  $effect(() =>
+    registerSectionCreate(
+      "backups",
+      backupsCreating
+        ? at("backups_creating", {}, "Creating...")
+        : at("backups_create", {}, "Create backup"),
+      () => void createManualBackup()
+    )
+  );
+
   async function createManualBackup(): Promise<void> {
+    if (backupsCreating || backupsRestoring) return;
     const archive = await backupsStore.createBackup();
     if (archive?.name) {
       selectArchive(archive.name, archive);
@@ -236,12 +249,6 @@
       <AdminButton onclick={() => backupsStore.loadArchives()} disabled={backupsLoading}>
         <RefreshCw size={14} />
         {at("btn_refresh", {}, "Refresh")}
-      </AdminButton>
-      <AdminButton onclick={createManualBackup} disabled={backupsCreating || backupsRestoring}>
-        <Plus size={14} />
-        {backupsCreating
-          ? at("backups_creating", {}, "Creating...")
-          : at("backups_create", {}, "Create backup")}
       </AdminButton>
       <AdminButton
         onclick={() => fileInput?.click()}
@@ -286,192 +293,6 @@
       "Select one ZIP, or the .zip.parts.json manifest and all .zip.partNNNN files together. The server joins and verifies the parts. Maximum archive size: 2 GiB."
     )}
   </p>
-
-  <article class="admin-card backups-restore-card">
-    <header class="admin-card-head">
-      <div>
-        <h3>{at("backups_restore_title", {}, "Restore")}</h3>
-        {#if selectedName}
-          <small class="backups-selected-name">{selectedName}</small>
-        {/if}
-      </div>
-      {#if lastRestore}
-        <AdminBadge variant="success">
-          <CheckCircle2 size={12} />
-          {at("backups_last_restore_done", {}, "Done")}
-        </AdminBadge>
-      {/if}
-    </header>
-    {#if detailsLoading}
-      <div class="backups-restore-note" role="status">
-        {at("backups_inspecting", {}, "Inspecting selected archive...")}
-      </div>
-    {:else if selectedName && !selectedArchive}
-      <div class="backups-restore-note" role="status">
-        <AdminButton onclick={() => selectArchive(selectedName)}>
-          {at("backups_inspect_retry", {}, "Retry archive inspection")}
-        </AdminButton>
-      </div>
-    {:else if selectedArchive}
-      <div class="backups-restore-note">
-        <span class="backups-badges">
-          {#if selectedArchive.has_database}
-            <AdminBadge variant="success">{at("backups_badge_db", {}, "DB")}</AdminBadge>
-          {/if}
-          {#if selectedArchive.has_compose}
-            <AdminBadge variant="muted">{at("backups_badge_compose", {}, "Compose")}</AdminBadge>
-          {/if}
-        </span>
-        {#each selectedArchive.warnings as warning, index (index)}
-          <p><TriangleAlert size={12} /> {warning}</p>
-        {/each}
-      </div>
-    {/if}
-    <div class="admin-card-body backups-restore-body">
-      <label class={["backups-check", { "is-disabled": !selectedArchive?.has_database }]}>
-        <Checkbox
-          bind:checked={restoreDatabase}
-          disabled={!selectedArchive?.has_database || backupsRestoring}
-          ariaLabel={at("backups_target_database", {}, "Database")}
-        />
-        <Database size={16} />
-        <span>{at("backups_target_database", {}, "Database")}</span>
-      </label>
-      <label class={["backups-check", { "is-disabled": !selectedArchive?.has_compose }]}>
-        <Checkbox
-          bind:checked={restoreCompose}
-          disabled={!selectedArchive?.has_compose || backupsRestoring}
-          ariaLabel={at("backups_target_compose", {}, "compose folder")}
-        />
-        <Server size={16} />
-        <span>{at("backups_target_compose", {}, "compose folder")}</span>
-      </label>
-      {#if panelUrlChanged}
-        <div class="backups-panel-move" role="group" aria-label={at("backups_panel_move_title")}>
-          <strong>{at("backups_panel_move_title", {}, "Panel address changed")}</strong>
-          <div class="backups-panel-url">
-            <span>{at("backups_panel_source_url", {}, "In the backup")}</span>
-            <code
-              >{selectedArchive?.source_panel_api_url ||
-                at("backups_panel_unknown", {}, "Not recorded")}</code
-            >
-          </div>
-          <div class="backups-panel-url">
-            <span>{at("backups_panel_current_url", {}, "On this server")}</span>
-            <code>{selectedArchive?.current_panel_api_url}</code>
-          </div>
-          <p>
-            {at(
-              "backups_panel_move_hint",
-              {},
-              "Choose how to handle saved panel links before restoring."
-            )}
-          </p>
-          <RadioGroup
-            value={panelBindingChoice}
-            onValueChange={(value) => (panelBindingChoice = value as "keep" | "rebind")}
-            aria-label={at("backups_panel_move_title")}
-          >
-            <div class="backups-panel-choice">
-              <RadioGroupItem
-                id="backup-panel-keep"
-                value="keep"
-                ariaLabel={at("backups_panel_keep")}
-              />
-              <label for="backup-panel-keep"
-                >{at("backups_panel_keep", {}, "Keep existing links for manual review")}</label
-              >
-            </div>
-            <div class="backups-panel-choice">
-              <RadioGroupItem
-                id="backup-panel-rebind"
-                value="rebind"
-                ariaLabel={at("backups_panel_rebind")}
-              />
-              <label for="backup-panel-rebind"
-                >{at("backups_panel_rebind", {}, "Verify links against the current panel")}</label
-              >
-            </div>
-          </RadioGroup>
-          <p>
-            {at(
-              "backups_panel_rebind_hint",
-              {},
-              "Verification keeps user IDs and checks account identity before reconnecting. Choose this only when you trust the current panel."
-            )}
-          </p>
-        </div>
-      {/if}
-      <label class="backups-confirmation">
-        <span>
-          {at(
-            "backups_restore_confirmation_label",
-            { name: selectedName },
-            "Type the archive name to confirm: {name}"
-          )}
-        </span>
-        <Input
-          value={restoreConfirmation}
-          disabled={!selectedArchive || backupsRestoring}
-          autocomplete="off"
-          placeholder={at("backups_restore_confirmation_placeholder", {}, "Archive name")}
-          oninput={(event) =>
-            (restoreConfirmation = (event.currentTarget as HTMLInputElement).value)}
-        />
-      </label>
-      <AdminButton variant="danger" onclick={restoreSelected} disabled={!canRestore}>
-        <RefreshCw size={14} />
-        {backupsRestoring
-          ? at("backups_restoring", {}, "Restoring...")
-          : at("backups_restore_run", {}, "Restore from backup")}
-      </AdminButton>
-    </div>
-    {#if restoreDatabase && restoreCompose}
-      <div class="backups-restore-note" role="status">
-        {at(
-          "backups_restore_separate_targets",
-          {},
-          "Restore the database and compose files separately so server settings can be reviewed."
-        )}
-      </div>
-    {:else if restoreDatabase}
-      <div class="backups-restore-note" role="status">
-        {at(
-          "backups_database_restart_note",
-          {},
-          "Backend and worker will restart automatically. The admin page may be briefly unavailable."
-        )}
-      </div>
-    {/if}
-    {#if backupsRestoring && restoreStatus}
-      <div class="backups-restore-note" role="status">
-        {restoreStatus === "queued"
-          ? at("backups_restore_queued", {}, "Preparing restore...")
-          : at("backups_restore_running", {}, "Restoring database and restarting services...")}
-      </div>
-    {/if}
-    {#if restoreError}
-      <div class="backups-restore-note" role="alert">{restoreError}</div>
-    {/if}
-    {#if lastRestore?.compose_pre_restore_archive}
-      <div class="backups-restore-note">
-        {at(
-          "backups_pre_restore_snapshot",
-          { path: lastRestore.compose_pre_restore_archive },
-          "Current compose folder was saved before replacement: {path}"
-        )}
-      </div>
-    {/if}
-    {#if lastRestore?.database_pre_restore_archive}
-      <div class="backups-restore-note">
-        {at(
-          "backups_pre_restore_database_snapshot",
-          { path: lastRestore.database_pre_restore_archive },
-          "Current database was backed up before replacement: {path}"
-        )}
-      </div>
-    {/if}
-  </article>
 
   <div class="admin-table-wrap">
     {#if backupsLoading}
@@ -561,6 +382,202 @@
       {/if}
     {/if}
   </div>
+
+  <article class="admin-card backups-restore-card" bind:this={restoreCard}>
+    <header class="admin-card-head">
+      <div>
+        <h3>{at("backups_restore_title", {}, "Restore")}</h3>
+        {#if selectedName}
+          <small class="backups-selected-name">{selectedName}</small>
+        {/if}
+      </div>
+      {#if lastRestore}
+        <AdminBadge variant="success">
+          <CheckCircle2 size={12} />
+          {at("backups_last_restore_done", {}, "Done")}
+        </AdminBadge>
+      {/if}
+    </header>
+    {#if detailsLoading}
+      <div class="backups-restore-note" role="status">
+        {at("backups_inspecting", {}, "Inspecting selected archive...")}
+      </div>
+    {:else if selectedName && !selectedArchive}
+      <div class="backups-restore-note" role="status">
+        <AdminButton onclick={() => selectArchive(selectedName)}>
+          {at("backups_inspect_retry", {}, "Retry archive inspection")}
+        </AdminButton>
+      </div>
+    {:else if selectedArchive}
+      <div class="backups-restore-note">
+        <span class="backups-badges">
+          {#if selectedArchive.has_database}
+            <AdminBadge variant="success">{at("backups_badge_db", {}, "DB")}</AdminBadge>
+          {/if}
+          {#if selectedArchive.has_compose}
+            <AdminBadge variant="muted">{at("backups_badge_compose", {}, "Compose")}</AdminBadge>
+          {/if}
+        </span>
+        {#each selectedArchive.warnings as warning, index (index)}
+          <p><TriangleAlert size={12} /> {warning}</p>
+        {/each}
+      </div>
+    {/if}
+    {#if selectedName}
+      <div class="admin-card-body backups-restore-body">
+        <label class={["backups-check", { "is-disabled": !selectedArchive?.has_database }]}>
+          <Checkbox
+            bind:checked={restoreDatabase}
+            disabled={!selectedArchive?.has_database || backupsRestoring}
+            ariaLabel={at("backups_target_database", {}, "Database")}
+          />
+          <Database size={16} />
+          <span>{at("backups_target_database", {}, "Database")}</span>
+        </label>
+        <label class={["backups-check", { "is-disabled": !selectedArchive?.has_compose }]}>
+          <Checkbox
+            bind:checked={restoreCompose}
+            disabled={!selectedArchive?.has_compose || backupsRestoring}
+            ariaLabel={at("backups_target_compose", {}, "compose folder")}
+          />
+          <Server size={16} />
+          <span>{at("backups_target_compose", {}, "compose folder")}</span>
+        </label>
+        {#if panelUrlChanged}
+          <div class="backups-panel-move" role="group" aria-label={at("backups_panel_move_title")}>
+            <strong>{at("backups_panel_move_title", {}, "Panel address changed")}</strong>
+            <div class="backups-panel-url">
+              <span>{at("backups_panel_source_url", {}, "In the backup")}</span>
+              <code
+                >{selectedArchive?.source_panel_api_url ||
+                  at("backups_panel_unknown", {}, "Not recorded")}</code
+              >
+            </div>
+            <div class="backups-panel-url">
+              <span>{at("backups_panel_current_url", {}, "On this server")}</span>
+              <code>{selectedArchive?.current_panel_api_url}</code>
+            </div>
+            <p>
+              {at(
+                "backups_panel_move_hint",
+                {},
+                "Choose how to handle saved panel links before restoring."
+              )}
+            </p>
+            <RadioGroup
+              value={panelBindingChoice}
+              onValueChange={(value) => (panelBindingChoice = value as "keep" | "rebind")}
+              aria-label={at("backups_panel_move_title")}
+            >
+              <div class="backups-panel-choice">
+                <RadioGroupItem
+                  id="backup-panel-keep"
+                  value="keep"
+                  ariaLabel={at("backups_panel_keep")}
+                />
+                <label for="backup-panel-keep"
+                  >{at("backups_panel_keep", {}, "Keep existing links for manual review")}</label
+                >
+              </div>
+              <div class="backups-panel-choice">
+                <RadioGroupItem
+                  id="backup-panel-rebind"
+                  value="rebind"
+                  ariaLabel={at("backups_panel_rebind")}
+                />
+                <label for="backup-panel-rebind"
+                  >{at("backups_panel_rebind", {}, "Verify links against the current panel")}</label
+                >
+              </div>
+            </RadioGroup>
+            <p>
+              {at(
+                "backups_panel_rebind_hint",
+                {},
+                "Verification keeps user IDs and checks account identity before reconnecting. Choose this only when you trust the current panel."
+              )}
+            </p>
+          </div>
+        {/if}
+        <label class="backups-confirmation">
+          <span>
+            {at(
+              "backups_restore_confirmation_label",
+              { name: selectedName },
+              "Type the archive name to confirm: {name}"
+            )}
+          </span>
+          <Input
+            value={restoreConfirmation}
+            disabled={!selectedArchive || backupsRestoring}
+            autocomplete="off"
+            placeholder={at("backups_restore_confirmation_placeholder", {}, "Archive name")}
+            oninput={(event) =>
+              (restoreConfirmation = (event.currentTarget as HTMLInputElement).value)}
+          />
+        </label>
+        <AdminButton variant="danger" onclick={restoreSelected} disabled={!canRestore}>
+          <RefreshCw size={14} />
+          {backupsRestoring
+            ? at("backups_restoring", {}, "Restoring...")
+            : at("backups_restore_run", {}, "Restore from backup")}
+        </AdminButton>
+      </div>
+    {:else if !backupsRestoring}
+      <p class="admin-card-body backups-restore-hint">
+        {at(
+          "backups_restore_pick",
+          {},
+          "Choose an archive in the list to restore it or download it."
+        )}
+      </p>
+    {/if}
+    {#if restoreDatabase && restoreCompose}
+      <div class="backups-restore-note" role="status">
+        {at(
+          "backups_restore_separate_targets",
+          {},
+          "Restore the database and compose files separately so server settings can be reviewed."
+        )}
+      </div>
+    {:else if restoreDatabase}
+      <div class="backups-restore-note" role="status">
+        {at(
+          "backups_database_restart_note",
+          {},
+          "Backend and worker will restart automatically. The admin page may be briefly unavailable."
+        )}
+      </div>
+    {/if}
+    {#if backupsRestoring && restoreStatus}
+      <div class="backups-restore-note" role="status">
+        {restoreStatus === "queued"
+          ? at("backups_restore_queued", {}, "Preparing restore...")
+          : at("backups_restore_running", {}, "Restoring database and restarting services...")}
+      </div>
+    {/if}
+    {#if restoreError}
+      <div class="backups-restore-note" role="alert">{restoreError}</div>
+    {/if}
+    {#if lastRestore?.compose_pre_restore_archive}
+      <div class="backups-restore-note">
+        {at(
+          "backups_pre_restore_snapshot",
+          { path: lastRestore.compose_pre_restore_archive },
+          "Current compose folder was saved before replacement: {path}"
+        )}
+      </div>
+    {/if}
+    {#if lastRestore?.database_pre_restore_archive}
+      <div class="backups-restore-note">
+        {at(
+          "backups_pre_restore_database_snapshot",
+          { path: lastRestore.database_pre_restore_archive },
+          "Current database was backed up before replacement: {path}"
+        )}
+      </div>
+    {/if}
+  </article>
 </div>
 
 <style>
@@ -611,6 +628,12 @@
     max-width: min(420px, 70vw);
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .backups-restore-hint {
+    margin: 0;
+    color: var(--admin-muted);
+    font-size: 13px;
   }
 
   .backups-restore-body {
@@ -732,6 +755,23 @@
     overflow-wrap: anywhere;
   }
 
+  /* The whole row lights up on hover, so the whole row chooses the archive. */
+  .backups-layout :global(.backups-table tbody tr) {
+    position: relative;
+  }
+
+  :global(.backups-archive-choice > label)::after {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    content: "";
+  }
+
+  :global(.backups-archive-choice > [role="radio"]) {
+    z-index: 1;
+    position: relative;
+  }
+
   @media (max-width: 760px) {
     .backups-restore-body {
       grid-template-columns: minmax(0, 1fr);
@@ -743,28 +783,9 @@
   }
 
   @media (max-width: 720px) {
-    .backups-layout :global(.backups-table tbody tr) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px 16px;
-    }
-
     .backups-layout :global(.backups-table .backups-row.is-selected) {
       border-color: color-mix(in srgb, var(--accent) 55%, var(--admin-border));
       background: color-mix(in srgb, var(--accent) 6%, var(--admin-surface-2));
-    }
-
-    .backups-layout :global(.backups-table tbody td) {
-      min-width: 0;
-      padding: 0;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 4px;
-    }
-
-    .backups-layout :global(.backups-table tbody td:first-child) {
-      grid-column: 1 / -1;
-      margin: 0;
-      padding-bottom: 10px;
     }
 
     .backups-layout :global(.backups-table.admin-table-skeleton td .ui-skeleton-line) {

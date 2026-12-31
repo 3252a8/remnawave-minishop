@@ -248,6 +248,7 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
                 "get_recent_payment_logs_with_user",
                 recent_payments,
             ),
+            patch.object(stats_module, "load_user_briefs", AsyncMock(return_value={})),
         ):
             factory = self._SessionFactory()
             first, concurrent = await asyncio.gather(

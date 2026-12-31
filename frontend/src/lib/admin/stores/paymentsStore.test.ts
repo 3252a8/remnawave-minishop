@@ -69,6 +69,41 @@ describe("paymentsStore sorting", () => {
     expect(store.paymentsPage).toBe(0);
     expect(store.paymentsSort).toBe("amount_asc");
   });
+
+  it("sends the filters with every page and keeps the totals of the selection", async () => {
+    const api = vi.fn().mockResolvedValue({
+      ok: true,
+      payments: [],
+      total: 60,
+      amounts: { RUB: 300.3 },
+      providers: ["stars", "wata"],
+      page: 0,
+      page_size: 25,
+    });
+    const store = createPaymentsStore({ api: api as never });
+    const lastQuery = () =>
+      Object.fromEntries(new URL(api.mock.lastCall?.[0], "http://local").searchParams);
+
+    store.setFilters({ status: "paid", provider: "wata", preset: "custom", from: "2026-03-01" });
+    await vi.waitFor(() => expect(store.paymentsTotal).toBe(60));
+    expect(store.paymentsAmounts).toEqual({ RUB: 300.3 });
+    expect(store.paymentsProviders).toEqual(["stars", "wata"]);
+
+    store.setPage(1);
+    expect(lastQuery()).toEqual({
+      page: "1",
+      page_size: "25",
+      sort: "date_desc",
+      status: "paid",
+      provider: "wata",
+      start: new Date(2026, 2, 1).toISOString(),
+    });
+
+    store.setReviewReceipts(true);
+    store.resetFilters();
+    expect(lastQuery()).toEqual({ page: "0", page_size: "25", sort: "date_desc" });
+    expect(store.reviewReceipts).toBe(false);
+  });
 });
 
 describe("paymentsStore actions", () => {

@@ -13,6 +13,7 @@
     AdminTable,
   } from "$components/patterns/admin/index.js";
   import CopyLinkField from "$components/patterns/CopyLinkField.svelte";
+  import { Switch } from "$components/ui/primitives.js";
   import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import { adDate, type AdDetail, type Translate, type Mutate } from "./types";
   let {
@@ -107,7 +108,7 @@
       </AdminCardActions>
     </AdminSettingsGroup>
 
-    <AdminSettingsGroup title={at("ads_binding_history")}>
+    <AdminSettingsGroup mobileFlat title={at("ads_binding_history")}>
       {#if data.bindings.length}
         <AdminTable
           layout="fixed"
@@ -253,12 +254,18 @@
           <AdminBadge variant={link.is_active ? "success" : "muted"}>
             {link.is_active ? at("ads_active") : at("ads_paused")}
           </AdminBadge>
-          <AdminButton
-            size="sm"
+          <Switch.Root
+            class="admin-switch-root"
+            title={link.is_active ? at("btn_disable") : at("btn_enable")}
+            aria-label={at("ads_link_switch", { link: link.label || link.code })}
             disabled={Boolean(data.archived_at)}
-            onclick={() => mutate("linkToggle", { is_active: !link.is_active }, link.id)}
-            >{link.is_active ? at("btn_disable") : at("btn_enable")}</AdminButton
+            bind:checked={
+              () => link.is_active,
+              () => mutate("linkToggle", { is_active: !link.is_active }, link.id)
+            }
           >
+            <Switch.Thumb class="admin-switch-thumb" />
+          </Switch.Root>
         {/snippet}
         <AdminFormGrid columns={2}>
           {#each Object.entries(link.urls) as [kind, url] (kind)}

@@ -626,15 +626,11 @@
   </div>
 {/snippet}
 
-{#snippet renderTranslationItem(item: TranslationItem, group: TranslationGroup)}
-  {const audience = $derived(itemAudience(item, group))}
+{#snippet renderTranslationItem(item: TranslationItem)}
   <div class="admin-translation-row">
     <div class="admin-setting-meta">
       <strong>
         {item.key}
-        <AdminBadge variant={audience === "internal" ? "warning" : "success"}>
-          {audienceLabel(audience)}
-        </AdminBadge>
         {#if itemHasOverride(item, translationsDirty, translationLanguages)}
           <AdminBadge variant="success">{at("settings_badge_override", {}, "Override")}</AdminBadge>
         {/if}
@@ -723,55 +719,57 @@
     </form>
   </div>
 
-  <div class="admin-translations-audience-tabs" role="tablist">
-    <button
-      type="button"
-      role="tab"
-      aria-selected={scopeFilter === "core"}
-      class={{ "is-active": scopeFilter === "core" }}
-      data-admin-translation-scope="core"
-      onclick={() => {
-        scopeFilter = "core";
-        audienceFilter = "all";
-        openGroups = [];
-        openPlugins = [];
-      }}
-    >
-      {at("translations_scope_core", {}, "Core")}
-    </button>
-    <button
-      type="button"
-      role="tab"
-      aria-selected={scopeFilter === "plugins"}
-      class={{ "is-active": scopeFilter === "plugins" }}
-      data-admin-translation-scope="plugins"
-      onclick={() => {
-        scopeFilter = "plugins";
-        audienceFilter = "all";
-        openGroups = [];
-        openPlugins = [];
-      }}
-    >
-      {at("translations_scope_plugins", {}, "Plugins")}
-    </button>
-  </div>
-
-  <div class="admin-translations-audience-tabs" role="tablist">
-    {#each AUDIENCE_FILTERS as option (option)}
+  <div class="admin-translations-filters">
+    <div class="admin-translations-audience-tabs" role="tablist">
       <button
         type="button"
         role="tab"
-        aria-selected={audienceFilter === option}
-        class={{ "is-active": audienceFilter === option }}
-        data-admin-translation-audience={option}
+        aria-selected={scopeFilter === "core"}
+        class={{ "is-active": scopeFilter === "core" }}
+        data-admin-translation-scope="core"
         onclick={() => {
-          audienceFilter = option;
+          scopeFilter = "core";
+          audienceFilter = "all";
           openGroups = [];
+          openPlugins = [];
         }}
       >
-        {audienceLabel(option)}
+        {at("translations_scope_core", {}, "Core")}
       </button>
-    {/each}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={scopeFilter === "plugins"}
+        class={{ "is-active": scopeFilter === "plugins" }}
+        data-admin-translation-scope="plugins"
+        onclick={() => {
+          scopeFilter = "plugins";
+          audienceFilter = "all";
+          openGroups = [];
+          openPlugins = [];
+        }}
+      >
+        {at("translations_scope_plugins", {}, "Plugins")}
+      </button>
+    </div>
+
+    <div class="admin-translations-audience-tabs" role="tablist">
+      {#each AUDIENCE_FILTERS as option (option)}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={audienceFilter === option}
+          class={{ "is-active": audienceFilter === option }}
+          data-admin-translation-audience={option}
+          onclick={() => {
+            audienceFilter = option;
+            openGroups = [];
+          }}
+        >
+          {audienceLabel(option)}
+        </button>
+      {/each}
+    </div>
   </div>
 
   <p class="admin-muted admin-translations-path">
@@ -855,11 +853,6 @@
                     >
                       <span class="admin-accordion-title admin-translation-title-line">
                         {groupTitle(group)}
-                        {#if !section.plugin}
-                          <AdminBadge variant={section.id === "internal" ? "warning" : "success"}>
-                            {section.title}
-                          </AdminBadge>
-                        {/if}
                       </span>
                       <span class="admin-accordion-meta">
                         {at(
@@ -896,7 +889,7 @@
                         {/if}
                         <div class="admin-translation-list">
                           {#each group.items.slice(0, visibleCount) as item (item.key)}
-                            {@render renderTranslationItem(item, group)}
+                            {@render renderTranslationItem(item)}
                           {/each}
                         </div>
                         {#if group.items.length > visibleCount}

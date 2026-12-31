@@ -713,7 +713,7 @@
     min-height: 28px;
     padding: 3px 5px 3px 10px;
     border: 1px solid var(--admin-border);
-    border-radius: 999px;
+    border-radius: 14px;
     background: color-mix(in srgb, var(--admin-muted) 8%, transparent);
     color: var(--admin-text);
     font-size: 12px;

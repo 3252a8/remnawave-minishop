@@ -157,6 +157,10 @@ export function setDemoAds(next: DemoRecord[]): void {
 export function demoSupportTickets(): DemoTicket[] {
   if (!demoSupportTicketsState) {
     demoSupportTicketsState = defaultClone(DATASET.supportTickets || []);
+    // A customer who waits for an answer has written something nobody opened yet.
+    for (const ticket of demoSupportTicketsState) {
+      if (ticket.status === "awaiting_admin") ticket.unread_admin_count ||= 1;
+    }
   }
   return demoSupportTicketsState;
 }
