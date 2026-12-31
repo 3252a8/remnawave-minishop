@@ -4,8 +4,16 @@
   position: relative;
   z-index: 8;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+.settings-keys-note {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .settings-bar .admin-settings-search {
   flex: 1 1 220px;
@@ -15,9 +23,6 @@
 .settings-bar .admin-btn {
   flex: none;
   height: 38px;
-}
-.settings-bar .admin-btn.admin-btn-icon {
-  width: 38px;
 }
 .settings-bar .admin-btn[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
@@ -29,68 +34,6 @@
 .settings-problems-trigger.is-error {
   border-color: color-mix(in srgb, var(--danger) 50%, var(--admin-border));
   color: var(--danger-text, var(--danger));
-}
-
-.settings-popover {
-  /* Over the editor of a payment system, as the lists of the panel are. */
-  z-index: 260;
-  width: min(400px, calc(100vw - 24px));
-  max-height: min(60dvh, 480px);
-  padding: 8px;
-  overflow: auto;
-  border: 1px solid var(--admin-border-strong);
-  border-radius: 14px;
-  background: var(--admin-surface);
-  color: var(--admin-text);
-  box-shadow: var(--shadow-popover);
-}
-.settings-popover ul {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.settings-popover li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.settings-popover li > button:first-child {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.settings-popover li > button:first-child:is(:hover, :focus-visible) {
-  outline: none;
-  background: var(--admin-surface-2);
-}
-.settings-popover li[data-severity="error"] > :first-child {
-  color: var(--danger-text, var(--danger));
-}
-.settings-popover small {
-  color: var(--admin-muted);
-  font-size: 12px;
-}
-.settings-popover p {
-  margin: 0;
-  padding: 8px 10px;
-  font-size: 13px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 
 .settings-page {
@@ -171,39 +114,68 @@
   display: none;
 }
 
+.settings-screen-problems {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.settings-main .admin-settings-warning {
+  margin: 0;
+}
+.settings-screen-problems > [data-severity="error"] {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+.settings-screen-problems > [data-severity="error"] > svg {
+  color: var(--danger-text, var(--danger));
+}
+.settings-screen-problems .admin-settings-warning-copy p {
+  color: var(--admin-text);
+  font-size: 13px;
+}
+
+/* The panel's tabs, over the whole width. They stay in sight; what scrolls under them is
+   covered up to the page's header. Those that do not fit wrap, none hides beyond the edge. */
 .settings-tabs {
   position: sticky;
-  top: 0;
+  top: 8px;
   z-index: 4;
   display: flex;
-  margin-bottom: 18px;
-  overflow: auto hidden;
-  border-bottom: 1px solid var(--admin-border);
-  background: var(--admin-bg);
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid var(--admin-border);
+  border-radius: 11px;
+  background: var(--admin-surface-2);
+  box-shadow: 0 0 0 8px var(--admin-bg);
 }
 .settings-tab {
-  flex: 1 0 auto;
-  height: 46px;
-  padding: 0 12px;
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 6px 12px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 8px;
   background: transparent;
   color: var(--admin-muted);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  white-space: nowrap;
   cursor: pointer;
 }
-.settings-tab[data-state="active"] {
-  border-color: var(--accent);
+.settings-tab:hover {
   color: var(--admin-text);
+}
+.settings-tab[data-state="active"] {
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  box-shadow: 0 0 0 1px var(--admin-border-strong);
 }
 .settings-tab:focus-visible {
   outline: 2px solid var(--admin-ring, var(--accent));
-  outline-offset: -3px;
-  border-radius: 8px;
+  outline-offset: -2px;
 }
 .settings-tab-body {
   outline: none;
@@ -270,13 +242,78 @@
 .settings-main .admin-login-method-hints:not(:has(*)) {
   display: none;
 }
-.settings-program .admin-settings-field-groups {
+/* A card that leads to another place: a card of the page like the rest. */
+.settings-main .admin-setting.admin-setting-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+  padding: 12px 18px;
+  border-color: var(--admin-border);
+  border-radius: 16px;
+  background: var(--admin-surface);
+}
+
+/* The programs keep the markup they shared with the tariffs: here it takes the look of the
+   page's cards and rows, and the keys of `.env` show when they are asked for. */
+.settings-program {
+  min-width: 0;
+}
+.settings-program :is(.admin-card-body, .admin-settings-field-groups) {
   padding: 0;
 }
-.settings-program {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
+.settings-program .admin-settings-field-groups {
+  gap: 16px;
+}
+.settings-program .admin-setting.admin-setting-card {
+  margin-bottom: 0;
+}
+.settings-program .admin-settings-field-group {
+  border-color: var(--admin-border);
+  border-radius: 16px;
+  background: var(--admin-surface);
+}
+.settings-program .admin-settings-field-group-head {
+  padding: 13px 18px;
+  background: transparent;
+}
+.settings-program .admin-settings-field-group-head strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+.settings-program .admin-settings-field-group-head small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.settings-program .admin-settings-field-group-body .admin-setting {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  gap: 8px 20px;
+  min-height: 60px;
+  padding: 11px 18px;
+}
+.settings-program .admin-settings-field-group-body .admin-setting:has(.admin-setting-switch) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.settings-program .admin-setting-meta strong {
+  font-size: 14px;
+}
+.settings-program .admin-setting-control {
+  justify-content: flex-end;
+}
+.settings-program .admin-setting-control > :is(.input, .admin-field, .admin-select-trigger) {
+  flex: 1 1 160px;
+}
+/* The other screens do not spell a switch out either; its name is the row's. */
+.settings-program .admin-setting-switch > span {
+  display: none;
+}
+.settings-program .admin-setting-control:has(.admin-setting-switch) > .admin-btn {
+  order: -1;
+}
+.settings-program .admin-settings-field-group-note {
+  padding: 11px 18px;
+}
+.settings-program:not([data-keys]) :is(.admin-setting-meta, .admin-settings-field-group-head) code {
+  display: none;
 }
 
 .settings-card .setting-line.admin-setting {
@@ -341,6 +378,12 @@
   padding-inline: 8px;
   color: var(--admin-muted);
   font-size: 12.5px;
+}
+.setting-line-back.admin-btn:hover {
+  color: var(--admin-text);
+}
+.setting-line .admin-icon-picker-trigger {
+  flex: 1 1 160px;
 }
 
 .settings-card-more {
@@ -418,22 +461,91 @@
 }
 
 @container settings-main (max-width: 640px) {
-  .settings-card .setting-line.has-back {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 240px);
-  }
-  .settings-card .setting-line:not(.has-back, .is-switch, .admin-setting--full-width) {
+  .settings-card .setting-line:not(.is-switch, .admin-setting--full-width) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 240px);
+  }
+  /* Between the words and the control the way back would leave both a strip: it goes under. */
+  .settings-card .setting-line.is-switch.has-back {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .setting-line.has-back:not(.admin-setting--full-width) > .setting-line-back {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin-left: -8px;
+  }
+  .setting-line.has-back:not(.admin-setting--full-width) > .admin-setting-control {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .settings-program .admin-setting-control:has(> .admin-setting-switch) {
+    display: contents;
+  }
+  .settings-program .admin-setting-control > .admin-setting-switch {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .settings-program .admin-setting-control:has(> .admin-setting-switch) > .admin-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-left: -8px;
   }
 }
 @container settings-main (max-width: 520px) {
-  .settings-card .setting-line:not(.is-switch, .admin-setting--full-width) {
+  .settings-card .setting-line:not(.is-switch, .admin-setting--full-width),
+  .settings-program
+    .admin-settings-field-group-body
+    .admin-setting:not(:has(.admin-setting-switch)) {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* A field takes the whole width; the way back stands on the line of the name. */
   .settings-card .setting-line.has-back:not(.is-switch) {
     grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .setting-line.has-back:not(.is-switch) > .admin-setting-meta {
+    display: contents;
+  }
+  .setting-line.has-back:not(.is-switch) > .admin-setting-meta > * {
+    grid-column: 1 / -1;
+  }
+  .setting-line.has-back:not(.is-switch) > .admin-setting-meta > strong:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+  .setting-line.has-back:not(.is-switch) > .setting-line-back {
+    grid-column: 2;
+    grid-row: 1;
+    /* The line keeps the height of the name. */
+    margin: -7px -8px -7px 0;
   }
   .setting-line.has-back:not(.is-switch) > .admin-setting-control {
     grid-column: 1 / -1;
+    grid-row: auto;
+    margin-top: 4px;
+  }
+}
+@container settings-main (max-width: 520px) {
+  .settings-tabs {
+    position: static;
+    box-shadow: none;
+  }
+  .settings-tab {
+    padding-inline: 8px;
+  }
+  /* A notice and a card that leads elsewhere: the words over the whole width, then the way. */
+  .settings-main .admin-settings-warning-action {
+    grid-column: 2;
+    justify-self: start;
+    width: auto;
+  }
+  .settings-main .admin-setting.admin-setting-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-main .admin-setting-card > .admin-setting-control {
+    justify-content: flex-start;
+    margin-left: -10px;
   }
 }
 @media (max-width: 1023px) {
@@ -474,21 +586,68 @@
   .settings-to-list.admin-btn {
     display: inline-flex;
   }
-  .settings-screen-head h2 {
-    font-size: 20px;
+  /* Back, the name and the preview on one line, the explanation under them. */
+  .settings-screen-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 10px;
   }
-  .settings-preview-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .settings-screen-name {
+    display: contents;
+  }
+  .settings-screen-head h2 {
+    font-size: 19px;
+  }
+  .settings-screen-head p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
   }
   .settings-bar {
-    flex-wrap: wrap;
+    margin-bottom: 4px;
+  }
+  .settings-bar:not(.is-list) > :not(.admin-settings-search) {
+    display: none;
   }
   .settings-bar .admin-settings-search {
     flex-basis: 100%;
+  }
+  .settings-bar .admin-btn {
+    flex: 1 1 auto;
+  }
+}
+@media (max-width: 360px) {
+  .settings-screen-head h2 {
+    font-size: 17px;
+  }
+  .settings-screen-head > [data-open-preview] {
+    padding-inline: 10px;
+  }
+  .settings-screen-head > [data-open-preview] svg {
+    display: none;
+  }
+}
+/* The editor of a payment system on a phone: what is changed stands on the line of its name,
+   the preview and the Save under them. */
+@media (max-width: 420px) {
+  .cb-editor-dialog .cb-editor-head:has(.settings-changes-trigger) .cb-editor-actions {
+    display: contents;
+  }
+  .cb-editor-dialog .cb-editor-head:has(.settings-changes-trigger) .cb-editor-title {
+    flex: 1 1 80px;
+  }
+  .cb-editor-dialog .cb-editor-actions > .settings-changes-trigger {
+    flex: none;
+    padding-inline: 12px;
+  }
+  .cb-editor-dialog
+    .cb-editor-head:has(.settings-changes-trigger)
+    .cb-editor-actions
+    > .cb-head-button {
+    order: 1;
+    flex: 1 1 calc(50% - 6px);
+    padding-inline: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

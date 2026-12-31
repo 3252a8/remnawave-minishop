@@ -28,6 +28,7 @@
     payments = [],
     selected = "",
     loginMethods = [],
+    placeBeside = false,
     device = $bindable<"phone" | "desktop">("phone"),
     large,
     telegram,
@@ -39,6 +40,8 @@
     selected?: string;
     /** The ways to sign in that are on. */
     loginMethods?: readonly string[];
+    /** The setting beside the preview already chooses between the cabinet and Telegram. */
+    placeBeside?: boolean;
     device?: "phone" | "desktop";
     large?: { on: boolean; toggle: () => void };
     /** The bot's menu as the server drew it, with what it is drawn for. */
@@ -51,7 +54,6 @@
   const at = $derived(tools.at);
   const DESKTOP_WIDTH = 1080;
 
-  let place = $state("cabinet");
   let channel = $state("telegram");
   let screenNode = $state<HTMLElement | null>(null);
   let scale = $state(1);
@@ -75,7 +77,9 @@
     view === "bot" || view === "menu-buttons"
       ? "telegram"
       : view === "payments"
-        ? place
+        ? page.wordsPlace === "telegram"
+          ? "telegram"
+          : "cabinet"
         : view === "notifications"
           ? channel
           : view === "login-methods" || closed
@@ -231,7 +235,8 @@
   bind:screenNode
   fill
   {large}
-  top={telegramTools || (view === "payments" || view === "notifications" ? choice : undefined)}
+  top={telegramTools ||
+    ((view === "payments" && !placeBeside) || view === "notifications" ? choice : undefined)}
   attributes={{ "data-settings-preview": view }}
 >
   {#snippet screen(shown)}
@@ -279,17 +284,20 @@
   <BuilderSegmented
     label={at("settings_preview")}
     labelHidden
-    value={view === "payments" ? place : channel}
+    value={view === "payments" ? page.wordsPlace : channel}
     items={view === "payments"
       ? [
-          { value: "cabinet", label: at("settings_preview_cabinet") },
+          { value: "webapp", label: at("settings_preview_cabinet") },
           { value: "telegram", label: "Telegram" },
         ]
       : [
           { value: "telegram", label: "Telegram" },
           { value: "cabinet", label: at("settings_preview_letter") },
         ]}
-    onchange={(value) => (view === "payments" ? (place = value) : (channel = value))}
+    onchange={(value) => {
+      if (view !== "payments") channel = value;
+      else page.wordsPlace = value === "telegram" ? "telegram" : "webapp";
+    }}
   />
 {/snippet}
 

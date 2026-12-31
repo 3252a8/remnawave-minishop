@@ -43,8 +43,8 @@ export function createTelegramMenuSettingsAdapter(
   }
 
   /** The header Save also saves the appearance draft, through the menu's own API. */
-  function registerSaver(saver: () => void | Promise<void>): () => void {
-    return store.registerExtraSaver(saver);
+  function registerSaver(saver: () => void | Promise<void>, discard?: () => void): () => void {
+    return store.registerExtraSaver(saver, discard);
   }
 
   function reportDirty(count: number): void {

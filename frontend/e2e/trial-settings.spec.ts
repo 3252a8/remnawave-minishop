@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { REFERRAL_SETTING_KEYS } from "../src/lib/admin/tariffSettings";
 
+import { expectNothingToSave } from "./settingsSave";
+
 const locales: Record<"ru" | "en", Record<string, string>> = {
   ru: JSON.parse(readFileSync("../locales/ru.json", "utf8")),
   en: JSON.parse(readFileSync("../locales/en.json", "utf8")),
@@ -142,7 +144,7 @@ for (const width of [1280, 390]) {
         name: copy.admin_tariffs_referral_gift_activation_enabled,
         exact: true,
       });
-      const reset = giftRow.getByRole("button", { name: copy.admin_reset, exact: true });
+      const reset = giftRow.getByRole("button", { name: copy.admin_settings_undo, exact: true });
       const saving = page.getByRole("button", { name: copy.admin_saving, exact: true });
       const save = page.locator("header").getByRole("button", {
         name: copy.admin_save,
@@ -167,14 +169,14 @@ for (const width of [1280, 390]) {
       await reset.click();
       await expect(giftSwitch).toBeChecked();
       await expect(reset).toHaveCount(0);
-      await expect(save).toBeDisabled();
+      await expectNothingToSave(page);
 
       await giftSwitch.focus();
       await page.keyboard.press("Space");
       await expect(giftSwitch).not.toBeChecked();
       await save.click();
       await expect(saving).toHaveCount(0);
-      await expect(save).toBeDisabled();
+      await expectNothingToSave(page);
       await expect(content).toBeVisible();
       await trigger.click();
       await expect(content).toHaveCount(0);
@@ -186,7 +188,7 @@ for (const width of [1280, 390]) {
       await expect(giftSwitch).toBeChecked();
       await reset.click();
       await expect(giftSwitch).not.toBeChecked();
-      await expect(save).toBeDisabled();
+      await expectNothingToSave(page);
 
       const bounds = await giftSwitch.boundingBox();
       expect(bounds).not.toBeNull();
@@ -205,7 +207,7 @@ for (const width of [1280, 390]) {
       await giftSwitch.click();
       await save.click();
       await expect(saving).toHaveCount(0);
-      await expect(save).toBeDisabled();
+      await expectNothingToSave(page);
       await expect(content).toBeVisible();
       await trigger.click();
       await expect(content).toHaveCount(0);
@@ -240,7 +242,7 @@ for (const width of [1280, 390]) {
         name: copy.admin_settings_field_referral_welcome_bonus_adds_to_trial_label,
         exact: true,
       });
-      const reset = trialRow.getByRole("button", { name: copy.admin_reset, exact: true });
+      const reset = trialRow.getByRole("button", { name: copy.admin_settings_undo, exact: true });
       const saving = page.getByRole("button", { name: copy.admin_saving, exact: true });
       const save = page.locator("header").getByRole("button", {
         name: copy.admin_save,
@@ -264,14 +266,14 @@ for (const width of [1280, 390]) {
       await reset.click();
       await expect(trialSwitch).not.toBeChecked();
       await expect(reset).toHaveCount(0);
-      await expect(save).toBeDisabled();
+      await expectNothingToSave(page);
 
       await trialSwitch.focus();
       await page.keyboard.press("Space");
       await expect(trialSwitch).toBeChecked();
       await save.click();
       await expect(saving).toHaveCount(0);
-      await expect(save).toBeDisabled();
+      await expectNothingToSave(page);
       await expect(content).toBeVisible();
       await trigger.click();
       await expect(content).toHaveCount(0);
@@ -333,6 +335,9 @@ for (const width of [1280, 390]) {
           has: page.getByText(key, { exact: true }),
         });
         for (const query of [key, label]) {
+          // On a phone the search stands over the list of screens.
+          if (width < 760)
+            await page.getByRole("button", { name: copy.admin_settings_all_screens }).click();
           await search.fill(query);
           await expect(result).toHaveCount(1);
           await expect(result.locator("strong")).toHaveText(label);

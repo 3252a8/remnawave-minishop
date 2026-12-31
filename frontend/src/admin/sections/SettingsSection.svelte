@@ -25,6 +25,7 @@
   import {
     buttonAudience,
     describePaymentProvider,
+    paymentButtonPlace,
     providerEnabled,
     providerStepOf,
   } from "$lib/admin/settingsPayments";
@@ -46,6 +47,7 @@
     type AdminSettingsSection,
     type SettingsPath,
   } from "$lib/admin/settingsSections";
+  import { registerHeaderChanges } from "$lib/admin/sectionActions.svelte";
   import { screenState } from "$lib/admin/settingsStates";
   import { filterServerStatusSettings } from "$lib/admin/serverStatusSettings";
   import type { SettingsSavedPayload } from "$lib/admin/stores/settingsStore";
@@ -53,7 +55,7 @@
   import { withRoutePrefix } from "$lib/webapp/routes.js";
   import type { Translate } from "$lib/webapp/types";
   import { Dialog } from "$components/ui/index.js";
-  import { ArrowLeft, Eye, Key } from "$components/ui/icons.js";
+  import { ArrowLeft, Eye, Code } from "$components/ui/icons.js";
   import { AdminButton } from "$components/patterns/admin/index.js";
   import BuilderRail, { type BuilderRailItem } from "../builder/BuilderRail.svelte";
   import PaymentEditor from "./settings/PaymentEditor.svelte";
@@ -63,6 +65,7 @@
   import SettingsPreview from "./settings/SettingsPreview.svelte";
   import SettingsProblems from "./settings/SettingsProblems.svelte";
   import SettingsScreen from "./settings/SettingsScreen.svelte";
+  import SettingsScreenProblems from "./settings/SettingsScreenProblems.svelte";
   import SettingsSearch from "./settings/SettingsSearch.svelte";
   import { SCREEN_ICONS } from "./settings/screenIcons";
   import { shownPayments, stepName } from "./settings/paymentWords";
@@ -119,6 +122,8 @@
   /** A setting of another provider of statuses shows once the search leads to it. */
   let revealedKey = $state("");
   let showKeys = $state(readKeysShown());
+  /** Right after the press: what has appeared, for on a phone the settings are a screen away. */
+  let keysExplained = $state(false);
   let visited = $state<SettingsScreenId[]>([]);
   let menuPreview = $state<{ tools: Snippet; view: Snippet } | null>(null);
   let previewOpen = $state(false);
@@ -165,7 +170,10 @@
         buttonAudience(item, button, tools.value) === "all" && !providerBroken(item, alerts),
       language
     );
-  const payments = $derived(paymentsFor(currentLang));
+  // Beside the order the customer's screen speaks the language whose texts are edited there.
+  const payments = $derived.by(() =>
+    paymentsFor(screen === "payments" && tab === "order" ? page.wordsLanguage : currentLang)
+  );
   // The payments are the same on every tab, but beside the common rules there is nothing to see.
   const previewed = $derived(
     PREVIEWED.has(screen) &&
@@ -187,7 +195,8 @@
       heading: at(`settings_group_${group.id}`),
       items: group.screens.map((id): BuilderRailItem => {
         const state = screenState(id, { tools, placed, providers });
-        const problem = alerts.find((alert) => problemScreen(alert) === id);
+        const problems = alerts.filter((alert) => problemScreen(alert) === id);
+        const problem = problems.find((alert) => alert.severity === "error") ?? problems[0];
         const changed = changedScreens.has(id);
         return {
           id,
@@ -198,7 +207,7 @@
             : changed && !state.tone
               ? at("settings_state_changed")
               : state.line,
-          tone: problem ? "error" : state.tone,
+          tone: problem ? (problem.severity === "error" ? "error" : "warning") : state.tone,
           changed: changed && !problem && !state.tone,
         };
       }),
@@ -214,6 +223,7 @@
   }
   function toggleKeys(): void {
     showKeys = !showKeys;
+    keysExplained = showKeys;
     try {
       window.localStorage.setItem(KEYS_SHOWN, showKeys ? "1" : "0");
     } catch {
@@ -403,6 +413,7 @@
     const moved = next.screen !== target?.screen || next.tab !== target?.tab;
     target = next;
     previewOpen = false;
+    keysExplained = false;
     if (KEPT.includes(next.screen) && !visited.includes(next.screen))
       visited = [...visited, next.screen];
     if (next.group) {
@@ -464,8 +475,10 @@
       language: () => currentLang,
       showKeys: () => showKeys,
       highlighted: () => highlighted,
+      languages: () => translations.translationLanguages || [],
       repositoryUrl: () => appRepositoryUrl,
       pathOf,
+      paymentButton: (id) => paymentButtonPlace(providers, id),
       openPath: (path) => {
         const next = resolveSettingsTarget(path, shown);
         if (next) open(next);
@@ -476,6 +489,7 @@
   const iconValue = (field: AdminSettingField | null) =>
     field ? String(tools.value(field) || field.placeholder || "").trim() : "";
 
+  $effect(() => registerHeaderChanges("settings", headerChanges));
   onMount(() => {
     void store.loadSettings();
     void translations.loadTranslations();
@@ -508,6 +522,7 @@
     {screen}
     {payments}
     loginMethods={methods}
+    placeBeside={tab === "order" && size.beside && !previewOpen}
     bind:device={size.device}
     {large}
     telegram={screen === "menu-buttons" ? menuPreview?.view : undefined}
@@ -515,20 +530,26 @@
   />
 {/snippet}
 
+{#snippet headerChanges()}
+  <SettingsChanges {page} onjump={jump} />
+{/snippet}
+
 <SettingsLoadStatus {at} {currentLang} empty={!shown.length} />
 {#if shown.length}
-  <div class="settings-bar">
+  <!-- On a phone a screen keeps the search; the rest of the bar is over the list of screens. -->
+  <div class={["settings-bar", { "is-list": !target }]}>
     <SettingsSearch {at} {entries} current={highlighted} onchoose={choose} />
     <SettingsProblems {alerts} onjump={jump} />
     <AdminButton
-      size="icon"
       data-settings-keys
       aria-pressed={showKeys}
-      title={at("settings_show_keys")}
-      aria-label={at("settings_show_keys")}
-      onclick={toggleKeys}><Key size={16} /></AdminButton
+      title={at("settings_show_keys_hint")}
+      onclick={toggleKeys}
+      ><Code size={15} aria-hidden="true" />{at("settings_show_keys")}</AdminButton
     >
-    <SettingsChanges onjump={jump} />
+    {#if keysExplained}
+      <p class="settings-keys-note" role="status">{at("settings_show_keys_note")}</p>
+    {/if}
   </div>
   <div
     class={[
@@ -559,17 +580,17 @@
             writeRoute([]);
           }}><ArrowLeft size={18} /></AdminButton
         >
-        <div>
+        <div class="settings-screen-name">
           <h2>{screenName(screen)}</h2>
           <p>{at(`settings_screen_${screen.replace(/-/g, "_")}_hint`)}</p>
         </div>
         {#if previewed && !size.beside && !provider}
           <AdminButton data-open-preview onclick={() => (previewOpen = true)}
-            ><Eye size={16} /><span class="settings-preview-label">{at("settings_preview")}</span
-            ></AdminButton
+            ><Eye size={16} aria-hidden="true" />{at("settings_preview")}</AdminButton
           >
         {/if}
       </header>
+      <SettingsScreenProblems {screen} {alerts} onjump={jump} />
       {#each visited as id (id)}
         <div hidden={id !== screen}>{@render screenBody(id)}</div>
       {/each}

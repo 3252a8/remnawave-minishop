@@ -368,7 +368,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.admin-header-actions {
+.admin-header-actions,
+.admin-header-changes {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3033,12 +3034,18 @@ button.admin-config-alert-row {
 /* Phones: the reset is a square icon button so a modified field keeps its
    width (the labelled button squeezed URLs to about 210px). */
 
-.admin-icon-picker-trigger {
+/* Reads as a field with a value: the name starts where text of an input does. */
+.admin-icon-picker-trigger.admin-btn {
   min-width: 180px;
   justify-content: flex-start;
+  background: var(--admin-surface-2);
+  font-weight: 400;
 }
 
 .admin-icon-picker-trigger span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4749,6 +4756,29 @@ button.admin-config-alert-row {
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+
+  /* A page with one Save: nothing to save - no button; unsaved changes and a Save with its
+     word take the place of the title, so the header keeps its height. */
+  .admin-header-save.is-idle {
+    display: none;
+  }
+
+  .admin-header:has(.admin-header-changes) .admin-header-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-header:has(.admin-header-changes) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .admin-header:has(.admin-header-changes) .admin-header-actions {
+    justify-content: space-between;
   }
 }
 

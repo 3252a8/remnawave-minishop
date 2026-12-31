@@ -60,7 +60,6 @@
   const at = $derived(tools.at);
   let aside = $state<HTMLElement | null>(null);
   let previewOpen = $state(false);
-  let wordsLanguage = $derived<string>(page.language.toLowerCase().startsWith("en") ? "en" : "ru");
   let copied = $state(false);
   const size = createPreviewSize(() => aside);
 
@@ -76,7 +75,6 @@
   ]);
   const webhook = $derived(groupWebhook(allFields));
   const site = $derived(groupProviderInfo(allFields)?.infoUrl || "");
-  const changed = $derived(allFields.filter((field) => tools.dirty(field.key)).length);
 
   function buttonFields(item: PaymentButton): AdminSettingField[] {
     return [item.toggle, item.adminOnly, ...item.fields, ...Object.values(item.labels)].flatMap(
@@ -138,7 +136,7 @@
 
   const words = $derived.by((): [AdminSettingField, string][] => {
     if (!button) return [];
-    const code = wordsLanguage === "en" ? "en" : "ru";
+    const code = page.wordsLanguage === "en" ? "en" : "ru";
     const { labels } = button;
     return (
       [
@@ -156,8 +154,8 @@
   }
   // The search leads to words of the other language too.
   $effect(() => {
-    if (/_LABEL_EN$/.test(page.highlighted)) wordsLanguage = "en";
-    else if (/_LABEL_RU$/.test(page.highlighted)) wordsLanguage = "ru";
+    if (/_LABEL_EN$/.test(page.highlighted)) page.wordsLanguage = "en";
+    else if (/_LABEL_RU$/.test(page.highlighted)) page.wordsLanguage = "ru";
   });
 </script>
 
@@ -168,7 +166,7 @@
   open
   ready
   title={provider.id}
-  status={changed ? at("settings_changed_count", { count: changed }) : ""}
+  status=""
   dirty={false}
   backLabel={at("settings_payment_back")}
   previewLabel={at("settings_preview")}
@@ -181,7 +179,7 @@
   {onleave}
 >
   {#snippet actions()}
-    <SettingsChanges {onjump} />
+    <SettingsChanges {page} {onjump} />
     <AdminButton
       class="cb-head-button"
       variant="primary"
@@ -307,12 +305,12 @@
               <BuilderSegmented
                 label={at("settings_payment_words_language")}
                 labelHidden
-                value={wordsLanguage}
+                value={page.wordsLanguage}
                 items={[
                   { value: "ru", label: at("settings_language_ru") },
                   { value: "en", label: at("settings_language_en") },
                 ]}
-                onchange={(value) => (wordsLanguage = value)}
+                onchange={(value) => (page.wordsLanguage = value)}
               />
             </header>
             {#each words as [field, name] (field.key)}
@@ -333,7 +331,7 @@
   {#snippet preview()}
     <SettingsPreview
       screen="payments"
-      payments={paymentsFor(button ? wordsLanguage : page.language)}
+      payments={paymentsFor(button ? page.wordsLanguage : page.language)}
       selected={button?.id.toLowerCase()}
       bind:device={size.device}
       large={size.beside ? { on: size.large, toggle: size.toggle } : undefined}

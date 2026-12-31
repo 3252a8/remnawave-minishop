@@ -3,7 +3,8 @@
   import { Input, Textarea } from "$components/ui/index.js";
   import { ChevronRight, Languages, Plus, Search, X } from "$components/ui/icons.js";
   import { AdminBadge, AdminButton, AdminEmptyState } from "$components/patterns/admin/index.js";
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { registerHeaderChanges } from "$lib/admin/sectionActions.svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { slide } from "svelte/transition";
   import type {
     TranslationDirtyEntry,
@@ -11,9 +12,10 @@
     TranslationGroup,
     TranslationItem,
     TranslationLanguage,
-    TranslationsSavedPayload,
     TranslationValue,
   } from "../../lib/admin/stores/translationsStore";
+
+  import TranslationChanges from "./TranslationChanges.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type TranslationGroupWithItems = TranslationGroup & {
@@ -29,12 +31,9 @@
     plugin?: boolean;
   };
 
-  type TranslationsSectionProps = {
-    at: TranslateFn;
-    onTranslationsSaved?: (payload: TranslationsSavedPayload) => void | Promise<void>;
-  };
+  type TranslationsSectionProps = { at: TranslateFn };
 
-  let { at, onTranslationsSaved }: TranslationsSectionProps = $props();
+  let { at }: TranslationsSectionProps = $props();
 
   const translationsStore = getTranslationsStore();
   const AUDIENCE_ORDER = ["user", "internal"];
@@ -46,7 +45,6 @@
   );
   const translationsLoading = $derived(Boolean(translationsStore.translationsLoading));
   const translationsDirty = $derived(translationsStore.translationsDirty as TranslationDirtyState);
-  const translationsSaving = $derived(Boolean(translationsStore.translationsSaving));
   const translationsPath = $derived(String(translationsStore.translationsPath || ""));
 
   let openGroups = $state<string[]>([]);
@@ -113,6 +111,36 @@
   onMount(() => {
     translationsStore.loadTranslations();
   });
+  $effect(() => registerHeaderChanges("translations", headerChanges));
+
+  /** Leads to a changed text: finds its key, unfolds its group and stands on its language. */
+  async function showChange(id: string): Promise<void> {
+    const change = translationsDirty[id];
+    if (!change) return;
+    const group = translationGroups.find((candidate) =>
+      candidate.items?.some((item) => item.key === change.key)
+    );
+    const panel = localePanelId(change.key, change.lang);
+    scopeFilter = group?.plugin ? "plugins" : "core";
+    audienceFilter = "all";
+    search = change.key;
+    closedLocaleEditors = closedLocaleEditors.filter((itemId) => itemId !== panel);
+    await tick();
+    openGroups = visibleGroupKeys;
+    openPlugins = audienceSections.filter((section) => section.plugin).map((section) => section.id);
+    // The rows of a group are drawn a moment after it unfolds.
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const row = document.querySelector<HTMLElement>(
+        `[data-admin-translation-locale="${CSS.escape(panel)}"]`
+      );
+      if (row) {
+        row.scrollIntoView({ block: "center" });
+        row.focus({ preventScroll: true });
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
 
   onDestroy(() => {
     for (const timer of readyTimers.values()) clearTimeout(timer);
@@ -625,6 +653,10 @@
   </div>
 {/snippet}
 
+{#snippet headerChanges()}
+  <TranslationChanges {at} store={translationsStore} onopen={(id) => void showChange(id)} />
+{/snippet}
+
 {#if translationsStore.translationsLoadError}
   <p role="alert">{translationsStore.translationsLoadError}</p>
   <AdminButton
@@ -653,15 +685,6 @@
       <AdminButton variant="ghost" onclick={toggleAllGroups}>
         {allOpen ? at("collapse_all", {}, "Collapse all") : at("expand_all", {}, "Expand all")}
       </AdminButton>
-      {#if Object.keys(translationsDirty).length > 0}
-        <AdminButton
-          variant="primary"
-          onclick={() => translationsStore.saveTranslations(onTranslationsSaved)}
-          disabled={translationsSaving}
-        >
-          {translationsSaving ? at("saving", {}, "Saving...") : at("save", {}, "Save")}
-        </AdminButton>
-      {/if}
     </div>
   </div>
 

@@ -26,6 +26,11 @@
     onInputChange?: (value: string) => void;
     class?: string;
     controlSize?: ControlSize;
+    /**
+     * Codes with their explanations (`EUR · Euro`): the list opens whole beside a chosen code,
+     * only typing narrows it, and the field keeps the code alone.
+     */
+    codes?: boolean;
   };
 
   let {
@@ -43,21 +48,25 @@
     onInputChange = () => {},
     class: className = "",
     controlSize,
+    codes = false,
   }: Props = $props();
 
   let open = $state(false);
   let inputQuery = $state("");
+  let typed = $state(false);
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   const visibleItems = $derived.by(() => {
     const query = inputQuery.trim().toLocaleLowerCase();
-    if (!query) return items;
+    if (!query || (codes && !typed)) return items;
     return items.filter(
       (item) =>
         item.value.toLocaleLowerCase().includes(query) ||
         item.label.toLocaleLowerCase().includes(query)
     );
   });
+
+  const fieldText = (item: ComboboxItem): string => (codes ? item.value : item.label);
 
   $effect(() => {
     inputQuery = value;
@@ -82,12 +91,14 @@
   function handleInput(event: Event): void {
     const next = (event.currentTarget as HTMLInputElement).value;
     inputQuery = next;
+    typed = true;
     onValueChange(next);
     requestSuggestions(next);
   }
 
   function handleValueChange(next: string): void {
     inputQuery = next;
+    typed = false;
     onValueChange(next);
   }
 </script>
@@ -96,7 +107,7 @@
   type="single"
   {value}
   inputValue={value}
-  items={visibleItems}
+  items={visibleItems.map((item) => ({ ...item, label: fieldText(item) }))}
   {disabled}
   allowDeselect={false}
   bind:open
@@ -115,7 +126,10 @@
       autocomplete="off"
       autocapitalize="characters"
       spellcheck={false}
-      onfocus={() => (open = true)}
+      onfocus={() => {
+        typed = false;
+        open = true;
+      }}
       oninput={handleInput}
     />
     <Combobox.Trigger
@@ -144,7 +158,7 @@
           {/if}
           <Combobox.Item
             value={item.value}
-            label={item.label}
+            label={fieldText(item)}
             disabled={item.disabled}
             class="admin-select-item"
           >

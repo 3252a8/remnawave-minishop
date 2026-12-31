@@ -205,6 +205,29 @@ describe("settingsStore", () => {
     expect(store.settingsSections[0].fields[0].value).toBe("New title");
   });
 
+  it("drops every change at once, the drafts of separate editors too", () => {
+    const api = vi.fn();
+    const store = createSettingsStore({
+      api: api as never,
+      at: (_key, _params, fallback) => fallback || "",
+      onToast: vi.fn(),
+    });
+    const discard = vi.fn();
+    const left = vi.fn();
+    store.registerExtraSaver(vi.fn(), discard);
+    store.registerExtraSaver(vi.fn());
+    store.registerExtraSaver(vi.fn(), left)();
+    store.markDirty("WEBAPP_TITLE", "New title");
+    store.markDirty("DEFAULT_LANGUAGE", "en");
+
+    store.discardChanges();
+
+    expect(store.settingsDirty).toEqual({});
+    expect(discard).toHaveBeenCalledOnce();
+    expect(left).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
+  });
+
   it("saves only the named settings and keeps the rest pending", async () => {
     const api = vi.fn(async (_path: string, _options?: RequestInit) => ({
       ok: true,

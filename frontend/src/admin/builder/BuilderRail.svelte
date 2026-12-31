@@ -10,7 +10,7 @@
     /** The step differs from where it comes from: its line takes the accent. */
     changed?: boolean;
     /** What the line says needs the owner's attention. */
-    tone?: "error";
+    tone?: "error" | "warning";
   };
   /** Steps under a heading; the first group usually has none. */
   export type BuilderRailGroup = { heading?: string; items: BuilderRailItem[] };
@@ -82,7 +82,11 @@
     <span>{item.name}</span>
     {#if item.line}<small
         data-step-state
-        class={{ "is-changed": item.changed, "is-error": item.tone === "error" }}>{item.line}</small
+        class={{
+          "is-changed": item.changed,
+          "is-error": item.tone === "error",
+          "is-warning": item.tone === "warning",
+        }}>{item.line}</small
       >{/if}
     {#if stacked}<ChevronRight class="cb-rail-go" size={16} aria-hidden="true" />{/if}
   </button>
@@ -169,6 +173,9 @@
   .cb-rail-item small.is-error {
     color: var(--danger-text, var(--danger));
   }
+  .cb-rail-item small.is-warning {
+    color: var(--warning-text);
+  }
   .cb-rail-item > :global(.cb-rail-go) {
     display: none;
   }
@@ -198,7 +205,7 @@
       overflow: hidden;
     }
     /* What the hidden words say in colour: this step differs. */
-    .cb-rail.is-compact .cb-rail-item:has(:is(.is-changed, .is-error))::after {
+    .cb-rail.is-compact .cb-rail-item:has(:is(.is-changed, .is-error, .is-warning))::after {
       position: absolute;
       top: 8px;
       right: 8px;
@@ -212,6 +219,9 @@
   @media (min-width: 1180px) {
     .cb-rail.is-compact .cb-rail-item:has(.is-error)::after {
       background: var(--danger);
+    }
+    .cb-rail.is-compact .cb-rail-item:has(.is-warning)::after {
+      background: var(--warning);
     }
   }
   @media (max-width: 1179px) {

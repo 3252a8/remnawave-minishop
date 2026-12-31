@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { AdminBadge, AdminButton, AdminField, AdminSelect } from "$components/patterns/admin";
-  import { Check, Paintbrush, RotateCcw, Send, Sparkles } from "$components/ui/icons";
+  import { Check, RotateCcw, Send, Sparkles } from "$components/ui/icons";
   import EmojiGlyph from "$lib/telegramEmoji/EmojiGlyph.svelte";
   import EmojiPicker from "$lib/telegramEmoji/EmojiPicker.svelte";
   import EmojiLibraryManager from "$lib/telegramEmoji/EmojiLibraryManager.svelte";
@@ -30,8 +30,10 @@
     TranslateFn,
   } from "$lib/telegramEmoji/types";
   import type { Snippet } from "svelte";
+  import { settingsFieldAnchorKey } from "$lib/admin/settingsSections";
   import TelegramMenuPreview from "./TelegramMenuPreview.svelte";
 
+  // Three cards of the page: the look of a button, the test message and the emoji library.
   let {
     at,
     api = defaultTelegramEmojiApi,
@@ -48,7 +50,7 @@
     onSaved?: (appearance: MenuAppearance) => void;
     subscribeSettingsSaved?: (listener: () => void) => () => void;
     /** Joins the settings header Save: one Save for the whole screen. */
-    registerSaver?: (saver: () => void | Promise<void>) => () => void;
+    registerSaver?: (saver: () => void | Promise<void>, discard?: () => void) => () => void;
     reportDirty?: (count: number) => void;
     /** Draws the preview somewhere else: the page gives it a place beside the settings. */
     onpreview?: (parts: { tools: Snippet; view: Snippet } | null) => void;
@@ -187,6 +189,13 @@
     selectedEmoji = null;
     notice = "";
   }
+  function dropChanges() {
+    draft = copy(saved);
+    clearMenuDraft(api, adminId);
+    selectedEmoji = null;
+    notice = "";
+    error = "";
+  }
   function setIconMode(mode: IconMode) {
     if (saving) return;
     if (mode === "custom" && !current?.icon_custom_emoji_id) pickerOpen = true;
@@ -276,7 +285,7 @@
     return () => onpreview(null);
   });
   onMount(() => {
-    const unregisterSaver = registerSaver?.(() => save());
+    const unregisterSaver = registerSaver?.(() => save(), dropChanges);
     const unsubscribe = subscribeSettingsSaved?.(() => {
       discardDraftOnUnmount = true;
       clearMenuDraft(api, adminId);
@@ -378,7 +387,15 @@
   </div>
 {/snippet}
 
-<div class="menu-appearance">
+<section
+  class="settings-card is-padded menu-appearance"
+  data-settings-anchor={settingsFieldAnchorKey("TELEGRAM_MENU_APPEARANCE_JSON")}
+  tabindex="-1"
+>
+  <header class="settings-block-head">
+    <h3>{at("telegram_menu_button_editor")}</h3>
+    <p>{at("telegram_menu_description")}</p>
+  </header>
   {#if error}<div class="menu-notice error" role="alert">
       <p>{at(error, {}, at("telegram_menu_save_failed"))}</p>
       {#if conflict}<AdminButton
@@ -392,13 +409,9 @@
   {#if notice}<p class="menu-notice" role="status">{at(notice)}</p>{/if}
   {#if loading}<p class="muted" role="status">{at("loading")}</p>
   {:else if configuration}
-    <div class="menu-introduction">
-      <Paintbrush size={19} />
-      <p>{at("telegram_menu_description")}</p>
-    </div>
     {#if !onpreview}{@render previewTools()}{/if}
     <div class={["menu-workspace", { "is-alone": Boolean(onpreview) }]}>
-      <section class="button-editor" aria-label={at("telegram_menu_button_editor")}>
+      <div class="button-editor">
         <AdminField label={at("telegram_menu_button")}
           ><AdminSelect
             controlSize="md"
@@ -483,13 +496,7 @@
             >
           </div>
         {:else}<p class="muted">{at("telegram_menu_no_buttons")}</p>{/if}
-        <div class="custom-buttons-note">
-          <p>{at("telegram_menu_custom_buttons_hint")}</p>
-          <AdminButton size="sm" controlSize="md" variant="ghost" onclick={onOpenCustomButtons}
-            >{at("telegram_menu_custom_buttons_link")}</AdminButton
-          >
-        </div>
-      </section>
+      </div>
       {#if !onpreview}{@render previewView()}{/if}
     </div>
     {#if preview?.hidden.length}<details class="hidden-buttons">
@@ -502,6 +509,12 @@
             </li>{/each}
         </ul>
       </details>{/if}
+    <div class="custom-buttons-note">
+      <p>{at("telegram_menu_custom_buttons_hint")}</p>
+      <AdminButton size="sm" controlSize="md" variant="ghost" onclick={onOpenCustomButtons}
+        >{at("telegram_menu_custom_buttons_link")}</AdminButton
+      >
+    </div>
     <div class="menu-savebar">
       <span class="draft-state" aria-live="polite"
         >{dirty ? at("telegram_menu_unsaved") : at("telegram_menu_saved_state")}</span
@@ -520,61 +533,63 @@
           controlSize="md"
           disabled={saving || !dirty}
           variant="ghost"
-          onclick={() => {
-            draft = copy(saved);
-            clearMenuDraft(api, adminId);
-            selectedEmoji = null;
-            notice = "";
-            error = "";
-          }}>{at("cancel")}</AdminButton
+          onclick={dropChanges}>{at("cancel")}</AdminButton
         >
       </div>
     </div>
-    <section class="capability-panel" aria-label={at("telegram_menu_telegram_test")}>
-      <div class="capability-heading">
-        <div>
-          <h3>{at("telegram_menu_telegram_test")}</h3>
-          <p>{at("telegram_menu_test_hint")}</p>
-        </div>
-        <AdminButton
-          controlSize="md"
-          disabled={testing || saving}
-          onclick={() => {
-            void test();
-          }}
-          ><Send size={15} />{testing
-            ? at("telegram_menu_testing")
-            : at("telegram_menu_test_self")}</AdminButton
-        >
-      </div>
-      <div class="capability-list">
-        {#each ["icon", "text"] as kind (kind)}{const capability = $derived(
-            configuration.capabilities[kind as "icon" | "text"]
-          )}
-          <div>
-            <span>{at(`telegram_menu_capability_${kind}`)}</span><AdminBadge
-              variant={capability.state === "supported"
-                ? "success"
-                : capability.state === "unavailable"
-                  ? "warning"
-                  : "muted"}>{at(`telegram_menu_capability_${capability.state}`)}</AdminBadge
-            >{#if capability.tested_at}<time datetime={capability.tested_at}
-                >{new Date(capability.tested_at).toLocaleString(language)}</time
-              >{/if}
-          </div>{/each}
-      </div>
-    </section>
-    <div
-      data-settings-anchor="settings-field:TELEGRAM_CUSTOM_EMOJI_LIBRARY_JSON"
-      class="menu-library"><EmojiLibraryManager {at} {api} /></div
-    >
   {:else}<AdminButton
       controlSize="md"
       onclick={() => {
         void load();
       }}>{at("retry")}</AdminButton
     >{/if}
-</div>
+</section>
+{#if configuration && !loading}
+  <section
+    class="settings-card is-padded capability-panel"
+    aria-label={at("telegram_menu_telegram_test")}
+  >
+    <div class="capability-heading">
+      <header class="settings-block-head">
+        <h3>{at("telegram_menu_telegram_test")}</h3>
+        <p>{at("telegram_menu_test_hint")}</p>
+      </header>
+      <AdminButton
+        controlSize="md"
+        disabled={testing || saving}
+        onclick={() => {
+          void test();
+        }}
+        ><Send size={15} />{testing
+          ? at("telegram_menu_testing")
+          : at("telegram_menu_test_self")}</AdminButton
+      >
+    </div>
+    <div class="capability-list">
+      {#each ["icon", "text"] as kind (kind)}{const capability = $derived(
+          configuration.capabilities[kind as "icon" | "text"]
+        )}
+        <div>
+          <span>{at(`telegram_menu_capability_${kind}`)}</span><AdminBadge
+            variant={capability.state === "supported"
+              ? "success"
+              : capability.state === "unavailable"
+                ? "warning"
+                : "muted"}>{at(`telegram_menu_capability_${capability.state}`)}</AdminBadge
+          >{#if capability.tested_at}<time datetime={capability.tested_at}
+              >{new Date(capability.tested_at).toLocaleString(language)}</time
+            >{/if}
+        </div>{/each}
+    </div>
+  </section>
+  <div
+    class="settings-card is-padded"
+    data-settings-anchor={settingsFieldAnchorKey("TELEGRAM_CUSTOM_EMOJI_LIBRARY_JSON")}
+    tabindex="-1"
+  >
+    <EmojiLibraryManager {at} {api} />
+  </div>
+{/if}
 <EmojiPicker
   open={pickerOpen}
   onOpenChange={(value) => {
@@ -590,30 +605,18 @@
   .menu-appearance {
     display: grid;
     gap: 18px;
-    min-width: 0;
-    width: 100%;
   }
-  p,
-  h3 {
+  .menu-appearance > .settings-block-head,
+  .capability-heading > .settings-block-head {
+    margin-bottom: 0;
+  }
+  p {
     margin: 0;
   }
   .muted {
     color: var(--admin-muted);
     font-size: 12px;
     line-height: 1.5;
-  }
-  .menu-introduction {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    color: var(--admin-muted);
-    font-size: 13px;
-    line-height: 1.5;
-  }
-  .menu-introduction > :global(svg) {
-    flex: 0 0 auto;
-    margin-top: 1px;
-    color: var(--accent);
   }
   .preview-controls {
     display: grid;
@@ -638,9 +641,6 @@
     align-content: start;
     gap: 14px;
     min-width: 0;
-    padding: 16px;
-    border: 1px solid var(--admin-border);
-    border-radius: 12px;
   }
   .button-identity {
     display: flex;
@@ -721,8 +721,6 @@
     justify-content: flex-start;
   }
   .custom-buttons-note {
-    border-top: 1px solid var(--admin-border);
-    padding-top: 12px;
     display: grid;
     justify-items: start;
     gap: 5px;
@@ -749,9 +747,6 @@
     line-height: 1.5;
   }
   .hidden-buttons {
-    padding: 12px 14px;
-    border: 1px solid var(--admin-border);
-    border-radius: 10px;
     font-size: 12px;
   }
   .hidden-buttons summary {
@@ -795,25 +790,12 @@
   .capability-panel {
     display: grid;
     gap: 14px;
-    padding: 16px;
-    border: 1px solid var(--admin-border);
-    border-radius: 12px;
   }
   .capability-heading {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 14px;
-  }
-  .capability-heading h3 {
-    font-size: 14px;
-  }
-  .capability-heading p {
-    margin-top: 5px;
-    color: var(--admin-muted);
-    font-size: 12px;
-    line-height: 1.5;
-    max-width: 460px;
   }
   .capability-heading > :global(.admin-btn) {
     flex: 0 0 auto;
@@ -834,9 +816,6 @@
     color: var(--admin-muted);
     font-size: 11px;
     width: 100%;
-  }
-  .menu-library {
-    padding-top: 6px;
   }
   .menu-notice {
     border-radius: 8px;
@@ -861,9 +840,6 @@
     .menu-workspace {
       grid-template-columns: minmax(0, 1fr);
       gap: 14px;
-    }
-    .button-editor {
-      padding: 12px;
     }
     .preview-column {
       order: -1;

@@ -33,11 +33,30 @@ export function stepName(at: Translate, step: string): string {
   return at(`settings_payment_step_${step.replace(/-/g, "_")}`, {}, step);
 }
 
+/** Where a customer meets a button: each place has a text of its own. */
+export type PaymentPlace = "webapp" | "telegram";
+
+/** The texts of a button of the shop's order, by its id there: `platega_sbp`. */
+export function orderedButtonWords(
+  tools: SettingsFieldTools,
+  id: string
+): Pick<PaymentButton, "labels"> {
+  const text = (part: string) => tools.field(`PAYMENT_${id.toUpperCase()}_${part}`) || undefined;
+  return {
+    labels: {
+      "webapp-ru": text("WEBAPP_LABEL_RU"),
+      "webapp-en": text("WEBAPP_LABEL_EN"),
+      "telegram-ru": text("TELEGRAM_LABEL_RU"),
+      "telegram-en": text("TELEGRAM_LABEL_EN"),
+    },
+  };
+}
+
 /** What the customer reads on a button now, with the unsaved words. */
 export function buttonLabel(
   tools: SettingsFieldTools,
-  button: PaymentButton,
-  place: "webapp" | "telegram",
+  button: Pick<PaymentButton, "labels">,
+  place: PaymentPlace,
   language: string,
   fallback: string
 ): string {

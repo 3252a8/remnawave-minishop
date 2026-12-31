@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+import { expectNothingToSave } from "./settingsSave";
+
 const locales: Record<"ru" | "en", Record<string, string>> = {
   ru: JSON.parse(readFileSync("../locales/ru.json", "utf8")),
   en: JSON.parse(readFileSync("../locales/en.json", "utf8")),
@@ -48,7 +50,7 @@ for (const width of [1280, 390]) {
         .locator("header")
         .getByRole("button", { name: copy.admin_saving, exact: true });
       await expect(saving).toHaveCount(0);
-      await expect(save).toBeDisabled();
+      await expectNothingToSave(page);
       await expect(automaticToggle).toHaveAttribute("aria-checked", "true");
       await expect(duration).toHaveValue("120");
       expect(await manualToggle.getAttribute("aria-checked")).toBe(originalManual);
@@ -92,7 +94,7 @@ for (const width of [1280, 390]) {
           .locator("header")
           .getByRole("button", { name: copy.admin_save, exact: true });
         await save.click();
-        await expect(save).toBeDisabled();
+        await expectNothingToSave(page);
 
         if (await menu.isVisible()) await menu.click();
         await page.locator('[data-admin-section="stats"]').click();

@@ -96,55 +96,65 @@
   }
 </script>
 
-{#if available}
-  <div class="role-management">
-    <p class="admin-muted">{at("roles_hint", {}, "Choose an existing account to grant access.")}</p>
-    <div class="role-form">
-      <AdminCombobox
-        value={selectedId}
-        items={candidateItems}
-        ariaLabel={at("roles_search", {}, "Find a user")}
-        placeholder={at("roles_search", {}, "Find by name, email or ID")}
-        loading={searching}
-        emptyMessage={at("roles_no_matches", {}, "No users found")}
-        onValueChange={(value) => (selectedId = value)}
-        onInputChange={(value) => void search(value)}
-      />
-      <AdminSelect
-        value={role}
-        items={[
-          { value: "admin", label: at("roles_admin", {}, "Administrator") },
-          { value: "owner", label: at("roles_owner", {}, "Owner") },
-        ]}
-        ariaLabel={at("roles_role", {}, "Role")}
-        onValueChange={(value) => (role = value as Role)}
-      />
-      <AdminButton
-        size="sm"
-        variant="primary"
-        disabled={busy || !selectedCandidate}
-        onclick={grant}
+<!-- Without the right to manage roles there is nothing to show, and no card stands empty. -->
+{#if available || error}
+  <section class="settings-card" data-settings-block="administrators" tabindex="-1">
+    <header class="settings-card-head">
+      <h3>{at("roles_title", {}, "Administrators")}</h3>
+    </header>
+    <div class="role-management">
+      <p class="admin-muted"
+        >{at("roles_hint", {}, "Choose an existing account to grant access.")}</p
       >
-        {at("roles_grant", {}, "Grant access")}
-      </AdminButton>
-    </div>
-    {#if error}<p class="admin-error" role="alert">{error}</p>{/if}
-    <div class="role-list">
-      {#each assignments as assignment (`${assignment.user_id}:${assignment.role}`)}
-        <div class="role-row">
-          <span>{assignment.email || assignment.minishop_id || "—"}</span>
-          <strong>
-            {assignment.role === "owner"
-              ? at("roles_owner", {}, "Owner")
-              : at("roles_admin", {}, "Administrator")}
-          </strong>
-          <AdminButton size="sm" disabled={busy} onclick={() => void revoke(assignment)}>
-            {at("roles_revoke", {}, "Revoke")}
+      {#if available}
+        <div class="role-form">
+          <AdminCombobox
+            value={selectedId}
+            items={candidateItems}
+            ariaLabel={at("roles_search", {}, "Find a user")}
+            placeholder={at("roles_search", {}, "Find by name, email or ID")}
+            loading={searching}
+            emptyMessage={at("roles_no_matches", {}, "No users found")}
+            onValueChange={(value) => (selectedId = value)}
+            onInputChange={(value) => void search(value)}
+          />
+          <AdminSelect
+            value={role}
+            items={[
+              { value: "admin", label: at("roles_admin", {}, "Administrator") },
+              { value: "owner", label: at("roles_owner", {}, "Owner") },
+            ]}
+            ariaLabel={at("roles_role", {}, "Role")}
+            onValueChange={(value) => (role = value as Role)}
+          />
+          <AdminButton
+            size="sm"
+            variant="primary"
+            disabled={busy || !selectedCandidate}
+            onclick={grant}
+          >
+            {at("roles_grant", {}, "Grant access")}
           </AdminButton>
         </div>
-      {/each}
+      {/if}
+      {#if error}<p class="admin-error" role="alert">{error}</p>{/if}
+      <div class="role-list">
+        {#each assignments as assignment (`${assignment.user_id}:${assignment.role}`)}
+          <div class="role-row">
+            <span>{assignment.email || assignment.minishop_id || "—"}</span>
+            <strong>
+              {assignment.role === "owner"
+                ? at("roles_owner", {}, "Owner")
+                : at("roles_admin", {}, "Administrator")}
+            </strong>
+            <AdminButton size="sm" disabled={busy} onclick={() => void revoke(assignment)}>
+              {at("roles_revoke", {}, "Revoke")}
+            </AdminButton>
+          </div>
+        {/each}
+      </div>
     </div>
-  </div>
+  </section>
 {/if}
 
 <style>

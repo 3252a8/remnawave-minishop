@@ -1,0 +1,88 @@
+/* What is changed and not saved, and what is wrong: the lists that open from the header and
+   from the bar of the settings. */
+/* Beside the Save, in the page's header or in the editor's: what it will save. */
+.settings-changes-trigger.admin-btn {
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+  font-variant-numeric: tabular-nums;
+}
+.settings-changes-trigger svg {
+  transition: transform 160ms ease;
+}
+.settings-changes-trigger[data-state="open"] svg {
+  transform: rotate(180deg);
+}
+
+.settings-popover {
+  /* Over the editor of a payment system, as the lists of the panel are. */
+  z-index: 260;
+  width: min(400px, calc(100vw - 24px));
+  max-height: min(60dvh, 480px);
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: 14px;
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  box-shadow: var(--shadow-popover);
+}
+.settings-popover ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-popover li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.settings-popover li > button:first-child {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.settings-popover li > button:first-child:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--admin-surface-2);
+}
+.settings-popover li[data-severity="error"] > :first-child {
+  color: var(--danger-text, var(--danger));
+}
+.settings-popover small {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.settings-popover p {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.settings-popover-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--admin-border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-changes-trigger svg {
+    transition: none;
+  }
+}

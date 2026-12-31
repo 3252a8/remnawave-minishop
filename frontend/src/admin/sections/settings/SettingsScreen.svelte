@@ -119,7 +119,11 @@
       {#if preferences}<SettingRow field={preferences} />{/if}
     </section>
   {:else if screen === "programs"}
-    <div class="settings-program" data-settings-program={current}>
+    <div
+      class="settings-program"
+      data-settings-program={current}
+      data-keys={page.showKeys || undefined}
+    >
       {#if current === "partner"}
         <PartnerProgramSettings {at} {onNavigateSection} onOpenSettingsPath={page.openPath} />
       {:else}
@@ -132,22 +136,16 @@
   {:else if screen === "menu-buttons"}
     {const buttons = $derived(tools.field("MENU_BUTTONS_JSON"))}
     {#if tools.field("TELEGRAM_MENU_APPEARANCE_JSON")}
-      <section
-        class="settings-card is-padded"
-        data-settings-anchor={settingsFieldAnchorKey("TELEGRAM_MENU_APPEARANCE_JSON")}
-        tabindex="-1"
-      >
-        <TelegramMenuAppearance
-          {at}
-          api={telegramMenu.api}
-          onOpenCustomButtons={telegramMenu.openCustomButtons}
-          onSaved={telegramMenu.saveAppearance}
-          subscribeSettingsSaved={telegramMenu.subscribeSettingsSaved}
-          registerSaver={telegramMenu.registerSaver}
-          reportDirty={telegramMenu.reportDirty}
-          onpreview={onmenupreview}
-        />
-      </section>
+      <TelegramMenuAppearance
+        {at}
+        api={telegramMenu.api}
+        onOpenCustomButtons={telegramMenu.openCustomButtons}
+        onSaved={telegramMenu.saveAppearance}
+        subscribeSettingsSaved={telegramMenu.subscribeSettingsSaved}
+        registerSaver={telegramMenu.registerSaver}
+        reportDirty={telegramMenu.reportDirty}
+        onpreview={onmenupreview}
+      />
     {/if}
     {#if buttons}
       <section
@@ -168,12 +166,7 @@
       </section>
     {/if}
   {:else if screen === "access"}
-    <section class="settings-card" data-settings-block="administrators" tabindex="-1">
-      <header class="settings-card-head">
-        <h3>{at("roles_title", {}, "Administrators")}</h3>
-      </header>
-      <RoleManagement {at} />
-    </section>
+    <RoleManagement {at} />
     <section
       class="settings-card"
       data-settings-block={API_TOKENS_SETTINGS_SUBSECTION}

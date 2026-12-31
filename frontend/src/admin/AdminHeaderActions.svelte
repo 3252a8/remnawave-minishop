@@ -1,7 +1,11 @@
 <script lang="ts">
   import { Download, Plus, RefreshCw, Save } from "$components/ui/icons.js";
-  import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
-  import { getSectionCreate, requestSectionAction } from "$lib/admin/sectionActions.svelte";
+  import { AdminButton } from "$components/patterns/admin/index.js";
+  import {
+    getHeaderChanges,
+    getSectionCreate,
+    requestSectionAction,
+  } from "$lib/admin/sectionActions.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type ActionCallback = () => unknown | Promise<unknown>;
@@ -42,7 +46,23 @@
   }: Props = $props();
 
   const sectionCreate = $derived(getSectionCreate(active));
+  const changes = $derived(getHeaderChanges(active));
 </script>
+
+{#snippet save(count: number, saving: boolean, onsave: ActionCallback)}
+  {#if count}<span class="admin-header-changes">{@render changes?.()}</span>{/if}
+  <!-- On a phone the changes take the place of the title, so the Save keeps its word there;
+       with nothing to save it is not shown at all. -->
+  <AdminButton
+    class={["admin-header-save", !count && !saving && "is-idle"].filter(Boolean).join(" ")}
+    variant="primary"
+    onclick={onsave}
+    disabled={!count || saving}
+  >
+    <Save size={14} aria-hidden="true" />
+    <span>{saving ? at("btn_saving", {}, "Saving...") : at("btn_save", {}, "Save")}</span>
+  </AdminButton>
+{/snippet}
 
 <div class="admin-header-actions">
   {#if active === "stats"}
@@ -144,37 +164,9 @@
     </AdminButton>
   {/if}
   {#if active === "settings"}
-    {#if dirtyCount}
-      <AdminBadge variant="warning">
-        {at("settings_dirty_count", { count: dirtyCount }, "Changes: {count}")}
-      </AdminBadge>
-    {/if}
-    <AdminButton
-      variant="primary"
-      onclick={onSaveSettings}
-      disabled={!dirtyCount || settingsSaving}
-    >
-      <Save size={14} />
-      <span class="admin-header-action-label"
-        >{settingsSaving ? at("btn_saving", {}, "Saving...") : at("btn_save", {}, "Save")}</span
-      >
-    </AdminButton>
+    {@render save(dirtyCount, settingsSaving, onSaveSettings)}
   {/if}
   {#if active === "translations"}
-    {#if translationsDirtyCount}
-      <AdminBadge variant="warning">
-        {at("settings_dirty_count", { count: translationsDirtyCount }, "Changes: {count}")}
-      </AdminBadge>
-    {/if}
-    <AdminButton
-      variant="primary"
-      onclick={onSaveTranslations}
-      disabled={!translationsDirtyCount || translationsSaving}
-    >
-      <Save size={14} />
-      <span class="admin-header-action-label"
-        >{translationsSaving ? at("btn_saving", {}, "Saving...") : at("btn_save", {}, "Save")}</span
-      >
-    </AdminButton>
+    {@render save(translationsDirtyCount, translationsSaving, onSaveTranslations)}
   {/if}
 </div>

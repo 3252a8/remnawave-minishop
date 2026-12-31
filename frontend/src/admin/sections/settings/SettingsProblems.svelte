@@ -5,7 +5,9 @@
   import { getHealthStore } from "$lib/admin/context";
   import { problemTarget } from "$lib/admin/settingsProblems";
   import type { HealthAlert } from "$lib/admin/stores/healthStore";
+  import { problemText } from "./problemText";
   import { getSettingsPage } from "./settingsPage.svelte";
+  import "../../changesPopover.css";
 
   // What the server found wrong in the settings: each line leads to where it is put right.
   let { alerts, onjump }: { alerts: readonly HealthAlert[]; onjump: (key: string) => void } =
@@ -16,8 +18,6 @@
   const at = $derived(page.tools.at);
   let open = $state(false);
   const errors = $derived(alerts.some((alert) => alert.severity === "error"));
-  const text = (alert: HealthAlert) =>
-    at(`health_${alert.message_key}`, alert.params || {}, alert.message_key);
 </script>
 
 {#if alerts.length}
@@ -27,8 +27,9 @@
         .filter(Boolean)
         .join(" ")}
       data-settings-problems
-      aria-label={at("settings_problems", { count: alerts.length })}
-      ><TriangleAlert size={15} aria-hidden="true" />{alerts.length}</Popover.Trigger
+      ><TriangleAlert size={15} aria-hidden="true" />{at("settings_problems", {
+        count: alerts.length,
+      })}</Popover.Trigger
     >
     <Popover.Portal>
       <Popover.Content
@@ -36,6 +37,7 @@
         side="bottom"
         align="start"
         sideOffset={8}
+        collisionPadding={12}
         aria-label={at("health_title", {}, "Configuration issues")}
       >
         <ul>
@@ -49,9 +51,9 @@
                     open = false;
                     if (target.setting) onjump(target.setting);
                     else page.openPath(target.path);
-                  }}>{text(alert)}</button
+                  }}>{problemText(alert, at)}</button
                 >
-              {:else}<p>{text(alert)}</p>{/if}
+              {:else}<p>{problemText(alert, at)}</p>{/if}
             </li>
           {/each}
         </ul>

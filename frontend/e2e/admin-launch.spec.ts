@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { expectNothingToSave } from "./settingsSave";
+
 test("the root opens admin by default and the setting can restore the user account start", async ({
   page,
 }) => {
@@ -20,7 +22,7 @@ test("the root opens admin by default and the setting can restore the user accou
   await setting.click();
   const save = page.locator("header").getByRole("button", { name: "Сохранить", exact: true });
   await save.click();
-  await expect(save).toBeDisabled();
+  await expectNothingToSave(page);
 
   await page.goto("/demo/runtime");
   await expect(page).toHaveURL(/\/demo\/runtime\/home$/);

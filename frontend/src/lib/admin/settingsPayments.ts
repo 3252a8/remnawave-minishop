@@ -153,6 +153,25 @@ export function buttonStep(provider: PaymentProvider, button: PaymentButton): st
   return (own || "button").toLowerCase().replace(/_/g, "-");
 }
 
+/** The system a button of the shop's order belongs to and where it is set up. */
+export type PaymentButtonPlace = { provider: PaymentProvider; path: string[] };
+
+/**
+ * Finds the system of a button by its id. A button without words of its own (`rollypay`) leads to
+ * its system as a whole; one of a system without settings is not found.
+ */
+export function paymentButtonPlace(
+  providers: readonly PaymentProvider[],
+  id: string
+): PaymentButtonPlace | undefined {
+  for (const provider of providers) {
+    const button = provider.buttons.find((item) => item.id.toLowerCase() === id);
+    if (button) return { provider, path: ["payments", provider.id, buttonStep(provider, button)] };
+  }
+  const owner = providers.find((provider) => id === prefixOf(provider).toLowerCase());
+  return owner && { provider: owner, path: ["payments", owner.id] };
+}
+
 /** Names of steps the former page had for the same settings. */
 const STEP_ALIASES: Record<string, string[]> = {
   card: ["bank-card", "fiat"],

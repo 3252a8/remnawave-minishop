@@ -1,8 +1,11 @@
 import { createContext } from "svelte";
 import { iconByName } from "$components/ui/iconSet";
 import { isOwnPaymentIcon } from "$lib/webapp/paymentIconImage";
+import type { PaymentButtonPlace } from "$lib/admin/settingsPayments";
 import type { AdminSettingField } from "$lib/admin/settingsSections";
+import type { TranslationLanguage } from "$lib/admin/stores/translationsStore";
 import type { SettingsFieldTools } from "$lib/admin/settingsFieldTools.svelte";
+import type { PaymentPlace } from "./paymentWords";
 
 type Options = {
   tools: SettingsFieldTools;
@@ -10,8 +13,12 @@ type Options = {
   showKeys: () => boolean;
   /** The setting the search led to. */
   highlighted: () => string;
+  /** The languages the shop has texts in. */
+  languages: () => readonly TranslationLanguage[];
   repositoryUrl: () => string;
   openPath: (path: string[]) => void;
+  /** Whose a payment button of the shop's order is and where it is set up. */
+  paymentButton: (id: string) => PaymentButtonPlace | undefined;
   /** Where a setting stands, in words: «Payments / Platega / SBP». */
   pathOf: (key: string) => string;
 };
@@ -21,6 +28,8 @@ export function createSettingsPage(options: Options) {
   const { tools } = options;
   let opened = $state<string[]>([]);
   let iconField = $state<AdminSettingField | null>(null);
+  let wordsLanguage = $state("");
+  let wordsPlace = $state<PaymentPlace>("webapp");
 
   function iconLabel(field: AdminSettingField): string {
     const { at } = tools;
@@ -37,6 +46,23 @@ export function createSettingsPage(options: Options) {
     get language() {
       return options.language();
     },
+    get languages() {
+      return options.languages();
+    },
+    /** Whose words the payment buttons are edited and previewed in: the panel's at first. */
+    get wordsLanguage(): string {
+      return wordsLanguage || (options.language().toLowerCase().startsWith("en") ? "en" : "ru");
+    },
+    set wordsLanguage(code: string) {
+      wordsLanguage = code;
+    },
+    /** The buttons in the shop's cabinet or in the bot: the list and the preview show one. */
+    get wordsPlace(): PaymentPlace {
+      return wordsPlace;
+    },
+    set wordsPlace(place: PaymentPlace) {
+      wordsPlace = place;
+    },
     get showKeys() {
       return options.showKeys();
     },
@@ -47,6 +73,7 @@ export function createSettingsPage(options: Options) {
       return options.repositoryUrl();
     },
     openPath: options.openPath,
+    paymentButton: options.paymentButton,
     pathOf: options.pathOf,
     icon: iconByName,
     iconLabel,

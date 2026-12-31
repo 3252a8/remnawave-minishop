@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Input } from "$components/ui/index.js";
   import { Switch } from "$components/ui/primitives.js";
   import { loginRewards, type LoginReward } from "$lib/admin/settingsLogin";
@@ -7,7 +8,8 @@
   import SettingRow from "./SettingRow.svelte";
   import { getSettingsPage } from "./settingsPage.svelte";
 
-  // Rewards for the first link of a way to sign in: a row for each way, so they compare.
+  // Rewards for the first link of a way to sign in: a row for each way, so they compare. The
+  // amounts show for a reward that is on, or once the search leads to one of them.
   let { fields }: { fields: readonly AdminSettingField[] } = $props();
 
   const page = getSettingsPage();
@@ -18,6 +20,15 @@
     fields.find((field) => field.key === "LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION")
   );
   const columns = $derived(rewards[0]?.amounts ?? []);
+
+  const shown = (reward: LoginReward) =>
+    Boolean(tools.value(reward.toggle)) || page.isOpen(`reward-${reward.id}`);
+  $effect(() => {
+    const found = rewards.find(({ amounts }) =>
+      amounts.some((field) => field.key === page.highlighted)
+    );
+    if (found) untrack(() => page.open(`reward-${found.id}`));
+  });
 
   function empty({ toggle, amounts }: LoginReward): boolean {
     return (
@@ -49,7 +60,8 @@
         {#each rewards as reward (reward.id)}
           {const name = $derived(at(`settings_subsection_${reward.id}`, {}, reward.id))}
           {const on = $derived(Boolean(tools.value(reward.toggle)))}
-          <tr class={{ "is-off": !on }}>
+          {const filled = $derived(shown(reward))}
+          <tr class={{ "is-off": !filled }}>
             <th scope="row">
               {name}
               {#if empty(reward)}<small role="status">{at("settings_link_reward_empty")}</small
@@ -71,7 +83,8 @@
               {const label = $derived(tools.label(field))}
               <td class="rewards-amount" data-settings-anchor={settingsFieldAnchorKey(field.key)}>
                 <span aria-hidden="true">{label}</span>
-                {#if field.money_minor}
+                {#if !filled}<i aria-hidden="true">—</i>
+                {:else if field.money_minor}
                   <MinorMoneyField
                     value={tools.inputValue(field)}
                     currency={field.currency}
@@ -117,8 +130,12 @@
   .rewards-amount > span {
     display: none;
   }
-  .rewards .is-off .rewards-amount {
-    opacity: 0.45;
+  .rewards i {
+    color: var(--admin-dim);
+    font-style: normal;
+  }
+  .rewards td {
+    height: 53px;
   }
   @container settings-main (max-width: 620px) {
     .rewards thead {
@@ -136,8 +153,14 @@
       padding: 0;
       border: 0;
     }
+    .rewards td {
+      height: auto;
+    }
     .rewards-switch {
       justify-self: end;
+    }
+    table.rewards .is-off > .rewards-amount {
+      display: none;
     }
     .rewards-amount > span {
       display: block;

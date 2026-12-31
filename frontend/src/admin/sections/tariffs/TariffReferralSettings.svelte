@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getSettingsStore, getTariffsStore } from "$lib/admin/context";
   import { Input } from "$components/ui/index.js";
-  import { ChevronRight, X } from "$components/ui/icons.js";
+  import { ChevronRight, Undo2 } from "$components/ui/icons.js";
   import {
     AdminBadge,
     AdminButton,
@@ -239,8 +239,8 @@
                   variant="ghost"
                   onclick={() => resetSetting("REFERRAL_PROGRAM_ENABLED")}
                 >
-                  <X size={12} />
-                  {at("reset", {}, "Reset")}
+                  <Undo2 size={14} aria-hidden="true" />
+                  {at("settings_undo", {}, "Undo")}
                 </AdminButton>
               {/if}
             </div>
@@ -317,8 +317,8 @@
                   variant="ghost"
                   onclick={() => resetSetting("INVITE_LINK_PREFIX")}
                 >
-                  <X size={12} />
-                  {at("reset", {}, "Reset")}
+                  <Undo2 size={14} aria-hidden="true" />
+                  {at("settings_undo", {}, "Undo")}
                 </AdminButton>
               {/if}
             </div>
@@ -380,8 +380,8 @@
                   disabled={referralLinkResetViolatesRequirement("REFERRAL_WEBAPP_LINK_ENABLED")}
                   onclick={() => resetSetting("REFERRAL_WEBAPP_LINK_ENABLED")}
                 >
-                  <X size={12} />
-                  {at("reset", {}, "Reset")}
+                  <Undo2 size={14} aria-hidden="true" />
+                  {at("settings_undo", {}, "Undo")}
                 </AdminButton>
               {/if}
             </div>
@@ -445,8 +445,8 @@
                   disabled={referralLinkResetViolatesRequirement("REFERRAL_TELEGRAM_LINK_ENABLED")}
                   onclick={() => resetSetting("REFERRAL_TELEGRAM_LINK_ENABLED")}
                 >
-                  <X size={12} />
-                  {at("reset", {}, "Reset")}
+                  <Undo2 size={14} aria-hidden="true" />
+                  {at("settings_undo", {}, "Undo")}
                 </AdminButton>
               {/if}
             </div>
@@ -525,8 +525,8 @@
                 />
                 {#if isSettingDirty(field.key, settingsDirty)}
                   <AdminButton size="sm" variant="ghost" onclick={() => resetSetting(field.key)}>
-                    <X size={12} />
-                    {at("reset", {}, "Reset")}
+                    <Undo2 size={14} aria-hidden="true" />
+                    {at("settings_undo", {}, "Undo")}
                   </AdminButton>
                 {/if}
               </div>
@@ -594,8 +594,8 @@
                   variant="ghost"
                   onclick={() => resetSetting("REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL")}
                 >
-                  <X size={12} />
-                  {at("reset", {}, "Reset")}
+                  <Undo2 size={14} aria-hidden="true" />
+                  {at("settings_undo", {}, "Undo")}
                 </AdminButton>
               {/if}
             </div>
@@ -708,8 +708,8 @@
                 </div>
                 {#if isSettingDirty(rule.key, settingsDirty)}
                   <AdminButton size="sm" variant="ghost" onclick={() => resetSetting(rule.key)}>
-                    <X size={12} />
-                    {at("reset", {}, "Reset")}
+                    <Undo2 size={14} aria-hidden="true" />
+                    {at("settings_undo", {}, "Undo")}
                   </AdminButton>
                 {/if}
               </div>

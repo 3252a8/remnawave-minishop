@@ -154,6 +154,11 @@
     flex: 0 1 220px;
     width: auto;
   }
+  @container settings-main (max-width: 520px) {
+    .payment-library-head > :global(.input) {
+      flex-basis: 100%;
+    }
+  }
   .payment-library {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));

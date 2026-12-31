@@ -37,7 +37,6 @@
       <AdminButton
         class="admin-settings-warning-action"
         size="sm"
-        variant="ghost"
         onclick={() => onOpenSettingsPath(["email", "smtp"])}
       >
         {at("settings_login_open_smtp", {}, "Open SMTP")}
@@ -60,7 +59,6 @@
       <AdminButton
         class="admin-settings-warning-action"
         size="sm"
-        variant="ghost"
         onclick={() => onOpenSettingsPath(["login_methods", "telegram"])}
       >
         {at("settings_login_open_telegram", {}, "Open Telegram")}

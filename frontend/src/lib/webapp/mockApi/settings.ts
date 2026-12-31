@@ -112,7 +112,7 @@ export function demoPurchaseDescription(language: string): string {
 /** The dump has one stub for every payment button's words: the buttons' own say more. */
 const isStubWord = (key: string): boolean =>
   /^PAYMENT_.+_(LABEL_RU|LABEL_EN|EMOJI)$/.test(key) &&
-  ["Demo payment", "card"].includes(String(demoSettingsValuesByKey().get(key)?.value));
+  ["Demo payment", "Demo card", "card"].includes(String(demoSettingsValuesByKey().get(key)?.value));
 
 export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
   // Section/field structure comes from the manifest snapshot generated off the
@@ -151,7 +151,29 @@ export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
       }
     }
   }
+  describeDemoPaymentOrder(sections);
   return sections;
+}
+
+/** The server marks the buttons of the systems that are on; here their switches tell. */
+function describeDemoPaymentOrder(sections: readonly ManifestSection[]): void {
+  const fields = new Map(
+    sections.flatMap((section) => (section.fields || []).map((field) => [field.key, field]))
+  );
+  const order = fields.get("PAYMENT_METHODS_ORDER");
+  if (!order) return;
+  const on = (id: string): boolean | undefined => {
+    const toggle = fields.get(`${id.toUpperCase()}_ENABLED`);
+    return toggle && Boolean(toggle.value);
+  };
+  // The dump names the stars as the payments do, not as their button.
+  order.value = String(order.value || "").replace(/\btelegram_stars\b/g, "stars");
+  order.payment_method_options = (
+    (order.payment_method_options ?? []) as { id: string; provider_id: string }[]
+  ).map((option) => {
+    const account = on(option.provider_id);
+    return { ...option, enabled: account !== false && Boolean(on(option.id) ?? account) };
+  });
 }
 
 function applyDemoSettingToMock(key: string, value: unknown): void {

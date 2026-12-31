@@ -1,3 +1,5 @@
+import type { Snippet } from "svelte";
+
 /**
  * Page-header actions for sections whose dialogs live in the section itself
  * (gifts, plugins, partners, tariffs). The header asks; the mounted section
@@ -36,6 +38,24 @@ export function registerSectionCreate(
 
 export function getSectionCreate(section: string): SectionCreateAction | null {
   return createAction?.section === section ? createAction : null;
+}
+
+let headerChanges = $state.raw<{ section: string; changes: Snippet } | null>(null);
+
+/**
+ * A section whose changes gather over several screens shows their list in the page header,
+ * beside the Save. The snippet is drawn there, outside the section: it takes no context of it.
+ */
+export function registerHeaderChanges(section: string, changes: Snippet): () => void {
+  const slot = { section, changes };
+  headerChanges = slot;
+  return () => {
+    if (headerChanges === slot) headerChanges = null;
+  };
+}
+
+export function getHeaderChanges(section: string): Snippet | undefined {
+  return headerChanges?.section === section ? headerChanges.changes : undefined;
 }
 
 export function requestSectionAction(section: string, action: string): void {

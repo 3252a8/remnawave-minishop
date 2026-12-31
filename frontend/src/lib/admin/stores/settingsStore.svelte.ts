@@ -137,13 +137,16 @@ export type SettingsStore = SettingsState & {
    * Lets a settings section that writes another contract (for example the
    * referral bonus matrix, which patches the tariff catalog) hang off the one
    * Save in the screen header instead of shipping a second Save button.
+   * `discard` drops that section's draft when every change is undone at once.
    */
-  registerExtraSaver: (saver: () => void | Promise<void>) => () => void;
+  registerExtraSaver: (saver: () => void | Promise<void>, discard?: () => void) => () => void;
   /** Notify separate editors before a successful settings save refreshes the screen. */
   registerSavedListener: (listener: (payload: SettingsSavedPayload) => void) => () => void;
   reportExtraDirty: (sectionId: string, count: number) => void;
   markDirty: (key: string, value: unknown, deleted?: boolean) => void;
   clearDirty: (key: string) => void;
+  /** Drops every change that is not saved, those of separate editors too. */
+  discardChanges: () => void;
   setFieldValue: (key: string, value: unknown) => void;
   resetField: (field: Pick<SettingField, "key" | "overridden">) => void;
   saveSettings: (
@@ -193,6 +196,7 @@ export function createSettingsStore({
     reportExtraDirty,
     markDirty,
     clearDirty,
+    discardChanges,
     setFieldValue,
     resetField,
     saveSettings,
@@ -200,12 +204,12 @@ export function createSettingsStore({
 
   // Plain collections, deliberately outside `$state`: they must not make the
   // effect that registers a saver depend on its own write.
-  const extraSavers = new Set<() => void | Promise<void>>();
+  const extraSavers = new Map<() => void | Promise<void>, (() => void) | undefined>();
   const savedListeners = new Set<(payload: SettingsSavedPayload) => void>();
   const extraDirty = new Map<string, number>();
 
-  function registerExtraSaver(saver: () => void | Promise<void>): () => void {
-    extraSavers.add(saver);
+  function registerExtraSaver(saver: () => void | Promise<void>, discard?: () => void): () => void {
+    extraSavers.set(saver, discard);
     return () => {
       extraSavers.delete(saver);
     };
@@ -318,6 +322,11 @@ export function createSettingsStore({
     });
   }
 
+  function discardChanges(): void {
+    updateState((s) => ({ ...s, settingsDirty: {} }));
+    for (const discard of extraSavers.values()) discard?.();
+  }
+
   function setFieldValue(key: string, value: unknown): void {
     updateState((s) => {
       const nextDirty = { ...s.settingsDirty };
@@ -391,7 +400,7 @@ export function createSettingsStore({
     const dirty = only
       ? Object.fromEntries(Object.entries(pending).filter(([key]) => only.includes(key)))
       : pending;
-    const savers = only ? [] : [...extraSavers];
+    const savers = only ? [] : [...extraSavers.keys()];
     if (!Object.keys(dirty).length && !savers.length) return true;
     const kumaField = state.settingsSections
       .flatMap((section) => section.fields)

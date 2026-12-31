@@ -122,10 +122,10 @@ export function demoApiResponse(
           params: { provider: "Wata" },
         },
         {
-          id: "mini_app_url_missing",
+          id: "smtp_incomplete",
           severity: "warning",
           sections: ["settings"],
-          message_key: "mini_app_url_missing",
+          message_key: "smtp_incomplete",
           params: {},
         },
       ],

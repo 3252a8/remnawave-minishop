@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import manifest from "../webapp/settingsManifest.generated.json";
-import { paymentProviderGroups } from "./settingsLayout";
+import type { PaymentMethodOrderItem } from "./paymentMethodsOrder";
+import { paymentProviderGroups, resolveSettingsTarget } from "./settingsLayout";
 import {
   buttonAudience,
   buttonStep,
   describePaymentProvider,
+  paymentButtonPlace,
   providerEnabled,
   providerStepOf,
   resolveProviderStep,
@@ -41,6 +43,30 @@ describe("a payment system in its editor", () => {
       expect(sorted(keys), group.id).toEqual(sorted(group.fields.map((field) => field.key)));
       expect(item.buttons.length, group.id).toBeGreaterThan(0);
     }
+  });
+
+  it("leads from every button of the shop's order to that button", () => {
+    const sections = manifest as unknown as AdminSettingsSection[];
+    const order = sections
+      .flatMap((section) => section.fields)
+      .find((field) => field.key === "PAYMENT_METHODS_ORDER");
+    const items = (order?.payment_method_options ?? []) as PaymentMethodOrderItem[];
+    const providers = groups.map(describePaymentProvider);
+    const ids = providers.flatMap((item) => item.buttons.map((button) => button.id.toLowerCase()));
+    const led = items.filter((item) => ids.includes(item.id));
+    expect(led.length).toBeGreaterThan(20);
+    for (const { id } of led) {
+      const place = paymentButtonPlace(providers, id);
+      const target = resolveSettingsTarget(place?.path, sections);
+      const found = providers.find((item) => item.id === target?.provider)!;
+      expect(place?.provider, id).toBe(found);
+      const step = resolveProviderStep(found, target?.step);
+      const button = found.buttons.find((own) => buttonStep(found, own) === step);
+      expect(button?.id.toLowerCase(), id).toBe(id);
+    }
+    // A button without words of its own leads to its system, an unknown one nowhere.
+    expect(paymentButtonPlace(providers, "rollypay")?.path).toEqual(["payments", "RollyPay"]);
+    expect(paymentButtonPlace(providers, "qa")).toBeUndefined();
   });
 
   it("gives each button its own step", () => {

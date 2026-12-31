@@ -140,6 +140,202 @@ test("a phone shows the list of screens and opens one in its place", async ({ pa
   await expect(page).toHaveURL(/\/admin\/settings(\?|$)/);
 });
 
+for (const width of [390, 320])
+  test(`a phone at ${width}px keeps every control in words and in sight`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(url());
+    // Over the list: the search, the problems and the variables, each by its name.
+    await expect(page.locator("[data-settings-problems]")).toHaveText(/^Проблемы: \d+$/);
+    await expect(page.locator("[data-settings-keys]")).toHaveText("Переменные .env");
+    await expect(headerSave(page)).toHaveCount(0);
+
+    await page.locator('.settings-rail [data-step="general"]').click();
+    // A screen keeps the search; the rest of the bar is over the list.
+    await expect(page.locator("[data-settings-problems]")).toBeHidden();
+    await expect(page.locator("[data-settings-keys]")).toBeHidden();
+    await page.locator(".admin-settings-search input").fill("SMTP_HOST");
+    await page.locator(".admin-settings-search-results button").first().click();
+    await expect(page.locator(row("SMTP_HOST"))).toBeFocused();
+    await page.goBack();
+    const header = page.locator(".admin-header");
+    const height = (await header.boundingBox())!.height;
+    await page.locator(`${row("WEBAPP_TITLE")} input`).fill("Новый магазин");
+    await expect(page.locator("[data-settings-changes]")).toHaveText("Изменено: 1");
+    await expect(headerSave(page)).toBeInViewport({ ratio: 1 });
+    const save = (await headerSave(page).boundingBox())!;
+    const changes = (await page.locator("[data-settings-changes]").boundingBox())!;
+    expect(changes.height).toBe(save.height);
+    expect(changes.y).toBe(save.y);
+    expect((await header.boundingBox())!.height).toBe(height);
+    await page.locator("[data-settings-changes]").click();
+    const box = (await page.locator(".settings-popover").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
+    await page.keyboard.press("Escape");
+    await headerSave(page).click();
+    await expect(page.locator(".admin-header-save.is-idle")).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Настройки", exact: true })).toBeVisible();
+
+    await page.goto(url("/payments"));
+    const tabs = page.locator(".settings-tab");
+    await expect(tabs).toHaveCount(4);
+    for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(0);
+  });
+
+for (const width of [1440, 390])
+  test(`payment buttons are named right in their order at ${width}px`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(url("/payments/order"));
+    const order = page.locator(".payment-method-order");
+    const rowOf = order.locator(".payment-method-order-row").filter({ hasText: "platega_sbp" });
+    const changes = page.locator("[data-settings-changes]");
+    const field = rowOf.getByRole("textbox");
+    await expect(field).not.toHaveValue("");
+    const before = await field.inputValue();
+    const height = (await rowOf.boundingBox())!.height;
+
+    // Every row is known by the logo of its payment system.
+    const marks = order.locator(".payment-mark");
+    await expect(marks.locator("img")).toHaveCount(await marks.count());
+    await expect(rowOf.locator(".payment-mark img")).toHaveJSProperty("complete", true);
+    expect(
+      await rowOf.locator("img").evaluate((node) => (node as HTMLImageElement).naturalWidth)
+    ).toBeGreaterThan(0);
+
+    await field.fill("Быстрый платёж");
+    await expect(changes).toHaveText("Изменено: 1");
+    expect((await rowOf.boundingBox())!.height).toBe(height);
+    if (width > 900)
+      await expect(page.locator('[data-settings-preview="payments"] .sp-method')).toContainText([
+        "Быстрый платёж",
+      ]);
+    // Telegram repeats the cabinet until it has a text of its own.
+    await order.getByRole("button", { name: "Telegram", exact: true }).click();
+    await expect(field).toHaveValue("Быстрый платёж");
+    await field.fill("СБП в один тап");
+    await expect(changes).toHaveText("Изменено: 2");
+    await order.getByRole("button", { name: "Кабинет", exact: true }).click();
+    await expect(field).toHaveValue("Быстрый платёж");
+    // The former text typed again, or an emptied field, is no change.
+    await field.fill(before);
+    await expect(changes).toHaveText("Изменено: 1");
+    await field.fill("");
+    await expect(field).toHaveValue("");
+    await field.blur();
+    await expect(field).toHaveValue(before);
+    await expect(changes).toHaveText("Изменено: 1");
+
+    await rowOf.getByRole("button", { name: /Значок, эмодзи и доступ/ }).click();
+    const editor = page.locator('[data-provider-editor="Platega"]');
+    await expect(editor).toHaveAttribute("data-step", "sbp");
+    await expect(editor.getByRole("textbox", { name: "Надпись в Telegram" })).toHaveValue(
+      "СБП в один тап"
+    );
+    expect(errors).toEqual([]);
+  });
+
+test("the language and the currency are chosen, a currency of one's own is typed", async ({
+  page,
+}) => {
+  await page.goto(url("/general"));
+  const language = page.locator(row("DEFAULT_LANGUAGE")).getByRole("combobox");
+  await language.click();
+  await page.getByRole("option", { name: "English" }).click();
+  await expect(language).toHaveText("English");
+  const currency = page.locator(row("DEFAULT_CURRENCY_SYMBOL")).getByRole("combobox");
+  await currency.click();
+  // The whole list opens beside the chosen one; typing narrows it.
+  await expect(page.getByRole("option")).toHaveCount(15);
+  await currency.fill("евро");
+  await page.getByRole("option", { name: "EUR · евро" }).click();
+  await expect(currency).toHaveValue("EUR");
+  await currency.fill("TON");
+  await expect(page.locator(".admin-combobox-status")).toHaveText(
+    "Такого кода нет в списке. Сохранится введённый."
+  );
+  await page.keyboard.press("Tab");
+  await expect(currency).toHaveValue("TON");
+  await expect(page.locator("[data-settings-changes]")).toHaveText("Изменено: 2");
+  await headerSave(page).click();
+  await expect(page.locator("[data-settings-changes]")).toHaveCount(0);
+  await expect(currency).toHaveValue("TON");
+});
+
+test("every change is undone at once, the look of the bot's menu too", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url("/menu-buttons"));
+  const blue = page.getByRole("button", { name: "Синий", exact: true });
+  await blue.click();
+  await expect(blue).toHaveAttribute("aria-pressed", "true");
+  const changes = page.locator("[data-settings-changes]");
+  await expect(changes).toHaveText("Изменено: 1");
+  await changes.click();
+  // One change has its own way back.
+  await expect(page.locator("[data-undo-all]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator('.settings-rail [data-step="general"]').click();
+  await page.locator(`${row("WEBAPP_TITLE")} input`).fill("Новый магазин");
+  await expect(changes).toHaveText("Изменено: 2");
+  await changes.click();
+  await page.locator("[data-undo-all]").click();
+  await expect(changes).toHaveCount(0);
+  await expect(page.locator(`${row("WEBAPP_TITLE")} input`)).toHaveValue("/minishop");
+  await page.locator('.settings-rail [data-step="menu-buttons"]').click();
+  await expect(blue).toHaveAttribute("aria-pressed", "false");
+});
+
+for (const width of [1440, 390])
+  test(`the translations keep one Save and a list of changes at ${width}px`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/demo/runtime/admin/translations?theme_preview=dark");
+    const search = page.locator(".admin-translations-search input");
+    await search.fill("wa_nav_home");
+    const locales = page.locator('[data-admin-translation-locale^="wa_nav_home:"]');
+    await page.locator("[data-admin-translation-group]").first().click();
+    for (const [index, text] of ["Старт", "Start"].entries()) {
+      await locales.nth(index).click();
+      await page.locator(".admin-translation-textarea").nth(index).fill(text);
+    }
+    const changes = page.locator("[data-settings-changes]");
+    await expect(changes).toHaveText("Изменено: 2");
+    await expect(page.getByRole("button", { name: "Сохранить", exact: true })).toHaveCount(1);
+    const save = (await headerSave(page).boundingBox())!;
+    expect((await changes.boundingBox())!.height).toBe(save.height);
+
+    // The list leads to a text wherever it is hidden.
+    await search.fill("wa_nav_devices");
+    await expect(locales).toHaveCount(0);
+    await changes.click();
+    await page
+      .locator(".settings-popover")
+      .getByRole("button", { name: /Start$/ })
+      .click();
+    await expect(page.locator('[data-admin-translation-locale="wa_nav_home:en"]')).toBeFocused();
+    await changes.click();
+    await page.locator("[data-undo-all]").click();
+    await expect(changes).toHaveCount(0);
+    await expect(headerSave(page)).toHaveCount(width > 560 ? 1 : 0);
+    expect(errors).toEqual([]);
+  });
+
+test("a screen that needs attention says why and leads to the setting", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url("/email"));
+  await expect(page.locator('.settings-rail [data-step="email"] small')).toHaveClass(/is-warning/);
+  await expect(page.locator('.settings-rail [data-step="payments"] small')).toHaveClass(/is-error/);
+  const notice = page.locator("[data-settings-screen-problems]");
+  await expect(notice).toContainText("SMTP");
+  await notice.getByRole("button", { name: "К настройке" }).click();
+  await expect(page.locator(row("SMTP_HOST"))).toBeFocused();
+  await page.locator('.settings-rail [data-step="support"]').click();
+  await expect(notice).toHaveCount(0);
+});
+
 test("a problem leads to where it is put right", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url());

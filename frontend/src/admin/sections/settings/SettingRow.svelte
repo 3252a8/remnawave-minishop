@@ -2,15 +2,16 @@
   import type { Snippet } from "svelte";
   import { paymentSettingImage } from "$lib/webapp/paymentIconImage";
   import { ColorInput, FileInput, Input, Textarea } from "$components/ui/index.js";
-  import { Eye, EyeOff, FileText, Undo2, X } from "$components/ui/icons.js";
+  import { Eye, EyeOff, FileText, RotateCcw, Undo2, X } from "$components/ui/icons.js";
   import { Switch } from "$components/ui/primitives.js";
-  import { AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
+  import { AdminButton, AdminCombobox, AdminSelect } from "$components/patterns/admin/index.js";
   import MaintenanceAppearanceField from "$lib/admin/components/MaintenanceAppearanceField.svelte";
   import {
     isSettingsLink,
     settingsFieldAnchorKey,
     type AdminSettingField,
   } from "$lib/admin/settingsSections";
+  import { currencyChoices, languageChoices } from "$lib/admin/settingsChoices";
   import { isDurationSetting } from "$lib/admin/settingsDuration";
   import { getSettingsPage } from "./settingsPage.svelte";
   import DurationField from "./DurationField.svelte";
@@ -19,8 +20,8 @@
   import PaymentMethodsOrderField from "./PaymentMethodsOrderField.svelte";
   import RequiredChannelDiagnostic from "./RequiredChannelDiagnostic.svelte";
 
-  // One setting: its name, the control of its type and the way back. «Return» drops a change
-  // that is not saved; «As in .env» drops the value saved in the panel.
+  // One setting: its name, the control of its type and the way back: «Undo» drops a change
+  // that is not saved, «Reset to .env» the value saved in the panel.
   let {
     field,
     label: ownLabel,
@@ -124,11 +125,14 @@
       variant="ghost"
       class="setting-line-back"
       data-setting-back={change ? "undo" : "env"}
-      title={change ? at("settings_undo") : at("settings_as_env")}
+      title={at(change ? "settings_undo_hint" : "settings_as_env_hint")}
       aria-label={at(change ? "settings_undo_named" : "settings_as_env_named", { name: label })}
       onclick={() => (change ? tools.undo(field) : tools.reset(field))}
     >
-      {#if change}<Undo2 size={14} />{/if}
+      {#if change}<Undo2 size={14} aria-hidden="true" />{:else}<RotateCcw
+          size={13}
+          aria-hidden="true"
+        />{/if}
       <span class="setting-line-back-label"
         >{change ? at("settings_undo") : at("settings_as_env")}</span
       >
@@ -179,7 +183,6 @@
       {const Icon = $derived(page.icon(iconName))}
       <AdminButton
         class="admin-icon-picker-trigger"
-        variant="ghost"
         aria-label={`${label}: ${page.iconLabel(field)}`}
         onclick={() => page.pickIcon(field)}
       >
@@ -190,9 +193,27 @@
       </AdminButton>
     {:else if key === "PAYMENT_METHODS_ORDER" && field.payment_method_options?.length}
       <PaymentMethodsOrderField
-        {at}
         value={tools.textValue(field)}
         options={field.payment_method_options}
+        onValueChange={(value) => tools.set(field, value)}
+      />
+    {:else if key === "DEFAULT_LANGUAGE"}
+      <AdminSelect
+        class="admin-setting-select"
+        value={tools.textValue(field)}
+        items={languageChoices(page.languages, tools.textValue(field))}
+        ariaLabel={label}
+        onValueChange={(value) => tools.set(field, value)}
+      />
+    {:else if key === "DEFAULT_CURRENCY_SYMBOL"}
+      <AdminCombobox
+        class="admin-setting-select"
+        value={tools.textValue(field)}
+        items={currencyChoices(page.language)}
+        codes
+        ariaLabel={label}
+        placeholder={tools.placeholder(field)}
+        emptyMessage={at("settings_currency_own")}
         onValueChange={(value) => tools.set(field, value)}
       />
     {:else if field.choices?.length}

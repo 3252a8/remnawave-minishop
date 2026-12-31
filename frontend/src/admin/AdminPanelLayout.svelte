@@ -695,7 +695,6 @@
                     {featureAvailable}
                     {featuresResolved}
                     onSettingsSaved={onSaveSettings}
-                    onTranslationsSaved={onSaveTranslations}
                     {paymentStatusVariant}
                     {panelStatusBadge}
                     {resolvedAvatarUrl}
