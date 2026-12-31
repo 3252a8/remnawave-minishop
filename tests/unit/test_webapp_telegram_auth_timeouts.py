@@ -97,7 +97,7 @@ class TelegramOauthJwksTests(IsolatedAsyncioTestCase):
 
     async def test_a_stalled_key_fetch_gives_up_instead_of_hanging_the_login(self) -> None:
         async def stalled(_settings: Any) -> dict[str, Any]:
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(30)
             return {"keys": []}
 
         with (
@@ -109,7 +109,8 @@ class TelegramOauthJwksTests(IsolatedAsyncioTestCase):
             elapsed = time.monotonic() - started
 
         self.assertIsNone(result)
-        self.assertLess(elapsed, 0.4, "the login waited for the stalled key fetch")
+        # Far below the stall, far above the pauses of a busy CI runner.
+        self.assertLess(elapsed, 2, "the login waited for the stalled key fetch")
 
     async def test_missing_key_forces_one_refresh_for_telegram_key_rotation(self) -> None:
         with patch.object(
