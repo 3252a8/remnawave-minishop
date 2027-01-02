@@ -2,7 +2,7 @@
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
   import { DeviceGlyph } from "$components/patterns/webapp/index.js";
-  import { Ellipsis, Pencil, Trash2 } from "$components/ui/icons.js";
+  import { Ellipsis, Pencil, Trash2, UserPlus } from "$components/ui/icons.js";
   import { DEVICE_ACTIONS, type ListParams } from "$lib/theme/devicesParams";
   import { deviceCardFields, type DeviceFieldsContext } from "$lib/webapp/deviceFields";
   import type { DeviceView, Translate } from "$lib/webapp/types.js";
@@ -18,6 +18,7 @@
     onopen,
     onrename,
     ondisconnect,
+    ongive = null,
     t,
   }: {
     devices: readonly DeviceView[];
@@ -26,6 +27,8 @@
     onopen: (device: DeviceView) => void;
     onrename: (device: DeviceView) => void;
     ondisconnect: (device: DeviceView) => void;
+    /** Gives the device to another person; null when the tariff has no place for one. */
+    ongive?: ((device: DeviceView) => void) | null;
     t: Translate;
   } = $props();
 
@@ -65,6 +68,18 @@
                   title={t("wa_devices_rename")}
                 >
                   <Pencil size={15} />
+                </Button>
+              {/if}
+              {#if device.token && ongive}
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  data-webapp-action="give-device"
+                  onclick={() => ongive(device)}
+                  aria-label={t("wa_family_give_device_named", { device: name })}
+                  title={t("wa_family_give_device")}
+                >
+                  <UserPlus size={15} />
                 </Button>
               {/if}
               {#if fields.line}<small>{fields.line}</small>{/if}
@@ -119,6 +134,13 @@
 </div>
 
 <style>
+  /* Renaming and giving stand side by side; a card with one action keeps its place. */
+  .device-name-row:has(> :global(.btn + .btn)) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .device-name-row > :global(.btn + .btn) {
+    grid-column: 3;
+  }
   .device-card-head:has(> .device-card-open) {
     grid-template-columns: 38px minmax(0, 1fr) auto;
   }

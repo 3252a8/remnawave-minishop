@@ -1,3 +1,4 @@
+import { ownTariffKey, renewsListedTariff } from "../subscriptionSources.js";
 import { legacyMonthsToDays } from "../subscriptionPeriods.js";
 import { formatPromoEffectSummary } from "../promoEffectSummary.js";
 import { paymentOutcome } from "../../paymentStatus.js";
@@ -574,8 +575,7 @@ export function createBillingStore({
         null;
       const deeplinkTariff =
         preferredTariff || (options?.selectDefaultTariff ? fallbackTariff : null);
-      const activeTariffKey =
-        subscription?.balance_renewal_eligible_tariff_key || subscription?.tariff_key;
+      const activeTariffKey = ownTariffKey(subscription);
 
       if (tariffMode) {
         if (preferredPlan) {
@@ -671,13 +671,7 @@ export function createBillingStore({
   }
 
   function backToTariffList(subscription: SubscriptionView, tariffCatalog: TariffView[] = []) {
-    if (
-      subscription?.active &&
-      subscription?.tariff_key &&
-      tariffCatalog.some((t) => t.key === subscription.tariff_key)
-    ) {
-      return;
-    }
+    if (renewsListedTariff(subscription, tariffCatalog)) return;
     updateState((s) => ({ ...s, paymentStep: "tariff" }));
   }
 

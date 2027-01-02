@@ -6,6 +6,7 @@
  * bonus days, so the caption never jumps to an unrelated date.
  */
 import { billingDurationDays } from "$lib/webapp/subscriptionPeriods.js";
+import { isSharedSubscription } from "$lib/webapp/subscriptionSources.js";
 import { isTrialSubscription } from "$lib/webapp/tariffs.js";
 import { formatCheckoutDate } from "./dateText.js";
 import { isFreePlan, isTrafficPlan, type PeriodLike } from "./resolve.js";
@@ -47,9 +48,12 @@ export function checkoutEndDate(
   const days = isTrafficPlan(plan) ? null : billingDurationDays(plan);
   if (!days) return null;
   let start = now;
-  // A store may start the paid period from the payment, dropping the trial's remaining days.
+  // A store may start the paid period from the payment, dropping the trial's remaining days;
+  // somebody else's subscription is never carried over.
   const restarts =
-    isTrialSubscription(subscription) && subscription?.trial_days_strategy === "start_from_payment";
+    isSharedSubscription(subscription) ||
+    (isTrialSubscription(subscription) &&
+      subscription?.trial_days_strategy === "start_from_payment");
   if (subscription?.active && !restarts && String(subscription.billing_model || "") !== "traffic") {
     const end = parseIso(subscription.end_date) || parseDateText(subscription.end_date_text);
     if (end && end > start) start = end;

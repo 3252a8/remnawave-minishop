@@ -22,6 +22,7 @@ export const demoAdminRoutes = [
   "payments",
   "promos",
   "gifts",
+  "family",
   "partners",
   "ads",
   "broadcast",

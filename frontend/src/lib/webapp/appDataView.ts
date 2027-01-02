@@ -7,6 +7,7 @@ import {
   type WebappRecord,
 } from "./domainTypes.js";
 import { paymentMethodsForContext, type PaymentMethod } from "./tariffs.js";
+import type { SharedAccessState } from "./types.js";
 
 export type AppDataViewInput = {
   cfg: WebappRecord;
@@ -40,6 +41,7 @@ export type AppDataView = {
   referralProgramEnabled: boolean;
   referralWelcomeBonusDays: number;
   subscription: WebappRecord;
+  sharedAccess: SharedAccessState | null;
   subscriptionPurchaseDescription: string;
   subscriptionPurchaseNotice: string;
   suggestedPromoCode: string;
@@ -153,6 +155,7 @@ export function computeAppDataView({
     referralProgramEnabled: appSettings.referral_program_enabled !== false,
     referralWelcomeBonusDays: Math.max(0, Number(referral.welcome_bonus_days || 0)),
     subscription,
+    sharedAccess: recordOrNull(dataRecord.shared_access) as SharedAccessState | null,
     subscriptionPurchaseDescription: String(
       appSettings.subscription_purchase_description || ""
     ).trim(),

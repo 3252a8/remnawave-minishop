@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { familyState } from "$lib/webapp/family.svelte";
+  import SharedAccessLine from "../family/SharedAccessLine.svelte";
   import type { ApiClient } from "$lib/webapp/publicApi";
   import { createHomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
   import type { LoginMethodLink, LoginMethodReward } from "$lib/webapp/rewardPresentation";
@@ -352,6 +354,7 @@
       {t}
     />
   {:else if block === "subscription"}
+    {#if familyState.shared}<SharedAccessLine access={familyState.shared} {t} />{/if}
     <HomeSubscriptionBlock
       {home}
       {compact}

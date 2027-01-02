@@ -4,6 +4,7 @@
  * trial offer and the order of the action buttons. One instance per home screen;
  * every block reads it, so a block that moves keeps the same answers.
  */
+import { isSharedSubscription } from "./subscriptionSources.js";
 import { formatSubscriptionCountdown, formatTrafficGb } from "./formatters.js";
 import { shouldShowUserBalance } from "./balanceUiPolicy.js";
 import {
@@ -209,6 +210,8 @@ export class HomeView {
   subscriptionExpiryWarning = $derived(
     Boolean(
       this.subscription?.active &&
+      // The owner renews it; the day of it is theirs to watch.
+      !isSharedSubscription(this.subscription) &&
       this.subscriptionEndMs &&
       this.subscriptionRemainingMs > 0 &&
       this.subscriptionRemainingMs <= SUBSCRIPTION_EXPIRY_WARNING_MS
@@ -217,6 +220,7 @@ export class HomeView {
   subscriptionExpiringSoon = $derived(
     Boolean(
       this.subscription?.active &&
+      !isSharedSubscription(this.subscription) &&
       this.subscriptionEndMs &&
       this.subscriptionRemainingMs > 0 &&
       this.subscriptionRemainingMs < SUBSCRIPTION_EXPIRING_SOON_MS

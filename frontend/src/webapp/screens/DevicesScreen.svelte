@@ -37,6 +37,9 @@
   import DevicesPlaces from "../devices/DevicesPlaces.svelte";
   import DevicesShelf from "../devices/DevicesShelf.svelte";
   import DeviceWindow from "../devices/DeviceWindow.svelte";
+  import FamilyEntry from "../family/FamilyEntry.svelte";
+  import { canGiveDevice, startInvitation } from "$lib/webapp/family.svelte";
+  import { deviceName } from "$lib/webapp/deviceFields";
   import type {
     DeviceView,
     DevicesData,
@@ -180,6 +183,11 @@
   });
 
   let openedDevice = $state<DeviceView | null>(null);
+  const giveDevice = (device: DeviceView) => {
+    openedDevice = null;
+    startInvitation({ token: String(device.token), name: deviceName(device, t) });
+  };
+  const ongive = $derived(canGiveDevice() ? giveDevice : null);
 
   // When the screen was drawn: how long ago a device was active counts from it.
   const now = Date.now();
@@ -383,13 +391,17 @@
         onopen={(device) => (openedDevice = device)}
         onrename={openDeviceRenameDialog}
         ondisconnect={openDeviceDisconnectDialog}
+        {ongive}
       />
     {/if}
   {/snippet}
   {#snippet block(cell: ComposedCell<DevicesBlock>)}
     {#if cell.type === "summary"}{@render summaryBlock(cell.variant)}
     {:else if cell.type === "topup"}{#if !hideDevicesSummary || topupSetUp}{@render topupBlock()}{/if}
-    {:else}{@render listBlock(cell.variant)}{/if}
+    {:else}
+      <FamilyEntry devices={deviceList} ondisconnect={openDeviceDisconnectDialog} {t} />
+      {@render listBlock(cell.variant)}
+    {/if}
   {/snippet}
   <ScreenComposition
     {cells}
@@ -412,5 +424,6 @@
     openedDevice = null;
     openDeviceDisconnectDialog(device);
   }}
+  {ongive}
   onclose={() => (openedDevice = null)}
 />

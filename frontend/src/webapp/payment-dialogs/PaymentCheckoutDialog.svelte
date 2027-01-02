@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { renewsListedTariff } from "$lib/webapp/subscriptionSources.js";
   import { untrack } from "svelte";
   import {
     balanceRecurringEligible,
@@ -906,7 +907,7 @@
         <EmptyCard>{t("wa_no_tariff_change_options")}</EmptyCard>
       {/if}
     {:else if tariffMode}
-      {#if !singleTariffMode && !(subscription?.active && subscription?.tariff_key && tariffCatalog.some((t) => t.key === subscription.tariff_key))}
+      {#if !singleTariffMode && !renewsListedTariff(subscription, tariffCatalog)}
         <button class="back-inline" type="button" onclick={backToTariffList}>
           <ArrowLeft size={16} />
           {t("wa_back_to_tariffs")}

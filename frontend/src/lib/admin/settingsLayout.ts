@@ -97,6 +97,8 @@ function generalPlace(field: AdminSettingField): SettingsPlace {
   if (BOT_START.has(key)) return place("bot", "start");
   if (key.startsWith("ADMIN_BROADCAST")) return place("bot", "broadcasts");
   if (key === "USER_TRAFFIC_STRATEGY") return place("connection", "limits");
+  if (key.startsWith("FAMILY_ACCESS_"))
+    return place("connection", "sharing", key.endsWith("_DAYS"));
   if (key === "REGISTRATION_INVITE_ONLY_ENABLED")
     return place("login-methods", "registration", false, "registration");
   if (CABINET.has(key)) return place("general", "cabinet", key === "WEBAPP_PRIMARY_COLOR");

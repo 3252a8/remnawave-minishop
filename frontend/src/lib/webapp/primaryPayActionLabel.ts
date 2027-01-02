@@ -1,3 +1,4 @@
+import { isSharedSubscription } from "./subscriptionSources.js";
 import type { BillingPlan } from "./tariffs.js";
 
 type WebappRecord = Record<string, unknown>;
@@ -5,6 +6,7 @@ type Translate = (key: string, params?: Record<string, unknown>, fallback?: stri
 
 type PrimaryPaySubscription = WebappRecord & {
   active?: boolean;
+  provider?: unknown;
 };
 
 type PrimaryPayActionLabelInput = {
@@ -39,6 +41,7 @@ export function resolvePrimaryPayActionLabel({
     return t("wa_pay_full_subscription", {}, PAY_FULL_SUBSCRIPTION_FALLBACK);
   }
   if (trafficMode || selectedPlan?.sale_mode === "traffic_package") return t("wa_buy_traffic");
+  if (isSharedSubscription(subscription)) return t("wa_family_own_plan_action");
   return subscription?.active
     ? t("wa_renew_subscription", {}, RENEW_SUBSCRIPTION_FALLBACK)
     : t("wa_pay_subscription");

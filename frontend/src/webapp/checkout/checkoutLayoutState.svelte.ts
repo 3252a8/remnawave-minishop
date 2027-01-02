@@ -14,7 +14,8 @@ import {
   type CheckoutDevice,
 } from "$lib/checkout/resolve.js";
 import { billingDurationDays } from "$lib/webapp/subscriptionPeriods.js";
-import { isTrialPaymentPlan, isTrialSubscription, planKey } from "$lib/webapp/tariffs.js";
+import { yieldsToPurchase } from "$lib/webapp/subscriptionSources.js";
+import { isTrialPaymentPlan, planKey } from "$lib/webapp/tariffs.js";
 import type { PlanView, SubscriptionView, TariffView, Translate } from "$lib/webapp/types.js";
 import { buildTariffOptions, plansOfTariff } from "./checkoutTariffs.js";
 import { createPromoInUse } from "./promoInUse.svelte.js";
@@ -45,9 +46,9 @@ export type CheckoutLayoutStateDeps = {
 export function createCheckoutLayoutState(deps: CheckoutLayoutStateDeps) {
   let device = $state<CheckoutDevice>(currentCheckoutDevice());
 
-  // A trial is not bought yet: its customer makes a first purchase, of any tariff.
+  // A trial or a shared access is not bought yet: its customer makes a first purchase, of any tariff.
   const renewing = $derived(
-    Boolean(deps.subscription()?.active) && !isTrialSubscription(deps.subscription())
+    Boolean(deps.subscription()?.active) && !yieldsToPurchase(deps.subscription())
   );
   const scenario = $derived<CheckoutScenario>(
     deps.gift?.() ? "gift" : renewing ? "renewal" : "first_purchase"

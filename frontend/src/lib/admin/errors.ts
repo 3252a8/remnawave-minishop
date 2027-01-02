@@ -12,6 +12,7 @@ type AdminErrorPayload = {
 type AdminTranslate = (key: string, vars?: Record<string, unknown>, fallback?: string) => string;
 
 const ADMIN_ERROR_KEYS: Record<string, string> = {
+  shared_access: "error_shared_access",
   help_changed: "help_layout_changed",
   help_text_required: "help_text_required",
   help_link_invalid: "help_link_url_invalid",

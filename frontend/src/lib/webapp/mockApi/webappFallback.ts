@@ -1,3 +1,4 @@
+import { familyDemoProfile } from "./familyDemo";
 import { formatCheckoutDate } from "../../checkout/dateText";
 import { checkoutEndDateText } from "../../checkout/endDate";
 import { sampleEndDate, sampleSubscriptionFields } from "../../checkout/sampleSubscription";
@@ -261,53 +262,56 @@ export function webappFallbackResponse(
     const { user_id: legacyUserId, ...user } = DEV_MOCK.data.user;
     const surveyWallet = restoreDemoSurveyBalance();
     return clone(
-      settingsDemo({
-        ...DEV_MOCK.data,
-        ...(surveyWallet ? { balance: surveyWallet } : {}),
-        ...(grace === "1" || grace === "expired"
-          ? {
-              subscription: {
-                ...DEV_MOCK.data.subscription,
-                active: false,
-                status: "EXPIRED",
-                ...sampleSubscriptionFields(0, yesterday, currentLang),
-                grace_until: grace === "1" ? sampleSubscriptionFields(3, yesterday).end_date : null,
-                grace_banner_appearance: String(
-                  demoSettingsChanges.get("SUBSCRIPTION_GRACE_APPEARANCE_JSON")?.value || "{}"
-                ),
-              },
-            }
-          : {}),
-        referral: referralDemo(
-          demoReferralBalances(
-            issueReviewReferral(DEV_MOCK.data.referral, currentLang),
-            DEV_MOCK.data.settings.user_balance_enabled ? currentDemoBalance().currency : null
-          )
-        ),
-        user: {
-          ...user,
-          id: user.id ?? legacyUserId,
-          login_method_rewards: demoLoginRewards(Boolean(user.telegram_linked)),
-          ...(demoLoginRewardEmailUnlinked()
+      familyDemoProfile(
+        settingsDemo({
+          ...DEV_MOCK.data,
+          ...(surveyWallet ? { balance: surveyWallet } : {}),
+          ...(grace === "1" || grace === "expired"
             ? {
-                email: null,
-                email_verified: false,
-                email_addresses: [],
-                notification_email: null,
+                subscription: {
+                  ...DEV_MOCK.data.subscription,
+                  active: false,
+                  status: "EXPIRED",
+                  ...sampleSubscriptionFields(0, yesterday, currentLang),
+                  grace_until:
+                    grace === "1" ? sampleSubscriptionFields(3, yesterday).end_date : null,
+                  grace_banner_appearance: String(
+                    demoSettingsChanges.get("SUBSCRIPTION_GRACE_APPEARANCE_JSON")?.value || "{}"
+                  ),
+                },
               }
             : {}),
-          ...(botRole === "user" || botRole === "admin" || botRole === "owner"
-            ? { is_admin: botRole !== "user", is_owner: botRole === "owner" }
-            : {}),
-        },
-        settings: {
-          ...DEV_MOCK.data.settings,
-          ...(params.get("merge_demo") === "provider-only" ? { email_auth_enabled: false } : {}),
-          gifts_enabled:
-            DEV_MOCK.config.giftsEnabled !== false &&
-            !["disabled", "disabled-empty"].includes(demo),
-        },
-      })
+          referral: referralDemo(
+            demoReferralBalances(
+              issueReviewReferral(DEV_MOCK.data.referral, currentLang),
+              DEV_MOCK.data.settings.user_balance_enabled ? currentDemoBalance().currency : null
+            )
+          ),
+          user: {
+            ...user,
+            id: user.id ?? legacyUserId,
+            login_method_rewards: demoLoginRewards(Boolean(user.telegram_linked)),
+            ...(demoLoginRewardEmailUnlinked()
+              ? {
+                  email: null,
+                  email_verified: false,
+                  email_addresses: [],
+                  notification_email: null,
+                }
+              : {}),
+            ...(botRole === "user" || botRole === "admin" || botRole === "owner"
+              ? { is_admin: botRole !== "user", is_owner: botRole === "owner" }
+              : {}),
+          },
+          settings: {
+            ...DEV_MOCK.data.settings,
+            ...(params.get("merge_demo") === "provider-only" ? { email_auth_enabled: false } : {}),
+            gifts_enabled:
+              DEV_MOCK.config.giftsEnabled !== false &&
+              !["disabled", "disabled-empty"].includes(demo),
+          },
+        })
+      )
     );
   }
   if (cleanPath === "/balance" && method === "GET")

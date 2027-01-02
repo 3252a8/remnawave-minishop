@@ -10,6 +10,7 @@
     Pencil,
     Tag,
     Trash2,
+    UserPlus,
   } from "$components/ui/icons.js";
   import { deviceClientLabel } from "$lib/webapp/deviceClient.js";
   import { deviceName, type DeviceFieldsContext } from "$lib/webapp/deviceFields";
@@ -24,12 +25,15 @@
     context,
     onrename,
     ondisconnect,
+    ongive = null,
     onclose,
   }: {
     device: DeviceView | null;
     context: DeviceFieldsContext;
     onrename: (device: DeviceView) => void;
     ondisconnect: (device: DeviceView) => void;
+    /** Gives the device to another person; null when the tariff has no place for one. */
+    ongive?: ((device: DeviceView) => void) | null;
     onclose: () => void;
   } = $props();
 
@@ -106,6 +110,17 @@
         >
           <Pencil size={16} />
           {t("wa_devices_rename")}
+        </Button>
+      {/if}
+      {#if device.token && ongive}
+        <Button
+          variant="secondary"
+          class="wide"
+          data-webapp-action="give-device"
+          onclick={() => ongive(device)}
+        >
+          <UserPlus size={16} />
+          {t("wa_family_give_device")}
         </Button>
       {/if}
       {#if device.can_disconnect}

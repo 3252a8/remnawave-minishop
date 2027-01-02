@@ -6,6 +6,7 @@ import { demoApiResponse } from "./mockApi/datasetApi";
 import { partnerProgramDemoResponse } from "./mockApi/partnerProgramResponse";
 import { webappFallbackResponse } from "./mockApi/webappFallback";
 import { giftsDemoResponse } from "./mockApi/giftsDemo";
+import { familyAdminDemoResponse, familyDemoResponse } from "./mockApi/familyDemo";
 import { checkoutLayoutsResponse } from "./mockApi/checkoutLayouts";
 import { checkoutEmailDemo } from "./mockApi/checkoutEmail";
 import { advertisingDemoResponse } from "./mockApi/advertisingDemo";
@@ -92,6 +93,14 @@ export async function mockApi(
   if (cleanPath === "/theme-effects") return { ok: true, effect: null };
   const giftsResponse = giftsDemoResponse(cleanPath, options, path);
   if (giftsResponse !== undefined) return giftsResponse;
+  const familyResponse = familyDemoResponse(cleanPath, options);
+  if (familyResponse !== undefined) return familyResponse;
+  const familyAdminResponse = familyAdminDemoResponse(
+    cleanPath,
+    new URLSearchParams(query),
+    (DATASET.adminUsers || []).map((user) => Number(user.user_id))
+  );
+  if (familyAdminResponse !== undefined) return familyAdminResponse;
   const checkoutLayouts = checkoutLayoutsResponse(cleanPath, options, query);
   if (checkoutLayouts !== undefined) return checkoutLayouts;
   const apiTokens = apiTokensResponse(cleanPath, options);

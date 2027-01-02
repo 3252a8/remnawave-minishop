@@ -115,6 +115,7 @@ html.theme-key-my-theme [data-part-base="card"] {
 | --- | --- |
 | `devices.summary` | Лимит устройств и докупка мест |
 | `devices.card` | Подключённое устройство |
+| `devices.family` | Вход в раздел «Близкие» |
 | `install.picker` | Выбор платформы и приложения |
 | `install.step` | Шаг инструкции |
 | `install.subscription` | Ссылка подписки с QR-кодом и копированием |
