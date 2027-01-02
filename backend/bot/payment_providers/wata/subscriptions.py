@@ -297,7 +297,13 @@ class WataSubscriptionMixin(WataSubscriptionRuntime):
                 session, WATA_PROVIDER, transaction_id
             )
             if existing is not None and str(existing.status or "").lower() == "succeeded":
+                if int(existing.payment_id) == int(record.anchor_payment_id):
+                    return await self._acknowledge_settled_initial_charge(
+                        session, record, payload, transaction_id
+                    )
                 await session.commit()
+                if str(record.status or "").strip().lower() in _STOPPED_STATUSES:
+                    return web.Response(text="ok")
                 replaced = await self._cancel_superseded_subscriptions(record)
                 return (
                     web.Response(text="ok")
@@ -372,6 +378,37 @@ class WataSubscriptionMixin(WataSubscriptionRuntime):
             logger.exception("Wata subscription attribution mismatch: id=%s", subscription_id)
             return None
 
+    async def _acknowledge_settled_initial_charge(
+        self,
+        session: AsyncSession,
+        record: WataSubscription,
+        payload: Mapping[str, Any],
+        transaction_id: str,
+    ) -> web.Response:
+        prior_status = str(record.status or "").strip().lower()
+        stopped = prior_status in _STOPPED_STATUSES
+        if int(record.charges_count or 0) == 0:
+            await wata_subscription_dal.record_charge(
+                session,
+                record,
+                payment_id=transaction_id,
+                charged_at=_parse_wata_datetime(payload.get("paymentDateTime")),
+            )
+            if stopped:
+                record.status = prior_status
+                await session.flush()
+            else:
+                await self._mirror_local_auto_renew(session, record, enabled=True)
+        await session.commit()
+        if stopped:
+            return web.Response(text="ok")
+        replaced = await self._cancel_superseded_subscriptions(record)
+        return (
+            web.Response(text="ok")
+            if replaced
+            else web.Response(status=500, text="replacement_incomplete")
+        )
+
     async def _settle_initial_charge(
         self,
         session: AsyncSession,
@@ -382,6 +419,22 @@ class WataSubscriptionMixin(WataSubscriptionRuntime):
         anchor = await payment_dal.get_payment_by_db_id(session, int(record.anchor_payment_id))
         if anchor is None:
             return web.Response(status=404, text="payment_not_found")
+        if str(anchor.status or "").lower() == "succeeded":
+            if str(anchor.provider_payment_id or "").strip() != transaction_id:
+                response = await self._settle_renewal_charge(
+                    session, record, payload, transaction_id
+                )
+                if response.status != 200:
+                    return response
+                replaced = await self._cancel_superseded_subscriptions(record)
+                return (
+                    web.Response(text="ok")
+                    if replaced
+                    else web.Response(status=500, text="replacement_incomplete")
+                )
+            return await self._acknowledge_settled_initial_charge(
+                session, record, payload, transaction_id
+            )
         await wata_subscription_dal.record_charge(
             session,
             record,
@@ -396,6 +449,7 @@ class WataSubscriptionMixin(WataSubscriptionRuntime):
         )
         if settled is None:
             return web.Response(status=500, text="processing_error")
+        await session.commit()
         replaced = await self._cancel_superseded_subscriptions(record)
         await self._mirror_local_auto_renew_after_commit(
             str(record.wata_subscription_id), enabled=True
@@ -464,6 +518,7 @@ class WataSubscriptionMixin(WataSubscriptionRuntime):
         )
         if claimed is None:
             return web.Response(text="ok")
+        subscription_id = str(record.wata_subscription_id)
         await wata_subscription_dal.record_charge(
             session,
             record,
@@ -471,11 +526,10 @@ class WataSubscriptionMixin(WataSubscriptionRuntime):
             charged_at=_parse_wata_datetime(payload.get("paymentDateTime")),
         )
         outcome = await self._finalize_subscription_payment(session, claimed, record)
-        return (
-            web.Response(text="ok")
-            if outcome is not None
-            else web.Response(status=500, text="processing_error")
-        )
+        if outcome is None:
+            return web.Response(status=500, text="processing_error")
+        await self._mirror_local_auto_renew_after_commit(subscription_id, enabled=True)
+        return web.Response(text="ok")
 
     async def _cancel_superseded_subscriptions(self, record: WataSubscription) -> bool:
         """Keep the newly confirmed mandate and stop every older live one."""
