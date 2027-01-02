@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import User, UserEmailAddress
+from ..models import User, UserEmailAddress, UserExternalIdentity
 
 
 class EmailAddressConflictError(ValueError):
@@ -90,15 +90,50 @@ async def upsert_user_email_address(
             address.source = str(source or "email")[:32]
 
     if is_primary:
-        await session.execute(
-            update(UserEmailAddress)
-            .where(
-                UserEmailAddress.user_id == user_id,
-                UserEmailAddress.email != normalized,
-                UserEmailAddress.is_primary == True,
+        previous_primaries = list(
+            (
+                await session.execute(
+                    select(UserEmailAddress).where(
+                        UserEmailAddress.user_id == user_id,
+                        UserEmailAddress.email != normalized,
+                        UserEmailAddress.is_primary == True,
+                    )
+                )
             )
-            .values(is_primary=False)
+            .scalars()
+            .all()
         )
+        if previous_primaries:
+            provider_identities = list(
+                (
+                    await session.execute(
+                        select(UserExternalIdentity).where(
+                            UserExternalIdentity.user_id == user_id,
+                            UserExternalIdentity.email_verified == True,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            backed_provider_emails = {
+                (
+                    str(identity.provider or "").strip().lower(),
+                    normalize_account_email(str(identity.email or "")),
+                )
+                for identity in provider_identities
+                if identity.email
+            }
+            for previous in previous_primaries:
+                previous_key = (
+                    str(previous.source or "").strip().lower(),
+                    normalize_account_email(str(previous.email or "")),
+                )
+                if previous_key in backed_provider_emails:
+                    previous.is_primary = False
+                else:
+                    await session.delete(previous)
+            await session.flush()
         address.is_primary = True
     if is_notification:
         await session.execute(
