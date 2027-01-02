@@ -29,6 +29,7 @@ from bot.services.broadcast_personalization import (
     render_broadcast_text,
 )
 from bot.services.message_composition import (
+    MAX_MESSAGE_BUTTONS,
     MESSAGE_CHANNELS,
     MessageButton,
     MessageButtonInput,
@@ -52,6 +53,62 @@ from db.dal import broadcast_dal, user_dal
 logger = logging.getLogger(__name__)
 
 TELEGRAM_MESSAGE_MAX_LENGTH = 4096
+_PERSONALIZED_BUTTON_URL_ERRORS = frozenset({"button_url_required", "button_url_invalid"})
+
+
+def _delivery_error(exc: Exception) -> str:
+    if isinstance(exc, MessageValidationError):
+        return exc.detail or exc.code
+    return str(exc) or type(exc).__name__
+
+
+def _resolve_recipient_buttons(
+    button_inputs: list[MessageButtonInput],
+    *,
+    context: BroadcastUserContext | None,
+    language: str,
+    i18n: JsonI18n,
+    settings: Settings,
+    bot_username: str | None,
+) -> list[MessageButton]:
+    survey_count = sum(button.kind == "survey_vote" for button in button_inputs)
+    if len(button_inputs) - survey_count > MAX_MESSAGE_BUTTONS or survey_count > 4:
+        raise MessageValidationError("too_many_buttons", str(MAX_MESSAGE_BUTTONS))
+    resolved: list[MessageButton] = []
+    for button in button_inputs:
+        has_shortcodes = bool(known_shortcodes(button.url))
+        candidate = (
+            replace(
+                button,
+                url=render_broadcast_text(
+                    button.url,
+                    context,
+                    lang=language,
+                    i18n=i18n,
+                    settings=settings,
+                    bot_username=bot_username or "",
+                    escape=False,
+                ),
+            )
+            if has_shortcodes
+            else button
+        )
+        try:
+            resolved.extend(
+                resolve_message_buttons(
+                    [candidate],
+                    mini_app_url=settings.SUBSCRIPTION_MINI_APP_URL,
+                    bot_username=bot_username,
+                    language=language,
+                    translate=lambda lang, key: i18n.gettext(lang, key),
+                    default_language=settings.DEFAULT_LANGUAGE,
+                )
+            )
+        except MessageValidationError as exc:
+            if has_shortcodes and exc.code in _PERSONALIZED_BUTTON_URL_ERRORS:
+                continue
+            raise
+    return resolved
 
 
 @dataclass(frozen=True)
@@ -274,6 +331,7 @@ class AdminBroadcastDeliveryService:
                     needed,
                     self.audience_service.panel_service,
                 )
+                await session.commit()
 
         button_cache: dict[tuple[str, int | None], list[MessageButton]] = {}
 
@@ -288,31 +346,13 @@ class AdminBroadcastDeliveryService:
         def buttons_for(language: str, user_id: int) -> list[MessageButton]:
             cache_key = (language, user_id if button_shortcodes else None)
             if cache_key not in button_cache:
-                context = contexts.get(user_id)
-                personalized_inputs = [
-                    replace(
-                        button,
-                        url=render_broadcast_text(
-                            button.url,
-                            context,
-                            lang=language,
-                            i18n=self.i18n,
-                            settings=self.settings,
-                            bot_username=self.bot_username,
-                            escape=False,
-                        ),
-                    )
-                    if known_shortcodes(button.url)
-                    else button
-                    for button in button_inputs
-                ]
-                button_cache[cache_key] = resolve_message_buttons(
-                    personalized_inputs,
-                    mini_app_url=self.settings.SUBSCRIPTION_MINI_APP_URL,
-                    bot_username=self.bot_username,
+                button_cache[cache_key] = _resolve_recipient_buttons(
+                    button_inputs,
+                    context=contexts.get(user_id),
                     language=language,
-                    translate=lambda lang, key: self.i18n.gettext(lang, key),
-                    default_language=self.settings.DEFAULT_LANGUAGE,
+                    i18n=self.i18n,
+                    settings=self.settings,
+                    bot_username=self.bot_username,
                 )
             return button_cache[cache_key]
 
@@ -328,48 +368,74 @@ class AdminBroadcastDeliveryService:
         failed = 0
         catalog = registered_channels()
         email_recipients: list[BroadcastEmailRecipient] = []
+
+        async def fail_delivery(delivery_id: int, user_id: int, exc: Exception) -> str:
+            nonlocal failed
+            error = _delivery_error(exc)
+            if not isinstance(exc, MessageValidationError):
+                logger.warning(
+                    "Broadcast render failed for delivery %s user %s: %s",
+                    delivery_id,
+                    user_id,
+                    error,
+                )
+            failed += 1
+            await self._mark_result(delivery_id, success=False, error=error)
+            return error
+
         for delivery in deliveries:
+            delivery_id = int(delivery.delivery_id)
+            user_id = int(delivery.user_id)
             language = language_for(delivery)
             template = resolve_localized_text(
-                texts,
-                language=language,
-                default_language=self.settings.DEFAULT_LANGUAGE,
+                texts, language=language, default_language=self.settings.DEFAULT_LANGUAGE
             )
-            rendered = (
-                render_broadcast_text(
-                    template,
-                    contexts.get(int(delivery.user_id)),
-                    lang=language,
-                    i18n=self.i18n,
-                    settings=self.settings,
-                    bot_username=self.bot_username,
-                    escape=True,
+            try:
+                rendered = (
+                    render_broadcast_text(
+                        template,
+                        contexts.get(user_id),
+                        lang=language,
+                        i18n=self.i18n,
+                        settings=self.settings,
+                        bot_username=self.bot_username or "",
+                        escape=True,
+                    )
+                    if needed
+                    else template
                 )
-                if needed
-                else template
-            )
+            except Exception as exc:
+                render_error = await fail_delivery(delivery_id, user_id, exc)
+                if delivery.channel not in MESSAGE_CHANNELS:
+                    channel = catalog.get(str(delivery.channel))
+                    if channel is not None:
+                        bid = int(broadcast.broadcast_id)
+                        status = BroadcastStatus(bid, delivery_id, user_id, "failed", render_error)
+                        await plugin_broadcasts.notify(channel, status)
+                continue
             if delivery.channel == "telegram":
                 if len(rendered) > TELEGRAM_MESSAGE_MAX_LENGTH:
                     failed += 1
-                    await self._mark_result(
-                        int(delivery.delivery_id), success=False, error="message_too_long"
-                    )
+                    await self._mark_result(delivery_id, success=False, error="message_too_long")
+                    continue
+                try:
+                    resolved_buttons = buttons_for(language, user_id)
+                except Exception as exc:
+                    await fail_delivery(delivery_id, user_id, exc)
                     continue
                 await self._queue_telegram(
                     delivery,
                     rendered,
-                    buttons_for(language, int(delivery.user_id)),
+                    resolved_buttons,
                     image=telegram_photo,
                     defer_queue_status=True,
                 )
-                await queued_delivery(int(delivery.delivery_id))
+                await queued_delivery(delivery_id)
                 queued += 1
                 continue
 
             if delivery.channel != "email":
                 channel = catalog.get(str(delivery.channel))
-                delivery_id = int(delivery.delivery_id)
-                user_id = int(delivery.user_id)
                 error: str | None = "broadcast_channel_unavailable"
                 if channel is not None:
                     try:
@@ -385,8 +451,8 @@ class AdminBroadcastDeliveryService:
                             ),
                             image_id=str(image_id) if image_id else None,
                         )
-                    except MessageValidationError as exc:
-                        error = exc.detail or exc.code
+                    except Exception as exc:
+                        error = _delivery_error(exc)
                     else:
                         error = await plugin_broadcasts.send(channel, message)
                 await self._mark_result(delivery_id, success=error is None, error=error)
@@ -407,33 +473,36 @@ class AdminBroadcastDeliveryService:
                     )
                 continue
 
-            subject_template = resolve_localized_text(
-                subjects,
-                language=language,
-                default_language=self.settings.DEFAULT_LANGUAGE,
-            )
-            rendered_subject = (
-                render_broadcast_text(
-                    subject_template,
-                    contexts.get(int(delivery.user_id)),
-                    lang=language,
-                    i18n=self.i18n,
-                    settings=self.settings,
-                    bot_username=self.bot_username,
-                    escape=False,
+            try:
+                subject_template = resolve_localized_text(
+                    subjects, language=language, default_language=self.settings.DEFAULT_LANGUAGE
                 )
-                if needed and subject_template
-                else subject_template
-            )
+                rendered_subject = (
+                    render_broadcast_text(
+                        subject_template,
+                        contexts.get(user_id),
+                        lang=language,
+                        i18n=self.i18n,
+                        settings=self.settings,
+                        bot_username=self.bot_username or "",
+                        escape=False,
+                    )
+                    if needed and subject_template
+                    else subject_template
+                )
+                email_buttons = email_links_for_buttons(buttons_for(language, user_id))
+            except Exception as exc:
+                await fail_delivery(delivery_id, user_id, exc)
+                continue
             email_recipients.append(
                 BroadcastEmailRecipient(
-                    user_id=int(delivery.user_id),
+                    user_id=user_id,
                     email=str(delivery.destination),
                     language_code=language,
                     message_text=rendered,
                     subject=rendered_subject or None,
-                    buttons=email_links_for_buttons(buttons_for(language, int(delivery.user_id))),
-                    delivery_id=int(delivery.delivery_id),
+                    buttons=email_buttons,
+                    delivery_id=delivery_id,
                 )
             )
 
