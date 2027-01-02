@@ -941,6 +941,7 @@ export function createUsersStore({
     applyState,
     invalidateUsersQueries,
     refreshOpenedUserDetail,
+    reportUserActionError,
   };
   const squadOverrideActions = createUsersStoreSquadOverrideActions(userActionDependencies);
   const hwidResetActions = createUsersStoreHwidResetAction(userActionDependencies);
@@ -951,10 +952,7 @@ export function createUsersStore({
   });
   const notificationPreferenceActions =
     createUsersStoreNotificationPreferenceActions(userActionDependencies);
-  const balanceActions = createUsersStoreBalanceActions({
-    ...userActionDependencies,
-    reportUserActionError,
-  });
+  const balanceActions = createUsersStoreBalanceActions(userActionDependencies);
 
   return Object.assign(store, {
     updateState,

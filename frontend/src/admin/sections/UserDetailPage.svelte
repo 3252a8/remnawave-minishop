@@ -1,4 +1,31 @@
-﻿<script lang="ts">
+﻿<script module lang="ts">
+  export function shouldRequestPanelSquads(input: {
+    hasOpenedUser: boolean;
+    loadRequested: boolean;
+    loading: boolean;
+    squadsCount: number;
+  }): boolean {
+    return input.hasOpenedUser && !input.loadRequested && !input.loading && input.squadsCount === 0;
+  }
+
+  export function shouldRequestUserLogs(input: {
+    openedUserId: number | string | null;
+    userDetailTab: string;
+    loading: boolean;
+    loaded: boolean;
+    requestedForUserId: number | string | null;
+  }): boolean {
+    return (
+      input.openedUserId !== null &&
+      input.userDetailTab === "logs" &&
+      !input.loading &&
+      !input.loaded &&
+      input.requestedForUserId !== input.openedUserId
+    );
+  }
+</script>
+
+<script lang="ts">
   import { getTariffsStore, getUsersStore } from "$lib/admin/context";
   import UserDetailDialogs from "./user-detail/UserDetailDialogs.svelte";
   import UserDetailView from "./user-detail/UserDetailView.svelte";
@@ -67,6 +94,8 @@
   let avatarPreviewUrl = $state("");
   let avatarPreviewName = $state("");
   let tariffsLoadRequested = $state(false);
+  let panelSquadsLoadRequested = $state(false);
+  let userLogsRequestedForUserId = $state<number | string | null>(null);
 
   function pretty(val: unknown): string {
     if (val === true) return at("yes", {}, "Yes");
@@ -473,7 +502,15 @@
   });
 
   $effect(() => {
-    if (openedUser && !tariffsState.panelSquadsLoading && !tariffsState.panelSquads.length) {
+    if (
+      shouldRequestPanelSquads({
+        hasOpenedUser: Boolean(openedUser),
+        loadRequested: panelSquadsLoadRequested,
+        loading: tariffsState.panelSquadsLoading,
+        squadsCount: tariffsState.panelSquads.length,
+      })
+    ) {
+      panelSquadsLoadRequested = true;
       void tariffsStore.loadPanelSquads();
     }
   });
@@ -502,8 +539,22 @@
   });
 
   $effect(() => {
-    if (openedUser && userDetailTab === "logs" && !userLogsLoading && !userLogsLoaded) {
-      usersStore.loadUserLogs(0);
+    const openedUserId = openedUser?.user_id ?? null;
+    if (openedUserId === null || userDetailTab !== "logs") {
+      userLogsRequestedForUserId = null;
+      return;
+    }
+    if (
+      shouldRequestUserLogs({
+        openedUserId,
+        userDetailTab,
+        loading: userLogsLoading,
+        loaded: userLogsLoaded,
+        requestedForUserId: userLogsRequestedForUserId,
+      })
+    ) {
+      userLogsRequestedForUserId = openedUserId;
+      void usersStore.loadUserLogs(0);
     }
   });
 
@@ -513,6 +564,8 @@
       avatarPreviewUrl = "";
       avatarPreviewName = "";
       tariffsLoadRequested = false;
+      panelSquadsLoadRequested = false;
+      userLogsRequestedForUserId = null;
     }
   });
 
