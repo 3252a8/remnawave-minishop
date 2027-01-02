@@ -33,6 +33,7 @@ from bot.services.checkout_layouts import layout_for_tariffs
 from bot.services.legal_document_links import legal_document_links
 from bot.utils.invite_links import invitation_link_prefix
 from config.settings import Settings
+from config.subscription_guides_config import subscription_guides_status
 from config.webapp_themes_config import (
     public_themes_catalog_payload,
 )
@@ -820,6 +821,37 @@ async def index_route(request: web.Request) -> web.Response:
     return response
 
 
+_APP_DEEPLINK_SCHEME_RE = re.compile(r"^([a-z][a-z0-9+.-]{1,31}):", re.IGNORECASE)
+_BLOCKED_APP_DEEPLINK_SCHEME_RE = re.compile(
+    r"^(?:about|blob|data|file|filesystem|ftps?|https?|javascript|ms-msdt|search-ms|smb|vbscript|wss?)$",
+    re.IGNORECASE,
+)
+
+
+def _app_deeplink_allowed_schemes(request: web.Request, settings: Settings) -> list[str]:
+    schemes: set[str] = set()
+    stack: list[object] = []
+    cache = request.app.get("subscription_guides_config_cache")
+    if isinstance(cache, dict) and isinstance(cache.get("status"), dict):
+        stack.append(cache["status"].get("config"))
+    if settings.SUBSCRIPTION_GUIDES_ENABLED:
+        try:
+            stack.append(subscription_guides_status(settings).get("config"))
+        except Exception as exc:
+            logger.debug("Failed to read subscription guides schemes: %s", exc)
+    stack = [cfg["platforms"] for cfg in stack if isinstance(cfg, dict) and "platforms" in cfg]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            match = _APP_DEEPLINK_SCHEME_RE.match(str(node.get("link") or "").strip())
+            if match and not _BLOCKED_APP_DEEPLINK_SCHEME_RE.match(match.group(1)):
+                schemes.add(match.group(1).lower())
+            stack.extend(v for v in node.values() if isinstance(v, (dict, list)))
+        elif isinstance(node, list):
+            stack.extend(x for x in node if isinstance(x, (dict, list)))
+    return sorted(schemes)
+
+
 async def app_deeplink_route(request: web.Request) -> web.Response:
     settings: Settings = get_settings(request)
     if not settings.WEBAPP_ENABLED:
@@ -835,11 +867,12 @@ async def app_deeplink_route(request: web.Request) -> web.Response:
     lang = _normalize_language(query.get("lang") or settings.DEFAULT_LANGUAGE)
     messages = _app_deeplink_i18n_payload(request, lang)
     page_title = _webapp_page_title(settings, messages["title"])
-    messages_json = json.dumps(
-        messages,
-        ensure_ascii=False,
-        separators=(",", ":"),
-    ).replace("</", "<\\/")
+    messages_json = json.dumps(messages, ensure_ascii=False, separators=(",", ":")).replace(
+        "</", "<\\/"
+    )
+    allowed_schemes_json = json.dumps(
+        _app_deeplink_allowed_schemes(request, settings), separators=(",", ":")
+    )
     favicon_url = _resolve_webapp_favicon_url(settings, _resolve_webapp_logo_url(settings))
     html_text = (
         _read_template_text_cached(APP_DEEPLINK_TEMPLATE_PATH)
@@ -847,12 +880,10 @@ async def app_deeplink_route(request: web.Request) -> web.Response:
         .replace("__PAGE_TITLE__", html.escape(page_title, quote=False))
         .replace("__NONCE__", nonce)
         .replace("__MESSAGES_JSON__", messages_json)
+        .replace("__ALLOWED_SCHEMES_JSON__", allowed_schemes_json)
     )
     initial_theme_markup = _app_deeplink_theme_head_markup(
-        request,
-        initial_theme,
-        themes_catalog,
-        primary_color,
+        request, initial_theme, themes_catalog, primary_color
     )
     if initial_theme_markup:
         html_text = html_text.replace("</head>", f"{initial_theme_markup}\n</head>", 1)
@@ -867,6 +898,8 @@ def _app_deeplink_i18n_payload(request: web.Request, lang: str) -> dict[str, str
     gettext = getattr(i18n_instance, "gettext", None)
     payload: dict[str, str] = {}
     for payload_key, i18n_key in APP_DEEPLINK_I18N_KEYS.items():
+        if payload_key.startswith("payment"):
+            continue
         fallback = APP_DEEPLINK_I18N_FALLBACKS[i18n_key]
         value = ""
         if callable(gettext):
