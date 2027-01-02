@@ -50,15 +50,17 @@ from ..base import (
 )
 from ..shared import (
     PaymentSuccessRequest,
+    create_webapp_payment_record,
     describe_payment,
     finalize_successful_payment,
+    finalize_webapp_link_payment,
     make_translator,
+    mark_payment_failed_creation,
     notify_callback_parse_error,
     notify_service_unavailable,
     parse_payment_callback,
     payment_amount_and_currency_match,
     payment_failed,
-    payment_link_response,
     payment_record_amounts,
     payment_unavailable,
     payment_units_for_activation,
@@ -361,7 +363,7 @@ class CryptoPayService(BaseProviderService):
                     session,
                     payment_record.payment_id,
                     str(invoice.invoice_id),
-                    str(invoice.status),
+                    "pending_cryptopay",
                     provider_payment_url=str(invoice_url),
                     checkout_expires_at=resolve_checkout_expiration(
                         {"expiration_date": getattr(invoice, "expiration_date", None)}
@@ -474,6 +476,13 @@ class CryptoPayService(BaseProviderService):
             if not payment:
                 logger.error("CryptoPay webhook: payment %s not found.", payment_db_id)
                 return None
+            if str(getattr(payment, "provider", None) or "").strip().lower() != "cryptopay":
+                logger.error(
+                    "CryptoPay webhook: payment %s belongs to provider %s, not cryptopay.",
+                    payment_db_id,
+                    getattr(payment, "provider", None),
+                )
+                return None
             if payment.status in {"succeeded", "refunded", "reversed", "activation_failed"}:
                 logger.info("CryptoPay webhook: payment %s already processed.", payment_db_id)
                 return None
@@ -483,6 +492,16 @@ class CryptoPayService(BaseProviderService):
                     payment_db_id,
                     payment.user_id,
                     user_id,
+                )
+                return None
+            stored_provider_id = str(getattr(payment, "provider_payment_id", None) or "").strip()
+            invoice_id = str(invoice.invoice_id)
+            if stored_provider_id and stored_provider_id != invoice_id:
+                logger.error(
+                    "CryptoPay webhook: payment %s is bound to invoice %s, not %s.",
+                    payment_db_id,
+                    stored_provider_id,
+                    invoice_id,
                 )
                 return None
 
@@ -721,37 +740,104 @@ def create_service(ctx: ServiceFactoryContext) -> CryptoPayService:
 
 async def create_webapp_payment(ctx: WebAppPaymentContext) -> web.Response:
     service: CryptoPayService = app_required(ctx.request, "cryptopay_service", CryptoPayService)
-    if not service or not service.configured:
+    if not service or not service.configured or (client := service.client) is None:
         return payment_unavailable()
-    url = await service.create_invoice(
-        session=ctx.session,
-        user_id=ctx.user_id,
-        months=ctx.months,
-        amount=ctx.price,
-        description=ctx.description,
-        sale_mode=ctx.sale_mode,
-        url_kind="web",
-        currency=ctx.currency,
-        hwid_quote={
-            "valid_from": ctx.hwid_valid_from,
-            "valid_until": ctx.hwid_valid_until,
-            "pricing_period_months": ctx.hwid_pricing_period_months,
-            "proration_ratio": ctx.hwid_proration_ratio,
-            "full_price": ctx.hwid_full_price,
-            "traffic_bonus_bytes": ctx.hwid_traffic_bonus_bytes,
-        }
-        if ctx.hwid_valid_from and ctx.hwid_valid_until
-        else None,
-        hwid_device_count=ctx.hwid_device_count,
-        entitlement_context_snapshot=ctx.entitlement_context_snapshot,
-        checkout_total_amount=ctx.checkout_total_amount,
-        partner_balance_partner_id=ctx.partner_balance_partner_id,
-        partner_balance_amount_minor=ctx.partner_balance_amount_minor,
-        partner_balance_currency_scale=ctx.partner_balance_currency_scale,
-    )
-    if not url:
+
+    currency_code = normalize_payment_currency_code(ctx.currency or service.config.ASSET)
+    currency_type = str(service.config.CURRENCY_TYPE or "fiat").strip().lower()
+    if currency_code not in _cryptopay_supported_currencies(service.config):
+        logger.error(
+            "CryptoPay currency %s is not supported for currency_type=%s",
+            currency_code,
+            currency_type,
+        )
         return payment_failed()
-    return payment_link_response(payment_url=url, payment_id=None)
+
+    payment = None
+    invoice: CryptoPayInvoice | None = None
+    provider_response: Any = None
+    api_success = False
+    try:
+        amounts = payment_record_amounts(
+            months=ctx.months,
+            sale_mode=ctx.sale_mode,
+            traffic_gb=ctx.traffic_gb,
+            hwid_device_count=ctx.hwid_device_count,
+        )
+        payment = await create_webapp_payment_record(
+            ctx,
+            amount=ctx.price,
+            currency=currency_code,
+            status="pending_cryptopay",
+            provider="cryptopay",
+        )
+        traffic_units = ctx.traffic_gb if ctx.traffic_gb is not None else ctx.months
+        payload = json.dumps(
+            {
+                "user_id": str(ctx.user_id),
+                "subscription_months": str(ctx.months),
+                **fixed_day_metadata(ctx.sale_mode),
+                "payment_db_id": str(payment.payment_id),
+                "sale_mode": ctx.sale_mode,
+                "traffic_gb": str(traffic_units) if sale_mode_is_traffic(ctx.sale_mode) else None,
+                "hwid_devices": amounts.purchased_hwid_devices,
+            }
+        )
+        try:
+            invoice = await client.create_invoice(
+                amount=ctx.price,
+                currency_type=currency_type,
+                fiat=currency_code if currency_type == "fiat" else None,
+                asset=currency_code if currency_type == "crypto" else None,
+                description=ctx.description,
+                payload=payload,
+            )
+            api_success, provider_response = True, invoice
+        except CryptoPayApiError as exc:
+            logger.warning("CryptoPay WebApp invoice rejected for %s: %s", payment.payment_id, exc)
+            provider_response = {
+                "status": exc.status_code,
+                "error": exc.error_name or exc.error_code or str(exc),
+            }
+    except Exception:
+        await ctx.session.rollback()
+        if payment is not None:
+            try:
+                await mark_payment_failed_creation(
+                    ctx.session, int(payment.payment_id), failure_kind="local_creation_exception"
+                )
+            except Exception:
+                await ctx.session.rollback()
+                logger.exception(
+                    "CryptoPay failed to release checkout after error for payment %s",
+                    payment.payment_id,
+                )
+        logger.exception("CryptoPay WebApp payment failed")
+        return payment_failed()
+
+    raw_url = (
+        getattr(invoice, "web_app_invoice_url", None)
+        or getattr(invoice, "mini_app_invoice_url", None)
+        or getattr(invoice, "bot_invoice_url", None)
+    )
+    raw_id = getattr(invoice, "invoice_id", None) if invoice is not None else None
+    return await finalize_webapp_link_payment(
+        session=ctx.session,
+        payment=payment,
+        api_success=api_success,
+        payment_url=str(raw_url) if raw_url else None,
+        provider_payment_id=str(raw_id) if raw_id is not None and str(raw_id).strip() else None,
+        provider_response=provider_response,
+        checkout_expires_at=(
+            resolve_checkout_expiration(
+                {"expiration_date": getattr(invoice, "expiration_date", None)}
+            )
+            if invoice is not None
+            else None
+        ),
+        new_status="pending_cryptopay",
+        log_prefix="CryptoPay",
+    )
 
 
 _PRESENTATION_MANIFEST = tuple(
