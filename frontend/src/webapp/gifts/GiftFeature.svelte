@@ -1,6 +1,57 @@
+<script module lang="ts">
+  import type { GiftView } from "$lib/webapp/gifts.svelte.js";
+  import type { PendingPaymentView } from "$lib/webapp/types.js";
+
+  type GiftPendingState = {
+    open: boolean;
+    gifts: readonly GiftView[];
+    pending: PendingPaymentView | null;
+    receiptId: number;
+  };
+
+  export function isGiftPendingPayment(
+    payment: PendingPaymentView | null | undefined
+  ): payment is PendingPaymentView {
+    return Boolean(
+      payment &&
+      String(payment.sale_mode || "")
+        .split("|")
+        .includes("gift")
+    );
+  }
+
+  export function syncGiftPendingPayment(
+    state: GiftPendingState,
+    pendingPayment: PendingPaymentView | null | undefined,
+    gifts: readonly GiftView[] = state.gifts
+  ): void {
+    const previousPendingId = Number(state.pending?.payment_id || 0);
+    const nextPending = isGiftPendingPayment(pendingPayment) ? pendingPayment : null;
+    const delivered =
+      nextPending !== null &&
+      gifts.some((gift) => gift.payment_id === Number(nextPending.payment_id));
+    if (nextPending && !delivered) {
+      state.pending = nextPending;
+      return;
+    }
+    state.pending = null;
+    if (previousPendingId && !state.open && state.receiptId === previousPendingId) {
+      state.receiptId = 0;
+    }
+  }
+
+  export function closeGiftDialog(
+    state: Pick<GiftPendingState, "open" | "pending" | "receiptId">,
+    hasReceipt: boolean
+  ): void {
+    if (hasReceipt || !state.pending) state.receiptId = 0;
+    state.open = false;
+  }
+</script>
+
 <script lang="ts">
   import "./gift-checkout.css";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { Gift, Clock } from "$components/ui/icons.js";
   import Button from "$components/ui/button.svelte";
   import Input from "$components/ui/input.svelte";
@@ -11,13 +62,7 @@
   import { giftState } from "$lib/webapp/gifts.svelte.js";
   import { buildTariffCatalog, firstAvailableMethod } from "$lib/webapp/tariffs.js";
   import type { BillingStore } from "$lib/webapp/stores/billingStore.js";
-  import type {
-    PaymentMethodView,
-    PendingPaymentView,
-    PlanView,
-    Translate,
-    TermUnitLabel,
-  } from "$lib/webapp/types.js";
+  import type { PaymentMethodView, PlanView, Translate, TermUnitLabel } from "$lib/webapp/types.js";
   import type { ResolvedCheckoutBlock } from "$lib/checkout/resolve.js";
   import { activeCheckoutLayout, checkoutWindows } from "../checkout/checkoutTemplate.svelte.js";
   import PaymentCheckoutDialog from "../payment-dialogs/PaymentCheckoutDialog.svelte";
@@ -114,7 +159,7 @@
       plans = options.plans as PlanView[];
       emailAvailable = options.email_available;
       senderName = options.sender_name || "";
-      giftState.open = false;
+      closeGiftDialog(giftState, Boolean(receipt));
       billing.openPaymentModal(
         tariffMode,
         catalog.length === 1,
@@ -161,13 +206,9 @@
     if (!sendEmail && !activeCheckoutLayout()) recipientEmail = "";
   });
   $effect(() => {
-    if (
-      pendingPayment &&
-      String(pendingPayment.sale_mode || "")
-        .split("|")
-        .includes("gift")
-    )
-      giftState.pending = pendingPayment;
+    const payment = pendingPayment;
+    const gifts = giftState.gifts;
+    untrack(() => syncGiftPendingPayment(giftState, payment, gifts));
   });
   onMount(() => {
     const resume = () => {
@@ -183,10 +224,7 @@
   open={loggedIn && giftState.open}
   title={t("wa_gift_my_gifts")}
   closeLabel={t("wa_close")}
-  onclose={() => {
-    if (receipt) giftState.receiptId = 0;
-    giftState.open = false;
-  }}
+  onclose={() => closeGiftDialog(giftState, Boolean(receipt))}
 >
   {#if receipt}
     <div class="gift-receive">
@@ -203,17 +241,19 @@
         <div class="gift-hero"><Clock size={32} /></div>
         <h2 class="gift-ready-title">{t("wa_gift_payment_pending")}</h2>
         <p class="gift-lead">{t("wa_gift_payment_pending_description")}</p>
-        <div class="gift-pending-actions">
-          <Button
-            disabled={!giftState.pending || billing.payBusy}
-            onclick={() => giftState.pending && billing.resumePendingPayment(giftState.pending)}
-            >{t("wa_gift_payment_reopen")}</Button
-          >
-        </div>
+        {#if giftState.pending}
+          <div class="gift-pending-actions">
+            <Button
+              disabled={billing.payBusy}
+              onclick={() => giftState.pending && billing.resumePendingPayment(giftState.pending)}
+              >{t("wa_gift_payment_reopen")}</Button
+            >
+          </div>
+        {/if}
       </div>
     {/if}
     {#if error}<p class="gift-error" role="alert">{t(`wa_${error}`)}</p>{/if}
-    {#if !giftState.pending && !giftState.receiptId}<GiftEntry {t} />{/if}
+    {#if !giftState.pending}<GiftEntry {t} />{/if}
   {/if}
 </Dialog>
 
@@ -334,6 +374,10 @@
   }
   .gift-payment-pending {
     gap: var(--role-space-4, 16px);
+  }
+  .gift-payment-pending + :global(.gift-entry),
+  .gift-payment-pending + .gift-error {
+    margin-top: var(--role-space-4, 16px);
   }
   .gift-pending-actions {
     display: grid;

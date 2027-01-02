@@ -45,8 +45,13 @@
 
   const ordered = $derived(orderedGifts(gifts));
   const received = $derived(Boolean(store.token));
+  const pendingPaymentId = $derived(Number(store.pending?.payment_id || 0));
   /** A gift paid for a moment ago, its link not there yet. */
-  const pending = $derived(Boolean(store.pending) && !received);
+  const pending = $derived(
+    Boolean(store.pending) &&
+      !received &&
+      !(pendingPaymentId && gifts.some((item) => item.payment_id === pendingPaymentId))
+  );
   const main = $derived(received || pending ? null : (ordered[0] ?? null));
   const others = $derived(main ? ordered.slice(1) : ordered);
   const waits = $derived(!ordered.length && !received && !pending);
