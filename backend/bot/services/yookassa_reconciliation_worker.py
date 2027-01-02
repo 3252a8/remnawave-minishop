@@ -64,27 +64,36 @@ class YooKassaReconciliationWorker:
         self._stopped = asyncio.Event()
 
     async def run(self) -> None:
-        if not self.yookassa_service.configured:
-            logger.info("YooKassa reconciliation worker disabled: provider is not configured")
-            return
-
+        was_enabled: bool | None = None
         while not self._stopped.is_set():
             try:
-                async with redis_lock(
-                    self.settings,
-                    YOOKASSA_RECONCILIATION_LOCK,
-                    ttl_seconds=max(60, self._tick_seconds()),
-                ) as acquired:
-                    if not acquired:
-                        logger.info("YooKassa reconciliation tick skipped: Redis lock is held")
-                    else:
-                        started = time.monotonic()
-                        await self.tick()
+                if not self.yookassa_service.configured:
+                    if was_enabled is not False:
                         logger.info(
-                            "metric worker_tick_duration_seconds=%.3f "
-                            "worker=yookassa_reconciliation",
-                            time.monotonic() - started,
+                            "YooKassa reconciliation worker disabled: provider is not configured"
                         )
+                        was_enabled = False
+                else:
+                    if was_enabled is False:
+                        logger.info(
+                            "YooKassa reconciliation worker enabled: provider is configured"
+                        )
+                    was_enabled = True
+                    async with redis_lock(
+                        self.settings,
+                        YOOKASSA_RECONCILIATION_LOCK,
+                        ttl_seconds=max(60, self._tick_seconds()),
+                    ) as acquired:
+                        if not acquired:
+                            logger.info("YooKassa reconciliation tick skipped: Redis lock is held")
+                        else:
+                            started = time.monotonic()
+                            await self.tick()
+                            logger.info(
+                                "metric worker_tick_duration_seconds=%.3f "
+                                "worker=yookassa_reconciliation",
+                                time.monotonic() - started,
+                            )
             except Exception:
                 logger.exception("YooKassa reconciliation worker tick failed")
             with contextlib.suppress(TimeoutError):

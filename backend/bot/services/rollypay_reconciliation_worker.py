@@ -24,18 +24,24 @@ class RollyPayReconciliationWorker:
         self._stopped = asyncio.Event()
 
     async def run(self) -> None:
-        if not self.service.manages_recurrence:
-            logger.info("RollyPay subscription reconciliation disabled")
-            return
+        was_enabled: bool | None = None
         while not self._stopped.is_set():
             try:
-                async with redis_lock(
-                    self.service.settings,
-                    ROLLYPAY_RECONCILIATION_LOCK,
-                    ttl_seconds=max(60, self.interval_seconds),
-                ) as acquired:
-                    if acquired:
-                        await self.tick()
+                if not self.service.manages_recurrence:
+                    if was_enabled is not False:
+                        logger.info("RollyPay subscription reconciliation disabled")
+                        was_enabled = False
+                else:
+                    if was_enabled is False:
+                        logger.info("RollyPay subscription reconciliation enabled")
+                    was_enabled = True
+                    async with redis_lock(
+                        self.service.settings,
+                        ROLLYPAY_RECONCILIATION_LOCK,
+                        ttl_seconds=max(60, self.interval_seconds),
+                    ) as acquired:
+                        if acquired:
+                            await self.tick()
             except Exception:
                 logger.exception("RollyPay subscription reconciliation tick failed")
             with contextlib.suppress(TimeoutError):

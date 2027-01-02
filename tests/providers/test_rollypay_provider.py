@@ -3,9 +3,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import logging
 import time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from typing import Any, cast
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiogram import types
@@ -22,6 +24,7 @@ from bot.payment_providers.rollypay.subscriptions import (
     subscription_context_supported,
 )
 from bot.payment_providers.shared import CreatePaymentRequest
+from bot.services.rollypay_reconciliation_worker import RollyPayReconciliationWorker
 from bot.services.settings_override_service import apply_overrides
 from config.subscription_periods import with_period_days
 
@@ -526,3 +529,28 @@ def test_one_off_reversal_goes_through_the_status_path(
     assert response.status == 200
     update_status.assert_awaited_once_with(session, 7, local_status)
     provider_update.assert_not_awaited()
+
+
+def test_reconciliation_worker_enables_dynamically(caplog: pytest.LogCaptureFixture) -> None:
+    service, states = _service(), [False, True, False]
+    service.config.ENABLED = False
+    worker = RollyPayReconciliationWorker(cast(Any, SimpleNamespace()), service)
+    mod = "bot.services.rollypay_reconciliation_worker"
+    lock_cm = MagicMock(__aenter__=AsyncMock(return_value=True), __aexit__=AsyncMock())
+
+    async def _wait(coro: Any, **_kwargs: Any) -> None:
+        coro.close()
+        if states:
+            service.config.ENABLED = states.pop(0)
+            raise TimeoutError
+        worker.stop()
+
+    with (
+        caplog.at_level(logging.INFO, logger=mod),
+        patch.object(worker, "tick", AsyncMock()) as tick,
+        patch(f"{mod}.redis_lock", return_value=lock_cm) as lock,
+        patch(f"{mod}.asyncio.wait_for", side_effect=_wait),
+    ):
+        asyncio.run(worker.run())
+    counts = [sum(w in r.message for r in caplog.records) for w in ("disabled", "enabled")]
+    assert (tick.await_count, lock.call_count, *counts) == (1, 1, 2, 1)
