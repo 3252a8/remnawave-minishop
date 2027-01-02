@@ -149,3 +149,63 @@ def test_missing_platform_columns_are_distinguished_from_measured_zero() -> None
     )
     assert rows[0]["available_metrics"] == ["impressions"]
     assert rows[0]["impressions"] == 0 and rows[0]["clicks"] == 0
+
+
+def test_report_csv_export_forwards_active_filters() -> None:
+    import asyncio
+    from datetime import UTC
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from aiohttp import web
+    from aiohttp.test_utils import TestClient, TestServer
+
+    from bot.app.web.admin_api_impl import advertising_export
+
+    campaign = SimpleNamespace(ad_campaign_id=1)
+    session = AsyncMock()
+    session.get.return_value = campaign
+    context = AsyncMock()
+    context.__aenter__.return_value = session
+    report_mock = AsyncMock(
+        return_value={"currencies": [{"currency": "RUB", "net_minor": 1000, "purchases": 1}]}
+    )
+
+    async def run() -> None:
+        app = web.Application()
+        app.router.add_get("/ads/{campaign_id}/export", advertising_export.admin_ad_export_route)
+        with (
+            patch.object(advertising_export, "require_advertising_admin", return_value=1),
+            patch.object(
+                advertising_export,
+                "get_session_factory",
+                return_value=MagicMock(return_value=context),
+            ),
+            patch.object(advertising_export, "campaign_report", report_mock),
+        ):
+            async with TestClient(TestServer(app, host="127.0.0.1")) as client:
+                bad = await client.get(
+                    "/ads/1/export?kind=report&start=2026-12-01T00:00:00Z&end=2026-12-01T00:00:00Z"
+                )
+                assert bad.status == 400
+                resp = await client.get(
+                    "/ads/1/export?kind=report&period_mode=cohort"
+                    "&start=2026-12-01T00:00:00Z&end=2026-12-02T00:00:00Z"
+                    "&link_id=7&evidence=tagged_link&channel=web&currency=RUB"
+                )
+                assert resp.status == 200
+                body = (await resp.read()).decode("utf-8-sig")
+                assert "currency,net_minor,purchases" in body and "RUB,1000,1" in body
+
+    asyncio.run(run())
+    report_mock.assert_awaited_once_with(
+        session,
+        campaign,
+        start=datetime(2026, 12, 1, tzinfo=UTC),
+        end=datetime(2026, 12, 2, tzinfo=UTC),
+        period_mode="cohort",
+        link_id=7,
+        evidence="tagged_link",
+        channel="web",
+        currency="RUB",
+    )

@@ -4,6 +4,7 @@
   import AdWorkspace from "./advertising/AdWorkspace.svelte";
   import PaymentIdCell from "./PaymentIdCell.svelte";
   import AdUnassignedPanel from "./advertising/AdUnassignedPanel.svelte";
+  import { addOneUtcDay } from "./advertising/types";
   import { onMount } from "svelte";
   import Dialog from "$components/ui/dialog.svelte";
   import {
@@ -61,7 +62,7 @@
       status,
       sort: adsSort,
       ...(since ? { start: `${since}T00:00:00Z` } : {}),
-      ...(until ? { end: `${until}T00:00:00Z` } : {}),
+      ...(until ? { end: `${addOneUtcDay(until)}T00:00:00Z` } : {}),
     });
   }
 
