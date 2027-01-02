@@ -1,6 +1,11 @@
+import { QueryClient } from "@tanstack/svelte-query";
 import { describe, expect, it, vi } from "vitest";
 
-import { copyPaymentText, createPaymentsStore } from "./paymentsStore.svelte";
+import {
+  copyPaymentText,
+  createPaymentActionState,
+  createPaymentsStore,
+} from "./paymentsStore.svelte";
 
 describe("payment clipboard", () => {
   it("reports a copied value and exposes the value when copying is unavailable", async () => {
@@ -163,4 +168,79 @@ it("ignores an older payment response after switching cards", async () => {
   await first;
   expect(store.openedPayment?.payment_id).toBe(72);
   expect(store.paymentDetailLoading).toBe(false);
+});
+
+describe("payment mutation cache invalidation and modal action reset", () => {
+  it("invalidates detail, list, and user caches on finalize/reverse and skips on failure", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const keys = [
+      ["admin", "payments", "detail", 42],
+      ["admin", "payments"],
+      ["admin", "users"],
+    ];
+    let status = "failed";
+    const api = vi.fn(async (path: string) => {
+      if (path === "/admin/payments/42/finalize") status = "succeeded";
+      else if (path === "/admin/payments/42/reverse") status = "reversed";
+      else if (path === "/admin/payments/43/finalize") return { ok: false };
+      else if (path.startsWith("/admin/payments/"))
+        return { ok: true, payment: { payment_id: Number(path.split("/").pop()), status } };
+      else return { ok: true, payments: [], total: 0 };
+      return { ok: true, payment: { payment_id: 42, status } };
+    });
+    const store = createPaymentsStore({ api: api as never, queryClient });
+
+    await store.openPayment(42, { skipPush: true });
+    for (const [run, expected] of [
+      [() => store.finalizePayment("verified", false), "succeeded"],
+      [() => store.reversePayment("mistake", true), "reversed"],
+    ] as const) {
+      invalidateSpy.mockClear();
+      expect(await run()).toBe(true);
+      for (const queryKey of keys) expect(invalidateSpy).toHaveBeenCalledWith({ queryKey });
+      store.closePayment({ skipPush: true });
+      await store.openPayment(42, { skipPush: true });
+      expect(store.openedPayment?.status).toBe(expected);
+    }
+
+    invalidateSpy.mockClear();
+    await store.openPayment(43, { skipPush: true });
+    expect(await store.finalizePayment("verified", false)).toBe(false);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it("resets armed finalize/reverse state, reason, and checkboxes on payment switch or close", () => {
+    const action = createPaymentActionState();
+    const defaults = {
+      mode: null,
+      reason: "",
+      withoutReason: false,
+      confirmPromoConflict: false,
+      confirmSubscriptionEndChange: false,
+      restorePromoUsage: true,
+      refundToBalance: true,
+    };
+    const dirty = {
+      reason: "manual override",
+      withoutReason: true,
+      confirmPromoConflict: true,
+      confirmSubscriptionEndChange: true,
+      restorePromoUsage: false,
+      refundToBalance: false,
+    };
+    action.syncPaymentId(42);
+    action.start("finalize");
+    Object.assign(action, dirty);
+    action.syncPaymentId(42);
+    expect(action.mode).toBe("finalize");
+    action.syncPaymentId(99);
+    expect(action).toMatchObject(defaults);
+
+    action.start("reverse");
+    Object.assign(action, dirty);
+    action.reset();
+    expect(action).toMatchObject(defaults);
+  });
 });

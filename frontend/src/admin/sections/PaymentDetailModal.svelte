@@ -18,7 +18,10 @@
   } from "$components/patterns/admin/index.js";
   import Dialog from "$components/ui/dialog.svelte";
   import { Checkbox, Textarea } from "$components/ui/index.js";
-  import type { AdminPayment } from "../../lib/admin/stores/paymentsStore";
+  import {
+    createPaymentActionState,
+    type AdminPayment,
+  } from "../../lib/admin/stores/paymentsStore";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
   import {
     paymentAmountDisplay,
@@ -72,18 +75,24 @@
   } = $props();
 
   const paymentsStore = getPaymentsStore();
-  const closePayment = (): void => paymentsStore.closePayment();
   const openedPaymentId = $derived(paymentsStore.openedPaymentId as number | null);
   const openedPayment = $derived(paymentsStore.openedPayment as AdminPayment | null);
   const paymentDetailLoading = $derived(Boolean(paymentsStore.paymentDetailLoading));
   const paymentActionBusy = $derived(Boolean(paymentsStore.paymentActionBusy));
-  let actionMode = $state<"finalize" | "reverse" | null>(null);
-  let actionReason = $state("");
-  let withoutReason = $state(false);
-  let confirmPromoConflict = $state(false);
-  let confirmSubscriptionEndChange = $state(false);
-  let restorePromoUsage = $state(true);
-  let refundToBalance = $state(true);
+  const action = createPaymentActionState();
+
+  function resetActionState(): void {
+    action.reset();
+  }
+
+  function closePayment(): void {
+    resetActionState();
+    paymentsStore.closePayment();
+  }
+
+  $effect.pre(() => {
+    action.syncPaymentId(openedPaymentId);
+  });
   const payment = $derived(
     (openedPayment ||
       (openedPaymentId ? { payment_id: openedPaymentId } : null)) as AdminPayment | null
@@ -190,6 +199,7 @@
   function openPartner(): void {
     const partnerId = partnerAttribution?.partnerId;
     if (!partnerId) return;
+    resetActionState();
     paymentsStore.closePayment({ skipPush: true });
     onOpenPartnerCard(partnerId);
   }
@@ -197,6 +207,7 @@
   function openUser(): void {
     const userId = Number(payment?.user_id);
     if (!Number.isFinite(userId) || userId === 0) return;
+    resetActionState();
     paymentsStore.closePayment({ skipPush: true });
     onOpenUserCard(userId);
   }
@@ -204,42 +215,38 @@
   function openPromo(): void {
     const promoId = Number(payment?.promo_code_id);
     if (!Number.isFinite(promoId) || promoId <= 0) return;
+    resetActionState();
     paymentsStore.closePayment({ skipPush: true });
     onOpenPromoCard(promoId);
   }
 
   function startAction(mode: "finalize" | "reverse"): void {
-    actionMode = mode;
-    actionReason = "";
-    withoutReason = false;
-    confirmPromoConflict = false;
-    confirmSubscriptionEndChange = false;
-    restorePromoUsage = true;
-    refundToBalance = true;
+    action.start(mode);
   }
 
   function cancelAction(): void {
-    actionMode = null;
-    actionReason = "";
-    withoutReason = false;
+    resetActionState();
   }
 
   async function submitAction(): Promise<void> {
-    const reason = actionReason.trim();
-    if (!actionMode || !isReversalReasonValid(reason, actionMode === "reverse" && withoutReason))
+    const reason = action.reason.trim();
+    if (
+      !action.mode ||
+      !isReversalReasonValid(reason, action.mode === "reverse" && action.withoutReason)
+    )
       return;
     const succeeded =
-      actionMode === "finalize"
+      action.mode === "finalize"
         ? await paymentsStore.finalizePayment(
             reason,
-            confirmPromoConflict,
-            confirmSubscriptionEndChange
+            action.confirmPromoConflict,
+            action.confirmSubscriptionEndChange
           )
         : await paymentsStore.reversePayment(
             reason,
-            usesSubscriptionDays ? false : restorePromoUsage,
-            usesSubscriptionDays ? false : refundToBalance,
-            withoutReason
+            usesSubscriptionDays ? false : action.restorePromoUsage,
+            usesSubscriptionDays ? false : action.refundToBalance,
+            action.withoutReason
           );
     if (succeeded) cancelAction();
   }
@@ -720,14 +727,14 @@
             </ul>
           </section>
 
-          {#if payment.can_manual_finalize || payment.can_reverse || payment.status === "succeeded" || payment.manual_finalize_warnings?.includes("entitlement_context_conflict") || actionMode}
+          {#if payment.can_manual_finalize || payment.can_reverse || payment.status === "succeeded" || payment.manual_finalize_warnings?.includes("entitlement_context_conflict") || action.mode}
             <section class="admin-payment-panel admin-payment-actions-panel">
               <div class="admin-payment-panel-head">
                 <Database size={16} />
                 <h3>{at("payment_actions_title", {}, "Manual actions")}</h3>
               </div>
 
-              {#if !actionMode}
+              {#if !action.mode}
                 <div class="admin-payment-action-buttons admin-payment-action-buttons--triggers">
                   {#if payment.can_manual_finalize}
                     <AdminButton variant="primary" onclick={() => startAction("finalize")}>
@@ -753,7 +760,7 @@
               {:else}
                 <div class="admin-payment-action-confirm">
                   <p>
-                    {actionMode === "finalize"
+                    {action.mode === "finalize"
                       ? at(
                           "payment_manual_finalize_confirm",
                           {},
@@ -766,7 +773,7 @@
                         )}
                   </p>
 
-                  {#if actionMode === "reverse" && usesSubscriptionDays}
+                  {#if action.mode === "reverse" && usesSubscriptionDays}
                     <p class="admin-payment-action-confirm">
                       {at("payment_reverse_subscription_days", {
                         days: payment.subscription_days_spent,
@@ -774,7 +781,7 @@
                     </p>
                   {/if}
 
-                  {#if actionMode === "finalize" && payment.manual_finalize_warnings?.length}
+                  {#if action.mode === "finalize" && payment.manual_finalize_warnings?.length}
                     <ul class="admin-payment-warning-list">
                       {#each payment.manual_finalize_warnings as warning (warning)}
                         <li>{warningLabel(warning)}</li>
@@ -782,10 +789,10 @@
                     </ul>
                   {/if}
 
-                  {#if actionMode === "finalize" && payment.manual_finalize_requires_promo_confirmation}
+                  {#if action.mode === "finalize" && payment.manual_finalize_requires_promo_confirmation}
                     <label class="admin-payment-action-check">
                       <Checkbox
-                        bind:checked={confirmPromoConflict}
+                        bind:checked={action.confirmPromoConflict}
                         ariaLabel={at("payment_manual_confirm_promo_conflict")}
                         disabled={paymentActionBusy}
                       />
@@ -799,10 +806,10 @@
                     </label>
                   {/if}
 
-                  {#if actionMode === "finalize" && payment.manual_finalize_requires_context_confirmation}
+                  {#if action.mode === "finalize" && payment.manual_finalize_requires_context_confirmation}
                     <label class="admin-payment-action-check">
                       <Checkbox
-                        bind:checked={confirmSubscriptionEndChange}
+                        bind:checked={action.confirmSubscriptionEndChange}
                         ariaLabel={at("payment_manual_confirm_subscription_end_change")}
                         disabled={paymentActionBusy}
                       />
@@ -816,10 +823,10 @@
                     </label>
                   {/if}
 
-                  {#if actionMode === "reverse" && payment.promo_code_id && !usesSubscriptionDays}
+                  {#if action.mode === "reverse" && payment.promo_code_id && !usesSubscriptionDays}
                     <label class="admin-payment-action-check">
                       <Checkbox
-                        bind:checked={restorePromoUsage}
+                        bind:checked={action.restorePromoUsage}
                         ariaLabel={at("payment_reverse_restore_promo")}
                         disabled={paymentActionBusy}
                       />
@@ -833,17 +840,17 @@
                     </label>
                   {/if}
 
-                  {#if actionMode === "reverse" && payment.sale_mode
+                  {#if action.mode === "reverse" && payment.sale_mode
                       ?.split("|")
                       .includes("gift") && !usesSubscriptionDays}
                     <label class="admin-payment-action-check">
                       <Checkbox
-                        bind:checked={refundToBalance}
+                        bind:checked={action.refundToBalance}
                         ariaLabel={at("payment_reverse_gift_refund")}
                       />
                       <span>{at("payment_reverse_gift_refund")}</span>
                     </label>
-                    {#if refundToBalance && !payment.balance_enabled}
+                    {#if action.refundToBalance && !payment.balance_enabled}
                       <p class="admin-payment-action-unavailable">
                         {at("payment_reverse_gift_balance_disabled")}
                       </p>
@@ -855,7 +862,7 @@
                     <Textarea
                       rows={3}
                       maxlength={500}
-                      bind:value={actionReason}
+                      bind:value={action.reason}
                       ariaLabel={at("payment_action_reason", {}, "Reason")}
                       placeholder={at(
                         "payment_action_reason_placeholder",
@@ -865,10 +872,10 @@
                     />
                   </label>
 
-                  {#if actionMode === "reverse"}
+                  {#if action.mode === "reverse"}
                     <label class="admin-payment-action-check">
                       <Checkbox
-                        bind:checked={withoutReason}
+                        bind:checked={action.withoutReason}
                         ariaLabel={at("payment_reverse_without_reason")}
                       />
                       <span>{at("payment_reverse_without_reason")}</span>
@@ -884,18 +891,18 @@
                       {at("cancel", {}, "Cancel")}
                     </AdminButton>
                     <AdminButton
-                      variant={actionMode === "reverse" ? "danger" : "primary"}
+                      variant={action.mode === "reverse" ? "danger" : "primary"}
                       disabled={paymentActionBusy ||
                         !isReversalReasonValid(
-                          actionReason,
-                          actionMode === "reverse" && withoutReason
+                          action.reason,
+                          action.mode === "reverse" && action.withoutReason
                         ) ||
-                        (actionMode === "finalize" &&
+                        (action.mode === "finalize" &&
                           payment.manual_finalize_requires_promo_confirmation &&
-                          !confirmPromoConflict) ||
-                        (actionMode === "finalize" &&
+                          !action.confirmPromoConflict) ||
+                        (action.mode === "finalize" &&
                           payment.manual_finalize_requires_context_confirmation &&
-                          !confirmSubscriptionEndChange)}
+                          !action.confirmSubscriptionEndChange)}
                       onclick={submitAction}
                     >
                       {paymentActionBusy

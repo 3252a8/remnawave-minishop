@@ -15,11 +15,55 @@ import { adminErrorMessage, adminLoadErrorMessage } from "../errors.js";
 import { createAdminPerfSpan } from "../adminPerfMarks";
 import { periodRange, type PeriodFilter } from "../periodFilter";
 import { defineRawStateProperty } from "./rawStateProperty";
-import { fetchAdminQuery, type AdminQueryClient, type AdminQueryKey } from "./adminQueryCache";
+import {
+  fetchAdminQuery,
+  invalidateAdminQuery,
+  type AdminQueryClient,
+  type AdminQueryKey,
+} from "./adminQueryCache";
 
 const PAYMENTS_PAGE_SIZE = 25;
 const PAYMENTS_QUERY_KEY = ["admin", "payments"] as const;
 const PAYMENT_DETAIL_QUERY_KEY = ["admin", "payments", "detail"] as const;
+const USERS_QUERY_KEY = ["admin", "users"] as const;
+
+export type PaymentActionMode = "finalize" | "reverse" | null;
+
+export class PaymentActionState {
+  mode = $state<PaymentActionMode>(null);
+  reason = $state("");
+  withoutReason = $state(false);
+  confirmPromoConflict = $state(false);
+  confirmSubscriptionEndChange = $state(false);
+  restorePromoUsage = $state(true);
+  refundToBalance = $state(true);
+  #trackedPaymentId: number | null = null;
+
+  reset = (): void => {
+    this.mode = null;
+    this.reason = "";
+    this.withoutReason = false;
+    this.confirmPromoConflict = false;
+    this.confirmSubscriptionEndChange = false;
+    this.restorePromoUsage = true;
+    this.refundToBalance = true;
+  };
+
+  start = (mode: Exclude<PaymentActionMode, null>): void => {
+    this.reset();
+    this.mode = mode;
+  };
+
+  syncPaymentId = (paymentId: number | null): void => {
+    if (paymentId === this.#trackedPaymentId) return;
+    this.#trackedPaymentId = paymentId;
+    this.reset();
+  };
+}
+
+export function createPaymentActionState(): PaymentActionState {
+  return new PaymentActionState();
+}
 
 type AdminErrorResponse = { ok?: false; error?: string; message?: string; detail?: string };
 type AdminApi = ApiClient["api"];
@@ -209,6 +253,12 @@ export function createPaymentsStore({
     ];
   }
 
+  function invalidatePaymentMutationQueries(paymentId: number): void {
+    invalidateAdminQuery(queryClient, paymentDetailQueryKey(paymentId));
+    invalidateAdminQuery(queryClient, PAYMENTS_QUERY_KEY);
+    invalidateAdminQuery(queryClient, USERS_QUERY_KEY);
+  }
+
   function paymentLoadFailedText(): string {
     return at("payment_load_failed", {}, "Failed to load payment");
   }
@@ -368,6 +418,7 @@ export function createPaymentsStore({
         } satisfies PostPayload<"/api/admin/payments/{payment_id}/finalize">),
       });
       if (seq !== paymentDetailRequestSeq) {
+        if (isOkResponse(response)) invalidatePaymentMutationQueries(paymentId);
         void loadPayments({ refresh: true });
         return false;
       }
@@ -383,6 +434,7 @@ export function createPaymentsStore({
       }
       const result = unwrap(response);
       acceptActionPayment(result.payment);
+      invalidatePaymentMutationQueries(paymentId);
       onToast(at("payment_manual_finalize_success", {}, "Payment applied"));
       void loadPayments({ refresh: true });
       return true;
@@ -429,6 +481,7 @@ export function createPaymentsStore({
         } satisfies PostPayload<"/api/admin/payments/{payment_id}/reverse">),
       });
       if (seq !== paymentDetailRequestSeq) {
+        if (isOkResponse(response)) invalidatePaymentMutationQueries(paymentId);
         void loadPayments({ refresh: true });
         return false;
       }
@@ -444,6 +497,7 @@ export function createPaymentsStore({
       }
       const result = unwrap(response);
       acceptActionPayment(result.payment);
+      invalidatePaymentMutationQueries(paymentId);
       onToast(at("payment_reverse_success", {}, "Payment reversed"));
       void loadPayments({ refresh: true });
       return true;
