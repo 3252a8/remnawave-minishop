@@ -7,7 +7,12 @@
   } from "$lib/admin/context";
   import { channelLabel } from "$lib/admin/stores/broadcastChannels";
   import { Card, Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
-  import { draftTitle, messageFingerprint } from "$lib/admin/stores/broadcastEditor";
+  import {
+    activeEmailSubject,
+    draftTitle,
+    emailSubjectUpdate,
+    messageFingerprint,
+  } from "$lib/admin/stores/broadcastEditor";
   import type { BroadcastHistoryItem } from "$lib/admin/stores/broadcastHistory";
   import { Plus, Save, Send, Trash2 } from "$components/ui/icons.js";
   import { onMount } from "svelte";
@@ -61,6 +66,8 @@
   const activeText = $derived(
     activeLanguage ? (localizedTexts[activeLanguage] ?? "") : broadcastStore.broadcastText
   );
+  const localizedEmailSubjects = $derived(broadcastStore.broadcastEmailSubjects ?? {});
+  const emailSubject = $derived(activeEmailSubject(broadcastStore, activeLanguage));
   const writtenLanguages = $derived(
     Object.entries(localizedTexts)
       .filter(([, value]) => String(value ?? "").trim())
@@ -75,6 +82,10 @@
     broadcastStore.updateField({
       broadcastTexts: { ...localizedTexts, [activeLanguage]: next },
     });
+  }
+
+  function setEmailSubject(next: string): void {
+    broadcastStore.updateField(emailSubjectUpdate(broadcastStore, activeLanguage, next));
   }
 
   // Sample values for the client-side live preview only; the server preview
@@ -124,7 +135,6 @@
   const emailAvailable = $derived(broadcastStore.broadcastEmailAvailable);
   const emailAvailabilityKnown = $derived(broadcastStore.broadcastEmailAvailabilityKnown);
   const emailSelectable = $derived(!emailAvailabilityKnown || emailAvailable);
-  const emailSubject = $derived(broadcastStore.broadcastEmailSubject);
   const broadcastButtons = $derived(broadcastStore.broadcastButtons);
   const promoOptions = $derived(broadcastStore.broadcastPromoOptions);
   const promoOptionsLoading = $derived(Boolean(broadcastStore.broadcastPromoOptionsLoading));
@@ -236,8 +246,8 @@
       broadcastStore.broadcastImage ||
       broadcastStore.broadcastSurveyId ||
       broadcastButtons.length ||
-      emailSubject ||
-      Object.values(broadcastStore.broadcastEmailSubjects).some(Boolean)
+      emailSubject.trim() ||
+      Object.values(localizedEmailSubjects).some((value) => String(value ?? "").trim())
     )
   );
   let editorHeading = $state<HTMLHeadingElement>();
@@ -508,10 +518,7 @@
               {},
               "Leave empty to use the default subject"
             )}
-            oninput={(e) =>
-              broadcastStore.updateField({
-                broadcastEmailSubject: (e.currentTarget as HTMLInputElement).value,
-              })}
+            oninput={(e) => setEmailSubject((e.currentTarget as HTMLInputElement).value)}
           />
         </Label.Root>
       {/if}

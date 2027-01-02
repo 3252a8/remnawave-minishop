@@ -502,6 +502,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     const image = state.broadcastImage;
 
     try {
+      const emailSubjectsPayload = localizedForPayload(emailSubjects);
       const body = {
         survey_id: state.broadcastSurveyId,
         save_as_draft: save,
@@ -513,8 +514,8 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         texts: localizedForPayload(texts),
         channels,
         exclude_blocked_telegram: state.broadcastExcludeBlocked,
-        email_subject: emailSubject.trim(),
-        email_subjects: localizedForPayload(emailSubjects),
+        email_subject: Object.keys(emailSubjectsPayload).length ? "" : emailSubject.trim(),
+        email_subjects: emailSubjectsPayload,
         buttons: buttonsForPayload(buttons),
         scheduled_at:
           state.broadcastScheduleEnabled && state.broadcastScheduledAt
@@ -753,12 +754,12 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
   ): Promise<void> {
     if (state.broadcastPreviewBusy) return;
     const revision = previewRevision;
+    const language = state.broadcastLanguage.toLowerCase();
     const written = localizedForPayload(state.broadcastTexts);
-    const text =
-      state.broadcastText.trim() ||
-      written[state.broadcastLanguage] ||
-      Object.values(written)[0] ||
-      "";
+    const text = state.broadcastText.trim() || written[language] || Object.values(written)[0] || "";
+    const subjects = localizedForPayload(state.broadcastEmailSubjects);
+    const emailSubject =
+      subjects[language] || state.broadcastEmailSubject.trim() || Object.values(subjects)[0] || "";
     if (
       !text &&
       !Object.keys(written).length &&
@@ -773,9 +774,9 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
       const buttons = snapshotForPayload(state.broadcastButtons);
       const body = {
         text,
-        texts: localizedForPayload(state.broadcastTexts),
-        email_subject: state.broadcastEmailSubject.trim(),
-        email_subjects: localizedForPayload(state.broadcastEmailSubjects),
+        texts: written,
+        email_subject: emailSubject,
+        email_subjects: subjects,
         survey_id: state.broadcastSurveyId,
         user_id: userId,
         channels: channelsForPayload(state),
