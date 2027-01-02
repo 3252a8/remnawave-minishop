@@ -5,8 +5,10 @@
   import type { ThemeNav } from "$lib/webapp/navItems";
   import type { HomeSubscriptionView } from "$lib/theme/looks";
   import { onMount, untrack } from "svelte";
+  import { toast as sonnerToast } from "svelte-sonner";
   import { innerWidth } from "svelte/reactivity/window";
   import { getActionsStore, getSupportHelpStore } from "$lib/webapp/context";
+  import { shellState } from "$lib/webapp/shellState.svelte.js";
   import { supportHelpActions } from "$lib/webapp/supportHelpActions.js";
   import { qrLoginSiteLabel } from "$lib/webapp/qrLogin.js";
   import { giftState } from "$lib/webapp/gifts.svelte.js";
@@ -468,6 +470,10 @@
   );
   const menuButtons = $derived(shownMenuButtons(appSettings?.menu_buttons, telegramMiniAppContext));
   let balanceTopupOpen = $state(false);
+  function showToast(message: string): void {
+    const text = message.trim();
+    if (text) sonnerToast(text, { duration: 2400 });
+  }
   let loginMethodBusy = $state(false);
   let loginMethodStatus = $state("");
   const loginReward = createLoginRewardReceipt(() => user);
@@ -961,6 +967,8 @@
       {methods}
       {paymentMethodsDisplayMode}
       {openExternalLink}
+      loadData={() => shellState.appActions?.refreshAccount()}
+      {showToast}
       {currentLang}
       {t}
     />

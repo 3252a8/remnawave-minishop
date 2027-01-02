@@ -1,6 +1,163 @@
+<script module lang="ts">
+  import { isUnsafeAppUrl } from "$lib/webapp/appLinks.js";
+  import { createPaymentPolling, startCheckoutPolling } from "$lib/webapp/paymentPolling.js";
+  import type { PaymentStatusResponse } from "$lib/webapp/publicApi.js";
+  import { isQaPaymentUrl } from "$lib/webapp/qaPayment.js";
+  import { paymentOutcome } from "$lib/paymentStatus.js";
+  import { asWebappRecord } from "$lib/webapp/types.js";
+  import type { OpenLinkAction, Translate, WebappRecord } from "$lib/webapp/types.js";
+
+  export type BalanceTopupFlowDeps = {
+    fetchPaymentStatus: (paymentId: string) => Promise<PaymentStatusResponse>;
+    t: Translate;
+    openExternalLink: OpenLinkAction;
+    openQaPaymentLink: (url: string) => void;
+    loadData: () => Promise<unknown> | unknown;
+    showToast: (message: string) => void;
+    onClearPending: () => void;
+    onNotice: (message: string) => void;
+    onError: (message: string) => void;
+    onClose: () => void;
+  };
+
+  export function createBalanceTopupPaymentFlow(deps: BalanceTopupFlowDeps) {
+    const polling = createPaymentPolling();
+    let activeCheck: ReturnType<typeof polling> | null = null;
+    let stopPaymentPolling: (() => void) | undefined;
+    let generation = 0;
+
+    function stop(): void {
+      generation += 1;
+      stopPaymentPolling?.();
+      stopPaymentPolling = undefined;
+      activeCheck = null;
+    }
+
+    function destroy(): void {
+      stop();
+      polling.reset();
+    }
+
+    function isPolling(): boolean {
+      return Boolean(activeCheck?.checkout);
+    }
+
+    function openPaymentLink(url: string): void {
+      if (isQaPaymentUrl(url)) deps.openQaPaymentLink(url);
+      else deps.openExternalLink(url, "payment");
+    }
+
+    async function safeRefresh(): Promise<void> {
+      try {
+        await deps.loadData();
+      } catch (_error) {
+        void _error;
+      }
+    }
+
+    async function finishSuccess(): Promise<void> {
+      stop();
+      const token = generation;
+      deps.onClearPending();
+      deps.showToast(deps.t("wa_payment_success", {}, "Payment successful"));
+      await safeRefresh();
+      if (generation === token) deps.onClose();
+    }
+
+    function startPolling(paymentId: string): void {
+      if (!paymentId) return;
+      stop();
+      const check = polling(paymentId);
+      if (check.succeeded) return;
+      activeCheck = check;
+      stopPaymentPolling = startCheckoutPolling(
+        check,
+        () => deps.fetchPaymentStatus(paymentId),
+        async (status) => {
+          if (!status?.ok) return false;
+          const outcome = paymentOutcome(asWebappRecord(status));
+          if (outcome === "fulfilled") {
+            check.succeeded = true;
+            await finishSuccess();
+            return true;
+          }
+          if (outcome === "review") {
+            stop();
+            deps.onClearPending();
+            deps.onNotice(deps.t("wa_payment_pending_review"));
+            await safeRefresh();
+            return true;
+          }
+          if (outcome === "finalizing") {
+            deps.onClearPending();
+            deps.onNotice(deps.t("wa_payment_pending_finalization"));
+            return false;
+          }
+          if (outcome === "failed") {
+            stop();
+            deps.onClearPending();
+            deps.onNotice("");
+            deps.onError(deps.t("wa_balance_topup_failed"));
+            return true;
+          }
+          return false;
+        }
+      );
+    }
+
+    async function handleResponse(
+      response: WebappRecord,
+      onPending: (url: string, paymentId: string) => void
+    ): Promise<void> {
+      const outcome = paymentOutcome(response);
+      const rawId = response.payment_id;
+      const paymentId =
+        typeof rawId === "number" || typeof rawId === "string" ? String(rawId).trim() : "";
+
+      if (outcome === "review") {
+        stop();
+        deps.onClearPending();
+        deps.onNotice(deps.t("wa_payment_pending_review"));
+        await safeRefresh();
+        return;
+      }
+      if (outcome === "finalizing") {
+        deps.onClearPending();
+        deps.onNotice(deps.t("wa_payment_pending_finalization"));
+        startPolling(paymentId);
+        return;
+      }
+      if (outcome === "fulfilled") {
+        if (paymentId) polling(paymentId).succeeded = true;
+        await finishSuccess();
+        return;
+      }
+      const paymentUrl = String(
+        response.payment_url || response.confirmation_url || response.url || ""
+      ).trim();
+      if (outcome !== "pending" || isUnsafeAppUrl(paymentUrl)) {
+        throw new Error("balance_topup_failed");
+      }
+      // Telegram can ignore an asynchronous openLink without reporting an error.
+      // Keep the original URL available for a direct tap without another POST.
+      onPending(paymentUrl, paymentId);
+      openPaymentLink(paymentUrl);
+      startPolling(paymentId);
+    }
+
+    return {
+      handleResponse,
+      isPolling,
+      openPaymentLink,
+      startPolling,
+      stop,
+      destroy,
+    };
+  }
+</script>
+
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { isUnsafeAppUrl } from "$lib/webapp/appLinks.js";
   import { createCheckoutPaymentFallback } from "$lib/webapp/checkoutPaymentFallback.svelte.js";
   import { paymentProviderUnavailable } from "$lib/webapp/paymentFallback.js";
   import { billingErrorMessage } from "$lib/webapp/billingActions.js";
@@ -25,17 +182,10 @@
     StatusMessage,
   } from "$components/patterns/webapp/index.js";
   import AnimatedNumber from "$components/patterns/webapp/AnimatedNumber.svelte";
-  import { asWebappRecord } from "$lib/webapp/types.js";
-  import type {
-    BalanceView,
-    OpenLinkAction,
-    PaymentMethodView,
-    Translate,
-  } from "$lib/webapp/types.js";
-  import type { ApiClient } from "$lib/webapp/publicApi.js";
+  import type { BalanceView, PaymentMethodView } from "$lib/webapp/types.js";
+  import { buildPaymentStatusPath, type ApiClient } from "$lib/webapp/publicApi.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
   import { availableBalanceTopupMethods, decimalTopupAmount } from "$lib/webapp/balanceUiPolicy.js";
-  import { paymentOutcome } from "$lib/paymentStatus.js";
 
   let {
     api,
@@ -44,6 +194,9 @@
     methods = [],
     paymentMethodsDisplayMode = "dropdown",
     openExternalLink = () => {},
+    openQaPaymentLink = (url: string) => window.location.assign(url),
+    loadData = () => {},
+    showToast = () => {},
     t = (key) => key,
     currentLang = "ru",
     layout,
@@ -57,6 +210,9 @@
     methods?: PaymentMethodView[];
     paymentMethodsDisplayMode?: "dropdown" | "buttons" | string;
     openExternalLink?: OpenLinkAction;
+    openQaPaymentLink?: (url: string) => void;
+    loadData?: () => Promise<unknown> | unknown;
+    showToast?: (message: string) => void;
     t?: Translate;
     currentLang?: string;
     /** The template to draw with; by default the active one. */
@@ -120,8 +276,32 @@
   const selection = $derived(
     open ? { amount: numericAmount, method: selectedMethod, currency: balance.currency } : null
   );
-  let pending = $state.raw<{ selection: typeof selection; url: string } | null>(null);
+  let pending = $state.raw<{
+    selection: typeof selection;
+    url: string;
+    paymentId: string;
+  } | null>(null);
   const pendingUrl = $derived(pending?.selection === selection ? pending.url : "");
+  const paymentFlow = createBalanceTopupPaymentFlow({
+    fetchPaymentStatus: (paymentId) => api(buildPaymentStatusPath(paymentId)),
+    t: (...args) => t(...args),
+    openExternalLink: (...args) => openExternalLink(...args),
+    openQaPaymentLink: (url) => openQaPaymentLink(url),
+    loadData: () => loadData(),
+    showToast: (message) => showToast(message),
+    onClearPending: () => {
+      pending = null;
+    },
+    onNotice: (message) => {
+      if (open) notice = message;
+    },
+    onError: (message) => {
+      if (open) error = message;
+    },
+    onClose: () => {
+      open = false;
+    },
+  });
   const paymentMethods = $derived(
     methodsForPlan(availableMethods, {
       price: numericAmount,
@@ -195,11 +375,15 @@
     if (!attempt || !valid || demo) return;
     haptics.impact();
     if (pendingUrl) {
-      openExternalLink(pendingUrl, "payment");
+      paymentFlow.openPaymentLink(pendingUrl);
+      if (pending?.selection === attempt && pending.paymentId && !paymentFlow.isPolling()) {
+        paymentFlow.startPolling(pending.paymentId);
+      }
       return;
     }
     const reportUnavailable = paymentFallback.onUnavailable();
     const { method, amount } = attempt;
+    paymentFlow.stop();
     busy = true;
     error = "";
     try {
@@ -211,27 +395,9 @@
       );
       if (attempt !== selection) return;
       if (response.ok !== true) throw response;
-      const outcome = paymentOutcome(response);
-      if (outcome === "review" || outcome === "finalizing") {
-        notice = t(
-          outcome === "review" ? "wa_payment_pending_review" : "wa_payment_pending_finalization"
-        );
-        return;
-      }
-      if (outcome === "fulfilled") {
-        open = false;
-        return;
-      }
-      const paymentUrl = String(
-        response.payment_url || response.confirmation_url || response.url || ""
-      ).trim();
-      if (outcome !== "pending" || isUnsafeAppUrl(paymentUrl)) {
-        throw new Error("balance_topup_failed");
-      }
-      // Telegram can ignore an asynchronous openLink without reporting an error.
-      // Keep the original URL available for a direct tap without another POST.
-      pending = { selection: attempt, url: paymentUrl };
-      openExternalLink(paymentUrl, "payment");
+      await paymentFlow.handleResponse(response, (url, paymentId) => {
+        if (attempt === selection) pending = { selection: attempt, url, paymentId };
+      });
     } catch (cause) {
       if (attempt !== selection) return;
       if (paymentProviderUnavailable(cause)) {
@@ -270,6 +436,7 @@
 
   $effect(() => {
     if (!open) {
+      paymentFlow.stop();
       notice = "";
       pending = null;
     }
@@ -277,6 +444,7 @@
 
   onDestroy(() => {
     window.clearTimeout(manualAmountTimer);
+    paymentFlow.destroy();
   });
 </script>
 
