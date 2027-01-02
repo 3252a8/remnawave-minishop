@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -194,3 +195,66 @@ def test_admin_stats_count_unread_messages_by_status():
     assert (stats["active"], stats["closed"], stats["total"]) == (3, 1, 4)
     assert stats["unread_by_status"] == {"awaiting_admin": 3, "closed": 1}
     assert stats["total_unread_admin"] == 4
+
+
+def test_add_message_internal_note_preserves_last_message_metadata():
+    async def run() -> None:
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+            factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+            async with factory() as session:
+                session.add_all([User(user_id=1), User(user_id=99)])
+                session.add(SupportChangeClock(id=1, cursor=0))
+                await session.flush()
+
+                earlier = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+                ticket = await support_dal.create_ticket(
+                    session, 1, "Issue", "other", "normal", "User message"
+                )
+                ticket_id = int(ticket.ticket_id)
+                ticket.last_message_at = earlier
+                ticket.updated_at = earlier
+                await session.commit()
+                session.expire_all()
+
+                before, _ = await support_dal.get_ticket(session, ticket_id)
+                assert before is not None
+                initial_last_at, initial_updated_at = before.last_message_at, before.updated_at
+                initial_rev, initial_cursor = int(before.revision), int(before.change_cursor)
+
+                note = await support_dal.add_message(
+                    session, ticket_id, "admin", 99, "Note", is_internal_note=True
+                )
+                await session.commit()
+                assert note is not None
+                session.expire_all()
+
+                after_note, _ = await support_dal.get_ticket(session, ticket_id)
+                assert after_note is not None
+                assert after_note.last_message_at == initial_last_at
+                assert after_note.last_message_role == "user"
+                assert after_note.status == "awaiting_admin"
+                assert after_note.unread_user_count == 0
+                assert after_note.revision == initial_rev + 1
+                assert after_note.change_cursor == initial_cursor + 1
+                assert after_note.updated_at is not None and initial_updated_at is not None
+                assert after_note.updated_at > initial_updated_at
+
+                reply = await support_dal.add_message(
+                    session, ticket_id, "admin", 99, "Reply", is_internal_note=False
+                )
+                await session.commit()
+                assert reply is not None
+                session.expire_all()
+
+                after_reply, _ = await support_dal.get_ticket(session, ticket_id)
+                assert after_reply is not None
+                assert after_reply.last_message_role == "admin"
+                assert after_reply.last_message_at != initial_last_at
+                assert after_reply.status == "awaiting_user" and after_reply.unread_user_count == 1
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())

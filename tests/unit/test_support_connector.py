@@ -67,6 +67,7 @@ def test_context_is_owner_scoped_and_excludes_notes_contacts_and_admin_read_side
             await session.commit()
         context = await service.get_ticket_context(ticket_id, expected_user_id=1)
         assert [message.body for message in context.messages] == ["Question"]
+        assert context.last_message_role == "user"
         assert context.revision == 2
         assert not {"user_id", "name", "email", "username", "telegram_id"} & context.facts.keys()
         async with factory() as session:
