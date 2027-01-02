@@ -834,7 +834,7 @@ def _app_deeplink_allowed_schemes(request: web.Request, settings: Settings) -> l
     cache = request.app.get("subscription_guides_config_cache")
     if isinstance(cache, dict) and isinstance(cache.get("status"), dict):
         stack.append(cache["status"].get("config"))
-    if getattr(settings, "SUBSCRIPTION_GUIDES_ENABLED", False):
+    if settings.SUBSCRIPTION_GUIDES_ENABLED:
         try:
             stack.append(subscription_guides_status(settings).get("config"))
         except Exception as exc:
