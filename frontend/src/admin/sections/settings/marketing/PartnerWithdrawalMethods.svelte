@@ -23,6 +23,7 @@
   type MethodType = "bank_card" | "sbp" | "crypto";
   type CryptoNetwork = { id: string; label: string };
   type WithdrawalMethod = {
+    _uid?: string;
     id: string;
     type: MethodType;
     enabled: boolean;
@@ -61,7 +62,7 @@
     moveMethod: (index: number, offset: -1 | 1) => void;
     duplicateMethod: (index: number) => void;
     deleteMethod: (index: number) => void;
-    updateMethod: (index: number, updates: Partial<WithdrawalMethod>) => void;
+    updateMethod: (index: number, updates: Partial<Omit<WithdrawalMethod, "_uid">>) => void;
     addNetwork: (index: number) => void;
     updateNetwork: (
       methodIndex: number,
@@ -129,7 +130,7 @@
         </p>
       </AdminEmptyState>
     {/if}
-    {#each methods as method, index (method.id)}
+    {#each methods as method, index (method._uid ?? index)}
       <article
         class={[
           "partner-method-card",
