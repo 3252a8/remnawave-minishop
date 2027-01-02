@@ -18,9 +18,15 @@ from bot.payment_providers.shared.common import create_webapp_payment_record
 from bot.services.payment_promo import consume_payment_promo, load_payment_promo_effects
 from bot.services.promo_effects import PromoEffects
 from config.settings import Settings
+from db.advertising_models import (
+    AdOfferActivation,
+    AdPromoBinding,
+    AdPurchaseAttribution,
+    AdTouchpoint,
+)
 from db.dal import promo_code_dal
 from db.dal.promo_usage_dal import PromoUserLimit
-from db.models import Payment, PromoCode, PromoCodeActivation, User
+from db.models import AdCampaign, Payment, PromoCode, PromoCodeActivation, User
 
 
 async def _store(
@@ -33,9 +39,14 @@ async def _store(
                 sync,
                 tables=[
                     User.__table__,
+                    AdCampaign.__table__,
                     PromoCode.__table__,
+                    AdPromoBinding.__table__,
+                    AdTouchpoint.__table__,
                     Payment.__table__,
+                    AdPurchaseAttribution.__table__,
                     PromoCodeActivation.__table__,
+                    AdOfferActivation.__table__,
                 ],
             )
         )

@@ -7,6 +7,7 @@ from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from db.dal._sqlalchemy import rowcount
 from db.dal.promo_usage_dal import PromoUserLimit, can_repeat_activation, pending_promo_payment
 from db.models import Payment, PromoCode, PromoCodeActivation, User
 
@@ -829,6 +830,9 @@ async def consume_promo_activation(
     session.add(activation)
     await session.flush()
     await session.refresh(activation)
+    from bot.services.advertising.offers import record_offer_activation
+
+    await record_offer_activation(session, activation)
     return activation
 
 
@@ -838,21 +842,39 @@ async def release_promo_activation(
     user_id: int,
     payment_id: int | None = None,
 ) -> bool:
+    from db.advertising_models import AdOfferActivation
+
+    from .user_dal import lock_user_by_id
+
+    await lock_user_by_id(session, user_id)
     conditions = [
         PromoCodeActivation.promo_code_id == promo_code_id,
         PromoCodeActivation.user_id == user_id,
     ]
     if payment_id is not None:
         conditions.append(PromoCodeActivation.payment_id == payment_id)
-    result = await session.execute(select(PromoCodeActivation).where(and_(*conditions)).limit(1))
+    else:
+        conditions.append(PromoCodeActivation.payment_id.is_(None))
+    result = await session.execute(
+        select(PromoCodeActivation)
+        .where(and_(*conditions))
+        .order_by(PromoCodeActivation.activation_id.desc())
+        .limit(1)
+        .with_for_update()
+    )
     activation = result.scalar_one_or_none()
     if activation is None:
         return False
     await session.execute(
+        delete(AdOfferActivation).where(AdOfferActivation.activation_id == activation.activation_id)
+    )
+    deleted = await session.execute(
         delete(PromoCodeActivation).where(
             PromoCodeActivation.activation_id == activation.activation_id
         )
     )
+    if rowcount(deleted) != 1:
+        return False
     await session.execute(
         update(PromoCode)
         .where(PromoCode.promo_code_id == promo_code_id)

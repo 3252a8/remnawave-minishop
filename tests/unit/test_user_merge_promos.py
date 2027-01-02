@@ -11,9 +11,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, selectinload
 
+from db.advertising_models import (
+    AdOfferActivation,
+    AdPromoBinding,
+    AdPurchaseAttribution,
+    AdTouchpoint,
+)
 from db.dal import promo_code_dal
 from db.dal.user_merge_promos import merge_promo_activation_history
 from db.models import (
+    AdCampaign,
     MessageLog,
     Payment,
     PromoCode,
@@ -54,12 +61,17 @@ def store() -> Iterator[Session]:
         engine,
         tables=[
             User.__table__,
+            AdCampaign.__table__,
             MessageLog.__table__,
             Subscription.__table__,
             UserPanelSquadOverride.__table__,
             PromoCode.__table__,
+            AdPromoBinding.__table__,
+            AdTouchpoint.__table__,
             Payment.__table__,
+            AdPurchaseAttribution.__table__,
             PromoCodeActivation.__table__,
+            AdOfferActivation.__table__,
         ],
     )
     with Session(engine) as session:
