@@ -45,10 +45,26 @@ def gift_entitlement_snapshot(provider: str, payment: Any) -> str | None:
     return getattr(payment, "subscription_terms_snapshot", None) if provider == "gift" else None
 
 
+def family_terms_snapshot(tariff: Tariff) -> str:
+    return json.dumps(
+        {"version": 1, "tariff": tariff.model_dump(mode="json")},
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
 def gift_tariff(subscription: Any) -> Tariff | None:
-    """Frozen terms govern a redeemed gift, including worker quota/squad reconciliation."""
+    """Frozen terms of a redeemed gift or of access shared by another customer.
+
+    They govern the entitlement everywhere, including worker quota/squad reconciliation.
+    """
     raw = getattr(subscription, "gift_terms_snapshot", None)
-    if not isinstance(raw, str) or not raw or getattr(subscription, "provider", None) != "gift":
+    if (
+        not isinstance(raw, str)
+        or not raw
+        or getattr(subscription, "provider", None) not in {"gift", "family"}
+    ):
         return None
     data = json.loads(raw)
     tariff = Tariff.model_validate(data["tariff"]) if data.get("tariff") else None

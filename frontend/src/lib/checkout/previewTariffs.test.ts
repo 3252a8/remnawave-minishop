@@ -20,6 +20,7 @@ function tariff(patch: Partial<ShopTariff> & { key: string }): ShopTariff {
     day_conversion_from_dearer: null,
     enabled: true,
     external_squad_uuid: null,
+    family_members: 0,
     flexible_traffic_limit: null,
     hwid_device_limit: null,
     hwid_device_packages: null,

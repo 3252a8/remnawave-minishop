@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.context import get_email_auth_service, get_session_factory, get_settings
 from bot.app.web.webapp_auth import create_webapp_session_token
+from bot.services import family_access_merge
 from config.settings import Settings
 from db.dal import user_dal, user_email_dal
 from db.dal.user_dal import UserMergeConflictError
@@ -193,6 +194,7 @@ async def account_merge_confirm_route(request: web.Request) -> web.Response:
     settings = get_settings(request)
     async with get_session_factory(request)() as session:
         try:
+            await family_access_merge.lock(session, int(proof["source_user_id"]), user_id)
             for participant_id in sorted({user_id, int(proof["source_user_id"])}):
                 await user_dal.lock_user_by_id(session, participant_id)
             user = await user_dal.get_user_by_id(session, user_id)

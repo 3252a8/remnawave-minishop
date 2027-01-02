@@ -34,7 +34,12 @@ from config.tariffs_config import (
 )
 from db.dal import subscription_dal, user_dal
 
-from .billing_common import _billing_datetime_text, _billing_iso_datetime
+from .billing_common import (
+    _billing_datetime_text,
+    _billing_iso_datetime,
+    _shared_access_error,
+    _subscription_is_shared,
+)
 from .billing_payments import _active_tribute_recurrence, _create_subscription_payment
 from .common import (
     _coerce_int_or_none,
@@ -85,6 +90,8 @@ async def tariff_topup_options_route(request: web.Request) -> web.Response:
             return _json_error(
                 400, "subscription_required", "Active tariff subscription is required"
             )
+        if _subscription_is_shared(sub):
+            return _shared_access_error()
         if active_balance_recurrence(sub):
             return _json_error(
                 409,
@@ -182,6 +189,8 @@ async def tariff_change_options_route(request: web.Request) -> web.Response:
             return _json_error(
                 400, "subscription_required", "Active tariff subscription is required"
             )
+        if _subscription_is_shared(sub):
+            return _shared_access_error()
         if _active_tribute_recurrence(sub):
             return _json_error(
                 409,
@@ -236,6 +245,8 @@ async def tariff_change_route(request: web.Request) -> web.Response:
             user_id,
             db_user.panel_user_uuid,
         )
+        if _subscription_is_shared(sub):
+            return _shared_access_error()
         if _active_tribute_recurrence(sub):
             return _json_error(
                 409,
@@ -302,6 +313,8 @@ async def tariff_change_payment_route(request: web.Request) -> web.Response:
             return _json_error(
                 400, "subscription_required", "Active tariff subscription is required"
             )
+        if _subscription_is_shared(sub):
+            return _shared_access_error()
         if _active_tribute_recurrence(sub):
             return _json_error(
                 409,
@@ -369,7 +382,7 @@ async def device_topup_options_route(request: web.Request) -> web.Response:
         active = await subscription_service.get_active_subscription_details(session, user_id)
         availability = resolve_device_topup_availability(
             settings,
-            subscription_active=bool(sub and active),
+            subscription_active=bool(sub and active and not _subscription_is_shared(sub)),
             tariff_key=sub.tariff_key if sub else None,
             max_devices=active.get("max_devices") if active else None,
         )

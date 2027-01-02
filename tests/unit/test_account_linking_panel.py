@@ -404,7 +404,10 @@ class AccountLinkingPanelTests(unittest.IsolatedAsyncioTestCase):
             managed_recurring_provider_services={"platega": provider_service}
         )
         request = SimpleNamespace(app={"subscription_service": subscription_service})
-        session = SimpleNamespace()
+        session = SimpleNamespace(
+            scalar=AsyncMock(return_value=None),
+            scalars=AsyncMock(return_value=SimpleNamespace(all=list)),
+        )
         subscription = SimpleNamespace(subscription_id=17)
         merged = SimpleNamespace(user_id=42)
 

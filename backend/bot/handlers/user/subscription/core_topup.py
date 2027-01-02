@@ -1,4 +1,5 @@
 from aiogram import F, types
+from aiogram.filters import Filter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -27,6 +28,7 @@ from bot.services.device_topup_availability import (
     resolve_device_topup_availability,
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.services.telegram_account import require_telegram_account_id
 from bot.services.traffic_topup_availability import (
     TRAFFIC_TOPUP_UNLOCK_PERCENT,
@@ -42,7 +44,7 @@ from config.tariffs_config import (
     default_currency_key_for_settings,
     default_payment_currency_code_for_settings,
 )
-from db.dal import subscription_dal
+from db.dal import subscription_dal, user_dal
 
 from .core_common import (
     _assigned_tariff_key,
@@ -53,6 +55,33 @@ from .core_status import my_subscription_command_handler
 
 _SWITCH_MODES = {"d": "recalc_days", "g": "convert_days_to_gb"}
 _CUSTOMER_SWITCH_MODES = frozenset(_SWITCH_MODES.values())
+
+
+class UsesSharedAccess(Filter):
+    """The customer has somebody else's subscription: its plan and add-ons are not theirs."""
+
+    async def __call__(self, callback: types.CallbackQuery, session: AsyncSession) -> bool:
+        user = await user_dal.get_user_by_telegram_id(session, callback.from_user.id)
+        return user is not None and subscription_is_shared(
+            await subscription_dal.get_active_subscription_by_user_id(session, int(user.user_id))
+        )
+
+
+@router.callback_query(
+    F.data.startswith(
+        ("tariff_topup:", "tariff:premium_package:", "hwid_devices:", "tariff_change:")
+    ),
+    UsesSharedAccess(),
+)
+async def shared_access_callback(
+    callback: types.CallbackQuery, i18n_data: dict, settings: Settings
+) -> None:
+    """Registered first, so a button of an old message does not reach the purchases below."""
+    i18n: JsonI18n | None = i18n_data.get("i18n_instance")
+    language = i18n_data.get("current_language", settings.DEFAULT_LANGUAGE)
+    await callback.answer(
+        i18n.gettext(language, "wa_shared_access") if i18n else None, show_alert=True
+    )
 
 
 @router.callback_query(F.data.in_({"tariff_topup:list", "tariff_topup:list:bot"}))

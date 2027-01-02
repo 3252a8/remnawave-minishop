@@ -21,8 +21,8 @@ from bot.utils.traffic_reset import (
 from db.dal import subscription_dal, tariff_dal, user_dal
 
 from ._typing import SubscriptionServiceMixinContract
-from .entitlement_helpers import subscription_is_trial
-from .hwid_limits import resolve_hwid_base_limit
+from .entitlement_helpers import subscription_is_shared, subscription_is_trial
+from .hwid_limits import family_devices_of, resolve_hwid_base_limit
 from .profile import ProfileSubscription
 
 logger = logging.getLogger(__name__)
@@ -86,7 +86,9 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
                 device_topup_renewal_available=self._device_topup_renewal_available(
                     extra, until, local_active_sub.end_date
                 ),
-                max_devices=self._effective_hwid_limit(details["base_hwid_device_limit"], extra),
+                max_devices=self._effective_hwid_limit(
+                    details["base_hwid_device_limit"], extra, family_devices_of(local_active_sub)
+                ),
             )
             return details
         (
@@ -223,6 +225,7 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
                 hwid_limit = self._effective_hwid_limit(
                     local_active_sub.hwid_device_limit,
                     int(local_active_sub.extra_hwid_devices or 0),
+                    family_devices_of(local_active_sub),
                 )
             else:
                 hwid_limit = self.settings.USER_HWID_DEVICE_LIMIT
@@ -315,6 +318,7 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             expected_hwid_limit = self._effective_hwid_limit(
                 base_hwid_limit_for_payload,
                 active_extra_hwid_devices,
+                family_devices_of(local_active_sub),
             )
             if expected_hwid_limit is not None:
                 hwid_limit = expected_hwid_limit
@@ -406,6 +410,7 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             "traffic_limit_strategy": traffic_limit_strategy,
             "tariff_key": local_active_sub.tariff_key if local_active_sub else None,
             "balance_recurrence_active": active_balance_recurrence(local_active_sub),
+            "shared_access": subscription_is_shared(local_active_sub),
             "tariff_name": tariff.name(db_user.language_code or self.settings.DEFAULT_LANGUAGE)
             if tariff
             else None,

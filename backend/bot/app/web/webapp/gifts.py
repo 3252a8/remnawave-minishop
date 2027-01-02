@@ -18,6 +18,7 @@ from bot.services.checkout_addons import checkout_addon_grants
 from bot.services.gift_links import gift_telegram_url
 from bot.services.subscription_gifts import GiftError, activation_conflict, claim_gift, gift_url
 from bot.services.subscription_order_terms import read_subscription_terms
+from bot.services.subscription_service_impl.entitlement_helpers import yields_to_purchase
 from db.dal import gift_dal, payment_dal, subscription_dal, user_dal
 from db.gift_models import SubscriptionGift
 from db.models import Payment
@@ -196,7 +197,7 @@ async def gift_preview_route(request: web.Request) -> web.Response:
             get_settings(request).USER_TRAFFIC_STRATEGY,
         )
         result.extends_subscription = (
-            active is not None and not result.conflict and str(active.provider) != "trial"
+            active is not None and not result.conflict and not yields_to_purchase(active)
         )
         if result.status == "activating" and result.claimed_by_me:
             result.conflict = ""

@@ -12,6 +12,7 @@ from bot.middlewares.i18n import JsonI18n
 from bot.services.account_roles import can_ban_account
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.services.telegram_account import require_telegram_account_id
 from bot.states.admin_states import AdminStates
 from bot.utils.callback_answer import (
@@ -335,7 +336,11 @@ async def handle_change_tariff_apply(
         )
         if not result:
             await session.rollback()
-            await callback.answer(_("admin_user_tariff_change_error"), show_alert=True)
+            shared = subscription_is_shared(active_sub)
+            await callback.answer(
+                _("admin_error_shared_access" if shared else "admin_user_tariff_change_error"),
+                show_alert=True,
+            )
             return
         await message_log_dal.create_message_log_no_commit(
             session,

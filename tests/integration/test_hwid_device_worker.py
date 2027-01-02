@@ -11,7 +11,7 @@ class _Service:
         return tariff.hwid_device_limit
 
     @staticmethod
-    def _effective_hwid_limit(base_limit, extra_devices=0):
+    def _effective_hwid_limit(base_limit, extra_devices=0, family_devices=0):
         if base_limit is None:
             return None
         base_int = max(0, int(base_limit))

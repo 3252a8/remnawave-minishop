@@ -54,6 +54,8 @@ def _is_free_grant_subscription(subscription: Subscription) -> bool:
     if status in {"TRIAL", "ACTIVE_BONUS", "ACTIVE_MERGED_FREE_GRANT"}:
         return True
     provider = str(getattr(subscription, "provider", "") or "").strip().lower()
+    if provider == "family":
+        return True
     try:
         duration_months = int(getattr(subscription, "duration_months", 0) or 0)
     except (TypeError, ValueError):
@@ -99,14 +101,18 @@ def _decimal_value(value: object) -> Decimal:
 
 def _entitlement_rank(
     subscription: Subscription,
-) -> tuple[bool, Decimal, bool, int, bool, int, bool, int]:
-    """Prefer paid and more valuable tariff-owned state, excluding additive purchases."""
+) -> tuple[bool, bool, Decimal, bool, int, bool, int, bool, int]:
+    """Prefer paid and more valuable tariff-owned state, excluding additive purchases.
+
+    Access shared by another customer comes last: its terms belong to that customer.
+    """
     tier_baseline = max(0, int(getattr(subscription, "tier_baseline_bytes", 0) or 0))
     traffic_limit = max(0, int(getattr(subscription, "traffic_limit_bytes", 0) or 0))
     premium_baseline = max(0, int(getattr(subscription, "premium_baseline_bytes", 0) or 0))
     hwid_limit_raw = getattr(subscription, "hwid_device_limit", None)
     hwid_limit = -1 if hwid_limit_raw is None else int(hwid_limit_raw)
     return (
+        getattr(subscription, "provider", None) != "family",
         not _is_free_grant_subscription(subscription),
         _decimal_value(getattr(subscription, "effective_monthly_price_rub", None)),
         bool(getattr(subscription, "regular_unlimited_override", False))
@@ -247,6 +253,7 @@ def merge_subscription_state(
     if source_has_recurring and not target_has_recurring:
         for field in (
             "provider",
+            "gift_terms_snapshot",
             "promo_code_id",
             "auto_renew_enabled",
             "auto_renew_consent_version",
@@ -255,9 +262,10 @@ def merge_subscription_state(
             "period_semantics",
         ):
             setattr(target, field, getattr(source, field, None))
-    elif source_is_preferred and not target_has_recurring:
+    elif source_is_preferred and (not target_has_recurring or target.provider == "family"):
         for field in (
             "provider",
+            "gift_terms_snapshot",
             "promo_code_id",
             "duration_months",
             "duration_days",

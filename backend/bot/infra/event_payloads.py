@@ -187,6 +187,30 @@ class SubscriptionTariffChangedPayload(EventPayload):
     trigger: Literal["activation", "extension", "switch"]
 
 
+class FamilyMemberJoinedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "family.member_joined"
+
+    membership_id: int
+    owner_id: int
+    member_id: int
+
+
+class FamilyAccessEndedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "family.access_ended"
+
+    membership_id: int
+    owner_id: int
+    member_id: int
+    reason: str
+
+
+class FamilyChoiceRequiredPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "family.choice_required"
+
+    owner_id: int
+    choose_until: datetime
+
+
 class UserBannedPayload(EventPayload):
     EVENT_NAME: ClassVar[str] = "user.banned"
 

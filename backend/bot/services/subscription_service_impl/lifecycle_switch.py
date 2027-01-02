@@ -21,9 +21,10 @@ from .entitlement_helpers import (
     defer_tariff_change,
     record_tariff_change_best_effort,
     record_traffic_topup_best_effort,
+    subscription_is_shared,
     subscription_is_trial,
 )
-from .hwid_limits import resolve_hwid_base_limit
+from .hwid_limits import family_devices_of, resolve_hwid_base_limit
 from .sale_mode import parse_sale_mode_context
 from .tariff_change_quote import (
     TariffChangeQuoteSnapshot,
@@ -222,6 +223,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             "max_devices": self._effective_hwid_limit(
                 base_hwid_limit,
                 int(local_active_sub.extra_hwid_devices or 0),
+                family_devices_of(local_active_sub),
             ),
         }
 
@@ -282,7 +284,8 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
         sub = await subscription_dal.get_active_subscription_by_user_id(
             session, user_id, db_user.panel_user_uuid
         )
-        if not sub:
+        # Somebody else's subscription keeps its owner's plan: the worker would restore it.
+        if not sub or subscription_is_shared(sub):
             return None
         conversion_options = None
         conversion_panel = None
@@ -690,6 +693,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             hwid_device_limit=self._effective_hwid_limit(
                 panel_hwid_base_limit,
                 extra_hwid_devices,
+                family_devices_of(updated),
             ),
             include_default_squads=False,
         )

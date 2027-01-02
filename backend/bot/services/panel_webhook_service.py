@@ -33,6 +33,7 @@ from bot.services.subscription_lifecycle_notifications import (
     autorenew_48h_stage,
     subscription_auto_renew_supported,
 )
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.utils.display_datetime import display_expiry
 from config.settings import Settings
 from db.dal import subscription_dal, tariff_dal, user_dal
@@ -281,6 +282,9 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
                 if db_user and db_user.language_code
                 else self.settings.DEFAULT_LANGUAGE
             )
+            if not sub and db_user and await self._uses_shared_access(session, db_user):
+                # The owner pays and hears about the end; see FamilyNotifications.
+                return
             if not sub:
                 linked_telegram_id = getattr(db_user, "telegram_id", None) if db_user else None
                 if not linked_telegram_id or linked_telegram_id != telegram_id:
@@ -443,6 +447,13 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         await session.commit()
         if delivery.needs_retry:
             raise SubscriptionNotificationRetryError(delivery.retry_channels)
+
+    @staticmethod
+    async def _uses_shared_access(session: AsyncSession, user: User) -> bool:
+        _, latest = await subscription_dal.get_active_and_last_subscriptions(
+            session, int(user.user_id), user.panel_user_uuid
+        )
+        return subscription_is_shared(latest)
 
     async def _send_legacy_without_dedupe(
         self,

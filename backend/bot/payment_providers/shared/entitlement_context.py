@@ -55,6 +55,13 @@ class EntitlementPreflightResult:
         }
 
 
+def _needs_own_subscription(sale_mode: str) -> bool:
+    """Add-ons and a change of plan, which change the subscription they are bought for."""
+    return _sale_mode_base(sale_mode) in _STRICT_ACTIVE_ADDON_BASES or _is_combined_hwid_renewal(
+        sale_mode
+    )
+
+
 def _sale_mode_base(value: Any) -> str:
     return str(value or "").split("@", 1)[0].split("|", 1)[0]
 
@@ -101,7 +108,11 @@ def _subscription_checkout_snapshot(payment: Any) -> dict[str, Any] | None:
 
 
 def _preflight_checkout_context(
-    payment: Any, active_subscription: Any | None, *, allow_subscription_end_change: bool = False
+    payment: Any,
+    active_subscription: Any | None,
+    *,
+    allow_subscription_end_change: bool = False,
+    replaced_id: int | None = None,
 ) -> EntitlementPreflightResult | None:
     snapshot = _subscription_checkout_snapshot(payment)
     if snapshot is None:
@@ -136,6 +147,8 @@ def _preflight_checkout_context(
         return EntitlementPreflightResult(
             EntitlementPreflightStatus.INVALID, "checkout_context_invalid"
         )
+    if replaced_id is not None and replaced_id == grants.active_subscription_id:
+        return EntitlementPreflightResult(EntitlementPreflightStatus.OK)
     if current_id != grants.active_subscription_id:
         return EntitlementPreflightResult(
             EntitlementPreflightStatus.DETERMINISTIC_STALE, "active_subscription_changed"
@@ -158,8 +171,16 @@ def build_entitlement_context_snapshot(
 ) -> str | None:
     """Freeze the subscription a one-time entitlement checkout was quoted for."""
 
-    from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_trial
+    from bot.services.subscription_service_impl.entitlement_helpers import (
+        subscription_is_shared,
+        subscription_is_trial,
+    )
 
+    if subscription_is_shared(active_subscription):
+        if _needs_own_subscription(sale_mode):
+            raise EntitlementContextError("shared_access")
+        # A purchase replaces it, so nothing that happens to it can make the quote stale.
+        active_subscription = None
     active_subscription_id: int | None = None
     active_tariff_key: str | None = None
     if active_subscription is not None:
@@ -330,15 +351,33 @@ def preflight_payment_entitlement(
 ) -> EntitlementPreflightResult:
     """Pure deterministic guard run before a one-time entitlement is mutated."""
 
-    from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_trial
+    from bot.services.subscription_service_impl.entitlement_helpers import (
+        subscription_is_shared,
+        subscription_is_trial,
+    )
 
     sale_mode = str(getattr(payment, "sale_mode", "") or "")
     base = _sale_mode_base(sale_mode)
     if not payment_uses_entitlement_context(payment):
         return EntitlementPreflightResult(EntitlementPreflightStatus.NOT_APPLICABLE)
 
+    replaced_id: int | None = None
+    if active_subscription is not None and subscription_is_shared(active_subscription):
+        if _needs_own_subscription(sale_mode):
+            # An old invoice, paid after the customer took access shared by somebody else.
+            return EntitlementPreflightResult(
+                EntitlementPreflightStatus.DETERMINISTIC_STALE, "shared_access"
+            )
+        # The invoice may come from before the invitation and name the trial that the shared
+        # access continued on the same row.
+        replaced_id = int(active_subscription.subscription_id)
+        active_subscription = None
+
     checkout_preflight = _preflight_checkout_context(
-        payment, active_subscription, allow_subscription_end_change=allow_subscription_end_change
+        payment,
+        active_subscription,
+        allow_subscription_end_change=allow_subscription_end_change,
+        replaced_id=replaced_id,
     )
     if checkout_preflight is not None:
         if not checkout_preflight.allowed:
@@ -387,12 +426,16 @@ def preflight_payment_entitlement(
                 EntitlementPreflightStatus.INVALID,
                 "payment_target_mismatch",
             )
-        if current_subscription_id != snapshot.active_subscription_id:
+        if current_subscription_id != snapshot.active_subscription_id and (
+            replaced_id is None or replaced_id != snapshot.active_subscription_id
+        ):
             return EntitlementPreflightResult(
                 EntitlementPreflightStatus.DETERMINISTIC_STALE,
                 "active_subscription_changed",
             )
-        if current_tariff_key != snapshot.active_tariff_key:
+        if current_tariff_key != snapshot.active_tariff_key and (
+            replaced_id is None or replaced_id != snapshot.active_subscription_id
+        ):
             return EntitlementPreflightResult(
                 EntitlementPreflightStatus.DETERMINISTIC_STALE,
                 "active_tariff_changed",

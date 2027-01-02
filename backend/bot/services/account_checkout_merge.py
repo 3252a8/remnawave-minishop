@@ -7,9 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.auto_renew import managed_recurring_service_for, stop_provider_managed_recurrence
 from bot.payment_providers.shared import service_manages_recurrence
+from bot.services import family_access_merge
+from bot.services.family_access import FamilyAccessError
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_service_impl.core import SubscriptionService
 from db.dal import subscription_dal, user_dal
+from db.dal.user_merge_dal import UserMergeConflictError
 from db.models import User
 
 logger = logging.getLogger(__name__)
@@ -98,11 +101,47 @@ async def merge_confirmed_accounts(
             )
             return False
 
-    return await user_dal.merge_users(
+    shared_owners = (
+        await family_access_merge.lock(session, source_user_id, target_user_id)
+        if subscription_service is not None and source_user_id != target_user_id
+        else set()
+    )
+
+    async def settle_shared_access() -> None:
+        assert subscription_service is not None
+        try:
+            await family_access_merge.prepare(
+                session,
+                subscription_service,
+                source_user_id=source_user_id,
+                target_user_id=target_user_id,
+            )
+        except FamilyAccessError as exc:
+            raise UserMergeConflictError(
+                "Shared access could not be settled before the merge.",
+                message_key=f"wa_{exc.code}",
+                code="account_merge_conflict",
+            ) from exc
+
+    merged = await user_dal.merge_users(
         session,
         source_user_id=source_user_id,
         target_user_id=target_user_id,
         reason=reason,
         send_user_email=send_user_email,
         cancel_source_recurring=cancel_source_recurring,
+        settle_shared_access=settle_shared_access if shared_owners else None,
     )
+    if subscription_service is not None and shared_owners:
+        try:
+            async with session.begin_nested():
+                await family_access_merge.finish(
+                    session,
+                    subscription_service,
+                    shared_owners - {source_user_id} | {target_user_id},
+                )
+        except FamilyAccessError:
+            # Nothing of it is stored, so the worker sees the difference and repeats it.
+            logger.warning("Shared access of merged user %s waits for the worker", target_user_id)
+            await session.refresh(merged)
+    return merged

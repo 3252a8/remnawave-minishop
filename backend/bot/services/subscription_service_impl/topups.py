@@ -12,6 +12,7 @@ from db.dal import payment_dal, subscription_dal, tariff_dal, user_dal
 
 from ._typing import SubscriptionServiceMixinContract
 from .entitlement_helpers import record_traffic_topup_best_effort, subscription_is_trial
+from .hwid_limits import family_devices_of
 from .panel_squad_sync import PanelSquadSyncMixin
 
 logger = logging.getLogger(__name__)
@@ -105,7 +106,9 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
         new_regular_limit = previous_values["traffic_limit_bytes"]
         hwid_base_limit = previous_values["hwid_device_limit"]
         hwid_extra = previous_values["extra_hwid_devices"]
-        hwid_effective_limit = self._effective_hwid_limit(hwid_base_limit, hwid_extra)
+        hwid_effective_limit = self._effective_hwid_limit(
+            hwid_base_limit, hwid_extra, family_devices_of(sub)
+        )
         if regular_bytes > 0:
             baseline = int(sub.tier_baseline_bytes or (tariff.monthly_bytes if tariff else 0) or 0)
             if trial and sub.tier_baseline_bytes is None:
@@ -277,6 +280,7 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 hwid_device_limit=self._effective_hwid_limit(
                     previous_values["hwid_device_limit"],
                     previous_values["extra_hwid_devices"],
+                    family_devices_of(sub),
                 ),
                 include_default_squads=False,
             )

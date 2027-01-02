@@ -12,8 +12,11 @@ from bot.services.referral_accruals import utc_date
 from bot.services.reward_service import GIB, complete_grant, post_reward_balance
 from bot.services.subscription_order_terms import gift_tariff
 from bot.services.subscription_service_impl.core import SubscriptionService
-from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_trial
-from db.dal import subscription_dal, user_dal
+from bot.services.subscription_service_impl.entitlement_helpers import (
+    subscription_is_shared,
+    subscription_is_trial,
+)
+from db.dal import family_dal, subscription_dal, user_dal
 from db.reward_models import RewardGrant
 
 logger = logging.getLogger(__name__)
@@ -40,7 +43,15 @@ class RewardWorker:
             jobs = (
                 await session.execute(
                     select(RewardGrant.id, RewardGrant.user_id)
-                    .where(RewardGrant.status == "pending", due)
+                    .where(
+                        RewardGrant.status == "pending",
+                        due,
+                        # Grants of people on shared access wait and must not fill the batch.
+                        or_(
+                            RewardGrant.balance_pending.is_(True),
+                            ~family_dal.shares_access(RewardGrant.user_id),
+                        ),
+                    )
                     .order_by(RewardGrant.id)
                     .limit(50)
                 )
@@ -100,6 +111,16 @@ class RewardWorker:
         sub = await subscription_dal.get_active_subscription_by_user_id_for_update(
             session, grant.user_id
         )
+        waits = not (grant.days_applied or grant.skip_days) or not (
+            grant.traffic_applied or grant.skip_traffic
+        )
+        if waits and (
+            subscription_is_shared(sub)
+            or (sub is None and await family_dal.holds_access(session, grant.user_id))
+        ):
+            # Another customer sets the end and the traffic; see ReferralAccrualWorker.
+            self.retry(grant, "shared_access", waiting=True)
+            return
         if not grant.days_applied and not grant.skip_days:
             if grant.target_end_date is None:
                 now = datetime.now(UTC)

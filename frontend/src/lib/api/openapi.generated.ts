@@ -1527,6 +1527,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/family": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Families */
+    get: operations["get_admin_families_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/gifts": {
     parameters: {
       query?: never;
@@ -3664,6 +3681,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/users/{user_id}/family": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin User Family */
+    get: operations["get_admin_user_family_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/users/{user_id}/family/{member_id}/close": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Family Close */
+    post: operations["post_admin_family_close_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/users/{user_id}/hwid-device-limit": {
     parameters: {
       query?: never;
@@ -4749,6 +4800,142 @@ export interface paths {
     get: operations["get_extension_runtime_route"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/family": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Family */
+    get: operations["get_family_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/family/accept": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Family Accept */
+    post: operations["post_family_accept_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/family/close": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Family Close */
+    post: operations["post_family_close_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/family/invitation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Family Invitation */
+    post: operations["post_family_invitation_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/family/invite": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Family Invite */
+    post: operations["post_family_invite_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/family/keep": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Family Keep */
+    post: operations["post_family_keep_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/family/leave": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Family Leave */
+    post: operations["post_family_leave_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/family/member": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Family Member */
+    post: operations["post_family_member_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -7485,6 +7672,77 @@ export interface components {
       /** Help Topics */
       help_topics: components["schemas"]["AdminHelpTopicOut"][];
     };
+    /** AdminFamiliesOut */
+    AdminFamiliesOut: {
+      /** Families */
+      families: components["schemas"]["AdminFamilyOut"][];
+      /** Page Size */
+      page_size: number;
+      /** Total */
+      total: number;
+      totals: components["schemas"]["AdminFamilyTotalsOut"];
+    };
+    /** AdminFamilyMemberOut */
+    AdminFamilyMemberOut: {
+      /**
+       * Choose Until
+       * @default null
+       */
+      choose_until: string | null;
+      /** Devices */
+      devices: number;
+      /** Id */
+      id: number;
+      /**
+       * Invite Expires At
+       * @default null
+       */
+      invite_expires_at: string | null;
+      /**
+       * Joined At
+       * @default null
+       */
+      joined_at: string | null;
+      /** Name */
+      name: string;
+      /** Paused */
+      paused: boolean;
+      /** @default null */
+      person: components["schemas"]["AdminUserBriefOut"] | null;
+      /** Share Premium */
+      share_premium: boolean;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "invited" | "active";
+    };
+    /** AdminFamilyOut */
+    AdminFamilyOut: {
+      /** Capacity */
+      capacity: number;
+      /**
+       * Ends At
+       * @default null
+       */
+      ends_at: string | null;
+      /** Members */
+      members: components["schemas"]["AdminFamilyMemberOut"][];
+      owner: components["schemas"]["AdminUserBriefOut"];
+      /** Tariff Title */
+      tariff_title: string;
+    };
+    /** AdminFamilyTotalsOut */
+    AdminFamilyTotalsOut: {
+      /** Active */
+      active: number;
+      /** Invited */
+      invited: number;
+      /** Own Subscription */
+      own_subscription: number;
+      /** Owners */
+      owners: number;
+    };
     /** AdminGiftCreateBody */
     AdminGiftCreateBody: {
       /** @default null */
@@ -9890,6 +10148,18 @@ export interface components {
        * @default null
        */
       tariff_key: unknown;
+    };
+    /**
+     * AdminUserFamilyOut
+     * @description Both sides of one customer: whom they share with and who shares with them.
+     */
+    AdminUserFamilyOut: {
+      /** Given */
+      given: components["schemas"]["AdminFamilyMemberOut"][];
+      /** @default null */
+      owner: components["schemas"]["AdminUserBriefOut"] | null;
+      /** @default null */
+      received: components["schemas"]["AdminFamilyMemberOut"] | null;
     };
     /** AdminUserHwidDeviceLimitBody */
     AdminUserHwidDeviceLimitBody: {
@@ -14247,6 +14517,184 @@ export interface components {
        */
       shape: ("snow" | "heart" | "star" | "gift" | "bolt" | "garland" | "event") | null;
     };
+    /**
+     * FamilyAccessView
+     * @description The access this customer has from somebody else.
+     */
+    FamilyAccessView: {
+      /** Devices */
+      devices: number;
+      /**
+       * Ends At
+       * @default null
+       */
+      ends_at: string | null;
+      /**
+       * Occupied
+       * @default null
+       */
+      occupied: number | null;
+      /** Owner Name */
+      owner_name: string;
+      /** Share Premium */
+      share_premium: boolean;
+    };
+    /** FamilyCloseBody */
+    FamilyCloseBody: {
+      /** Id */
+      id: number;
+      /**
+       * Status
+       * @default null
+       */
+      status: ("invited" | "active") | null;
+    };
+    /** FamilyDeviceView */
+    FamilyDeviceView: {
+      /** Name */
+      name: string;
+      /** Token */
+      token: string;
+    };
+    /** FamilyInvitationView */
+    FamilyInvitationView: {
+      /**
+       * Conflict
+       * @default
+       */
+      conflict: string;
+      /** Devices */
+      devices: number;
+      /**
+       * Own Subscription Ends At
+       * @default null
+       */
+      own_subscription_ends_at: string | null;
+      /** Owner Name */
+      owner_name: string;
+      /** Share Premium */
+      share_premium: boolean;
+    };
+    /** FamilyInviteBody */
+    FamilyInviteBody: {
+      /**
+       * Device Token
+       * @default null
+       */
+      device_token: string | null;
+      /** Devices */
+      devices: number;
+      /** Name */
+      name: string;
+      /**
+       * Share Premium
+       * @default false
+       */
+      share_premium: boolean;
+    };
+    /** FamilyKeepBody */
+    FamilyKeepBody: {
+      /** Ids */
+      ids: number[];
+    };
+    /** FamilyMemberBody */
+    FamilyMemberBody: {
+      /** Devices */
+      devices: number;
+      /** Id */
+      id: number;
+      /** Name */
+      name: string;
+      /**
+       * Share Premium
+       * @default false
+       */
+      share_premium: boolean;
+    };
+    /** FamilyMemberView */
+    FamilyMemberView: {
+      /**
+       * Choose Until
+       * @default null
+       */
+      choose_until: string | null;
+      /** Devices */
+      devices: number;
+      /** Id */
+      id: number;
+      /**
+       * Invite Expires At
+       * @default null
+       */
+      invite_expires_at: string | null;
+      /** Name */
+      name: string;
+      /**
+       * Occupied
+       * @default null
+       */
+      occupied: number | null;
+      /** @default null */
+      old_device: components["schemas"]["FamilyDeviceView"] | null;
+      /** Share Premium */
+      share_premium: boolean;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "invited" | "active";
+      /**
+       * Telegram Url
+       * @default null
+       */
+      telegram_url: string | null;
+      /**
+       * Url
+       * @default null
+       */
+      url: string | null;
+    };
+    /** FamilyPlanView */
+    FamilyPlanView: {
+      /**
+       * Bigger Tariff Devices
+       * @default null
+       */
+      bigger_tariff_devices: number | null;
+      /**
+       * Bigger Tariff Seats
+       * @default null
+       */
+      bigger_tariff_seats: number | null;
+      /**
+       * Bigger Tariff Title
+       * @default null
+       */
+      bigger_tariff_title: string | null;
+      /** Capacity */
+      capacity: number;
+      /** Devices Left */
+      devices_left: number;
+      /**
+       * Occupied
+       * @default null
+       */
+      occupied: number | null;
+      /**
+       * Premium Title
+       * @default null
+       */
+      premium_title: string | null;
+      /** Seats */
+      seats: number;
+      /** Tariff Title */
+      tariff_title: string;
+    };
+    /** FamilyTokenBody */
+    FamilyTokenBody: {
+      /** Token */
+      token: string;
+    };
     /** FlexibleTrafficLimitConfig */
     FlexibleTrafficLimitConfig: {
       /** Max Total Gb */
@@ -18084,6 +18532,11 @@ export interface components {
        * @default null
        */
       external_squad_uuid: string | null;
+      /**
+       * Family Members
+       * @default 0
+       */
+      family_members: number;
       /** @default null */
       flexible_traffic_limit: components["schemas"]["FlexibleTrafficLimitConfig"] | null;
       /**
@@ -23284,6 +23737,29 @@ export interface operations {
       };
     };
   };
+  get_admin_families_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminFamiliesOut"];
+        };
+      };
+    };
+  };
   get_admin_gifts_route: {
     parameters: {
       query?: never;
@@ -27703,6 +28179,57 @@ export interface operations {
       };
     };
   };
+  get_admin_user_family_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminUserFamilyOut"];
+        };
+      };
+    };
+  };
+  post_admin_family_close_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: number;
+        member_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminUserFamilyOut"];
+        };
+      };
+    };
+  };
   post_admin_user_hwid_device_limit_route: {
     parameters: {
       query?: never;
@@ -29742,6 +30269,219 @@ export interface operations {
       };
     };
   };
+  get_family_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            access: components["schemas"]["FamilyAccessView"] | null;
+            enabled: boolean;
+            members: components["schemas"]["FamilyMemberView"][];
+            /** @constant */
+            ok: true;
+            plan: components["schemas"]["FamilyPlanView"] | null;
+          };
+        };
+      };
+    };
+  };
+  post_family_accept_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FamilyTokenBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_family_close_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FamilyCloseBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_family_invitation_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FamilyTokenBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            invitation: components["schemas"]["FamilyInvitationView"];
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_family_invite_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FamilyInviteBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_family_keep_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FamilyKeepBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_family_leave_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_family_member_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FamilyMemberBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
   get_gifts_route: {
     parameters: {
       query?: never;
@@ -30447,6 +31187,10 @@ export interface operations {
               user_balance_enabled?: boolean;
               user_hwid_device_limit?: number | null;
             };
+            shared_access: {
+              owner_name: string;
+              paused: boolean;
+            } | null;
             subscription: {
               active?: boolean;
               auto_renew_available?: boolean;

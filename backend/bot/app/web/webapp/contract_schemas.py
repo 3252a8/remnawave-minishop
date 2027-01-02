@@ -910,6 +910,16 @@ ME_RESPONSE_SCHEMA: dict[str, Any] = ok_envelope_with(
     {
         "user": WEBAPP_USER_SCHEMA,
         "subscription": WEBAPP_SUBSCRIPTION_SCHEMA,
+        "shared_access": {
+            "anyOf": [
+                {
+                    "type": "object",
+                    "required": ["owner_name", "paused"],
+                    "properties": {"owner_name": STRING_SCHEMA, "paused": BOOLEAN_SCHEMA},
+                },
+                {"type": "null"},
+            ]
+        },
         "referral": WEBAPP_REFERRAL_SCHEMA,
         "plans": PLAN_LIST_SCHEMA,
         "pending_payment": {

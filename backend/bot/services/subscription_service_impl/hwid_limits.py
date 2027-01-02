@@ -32,6 +32,15 @@ def resolve_hwid_base_limit(
     return configured
 
 
+def family_devices_of(subscription: object | None) -> int:
+    """Devices of this subscription that other people use under their own accounts."""
+    if getattr(subscription, "provider", None) == "family":
+        # Somebody else's devices: what this customer once gave is not taken from them.
+        return 0
+    given = getattr(subscription, "family_devices", 0)
+    return max(0, given) if isinstance(given, int) else 0
+
+
 @dataclass(frozen=True)
 class HwidDeviceLimits:
     """Resolved HWID device limits for one subscription."""

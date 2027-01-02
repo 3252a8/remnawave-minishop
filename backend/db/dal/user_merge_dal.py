@@ -158,8 +158,13 @@ async def merge_users(
     reason: str = "unknown",
     send_user_email: bool = False,
     cancel_source_recurring: RecurringCancellation | None = None,
+    settle_shared_access: Callable[[], Awaitable[None]] | None = None,
 ) -> User:
-    """Merge source user data into target user and remove the source row."""
+    """Merge source user data into target user and remove the source row.
+
+    ``settle_shared_access`` runs once the accounts are known to fit together and before
+    their subscriptions are read: it may already change the panel.
+    """
 
     if source_user_id == target_user_id:
         target = await get_user_by_id(session, target_user_id)
@@ -308,6 +313,9 @@ async def merge_users(
     ).scalar_one_or_none()
     if source_pending_application and target_pending_application:
         raise UserMergeConflictError("Both accounts have pending partner applications.")
+
+    if settle_shared_access is not None:
+        await settle_shared_access()
 
     source_panel_uuid = source.panel_user_uuid
     target_panel_uuid = target.panel_user_uuid
@@ -767,9 +775,11 @@ async def merge_users(
     )
     await session.execute(delete(QrLoginRequest).where(QrLoginRequest.user_id == source_user_id))
 
+    from .family_dal import merge_people
     from .gift_dal import merge_owner
 
     await merge_owner(session, source_user_id, target_user_id)
+    await merge_people(session, source_user_id, target_user_id)
     await merge_user_exclusions(session, source_user_id, target_user_id)
     await session.execute(
         update(AccountAlias)

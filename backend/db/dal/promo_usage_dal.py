@@ -26,6 +26,7 @@ _UNPAID_SUBSCRIPTION_PROVIDERS = (
     "bonus",
     "trial",
     "gift",
+    "family",
     "manual",
     "registration",
 )

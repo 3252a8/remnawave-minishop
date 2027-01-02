@@ -32,7 +32,7 @@ from bot.utils.callback_answer import (
     message_from_user,
 )
 from config.settings import Settings
-from db.dal import message_log_dal, subscription_dal, user_dal
+from db.dal import family_dal, message_log_dal, subscription_dal, user_dal
 
 from .broadcast_shortcodes import (
     bot_username_for_shortcodes,
@@ -151,7 +151,10 @@ async def process_subscription_days_handler(
                 )
         else:
             await session.rollback()
-            await message.answer(_("admin_user_subscription_added_error"))
+            shared = await family_dal.holds_access(session, target_user_id)
+            await message.answer(
+                _("admin_error_shared_access" if shared else "admin_user_subscription_added_error")
+            )
 
     except Exception as e:
         logger.error("Error adding subscription days for user %s: %s", target_user_id, e)

@@ -15,6 +15,7 @@ from bot.services.gift_links import GIFT_TOKEN_PATTERN
 from bot.services.subscription_gifts import GiftError, activation_conflict, claim_gift
 from bot.services.subscription_order_terms import read_subscription_terms
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import yields_to_purchase
 from bot.utils.callback_answer import callback_message, safe_answer_callback
 from config.settings import Settings
 from db.dal import gift_dal, payment_dal, subscription_dal, user_dal
@@ -128,7 +129,7 @@ async def show_gift_preview(
         lines.append(_("wa_gift_bonus_premium_traffic", gb=gift.premium_bonus_gb))
     if conflict:
         lines.append(_(f"wa_{conflict}"))
-    elif active is not None and str(active.provider) != "trial":
+    elif active is not None and not yields_to_purchase(active):
         lines.append(_("wa_gift_extension_note"))
     if gift.status == "activating":
         lines.append(_("wa_gift_activation_retry"))

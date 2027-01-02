@@ -29,6 +29,8 @@ def paid_subscription_period_start(
         and active_billing_model != "traffic"
         and active_end_at is not None
         and active_end_at > now
+        # Time shared by another customer is not the buyer's to keep.
+        and getattr(active_subscription, "provider", None) != "family"
         and not (active_is_trial and strategy == TRIAL_DAYS_START_FROM_PAYMENT)
     ):
         now = active_end_at

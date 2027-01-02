@@ -62,10 +62,20 @@ def subscription_is_trial(subscription: Any | None) -> bool:
     return provider == "trial" or status == "TRIAL"
 
 
+def subscription_is_shared(subscription: Any | None) -> bool:
+    """Access given by another customer: free, and replaced by the person's own purchase."""
+    provider = str(getattr(subscription, "provider", "") or "").strip().lower()
+    return provider == "family"
+
+
+def yields_to_purchase(subscription: Any | None) -> bool:
+    return subscription_is_trial(subscription) or subscription_is_shared(subscription)
+
+
 def period_purchase_requires_tariff_switch(
     catalog: TariffsConfig, active: Subscription | None, target: Tariff
 ) -> bool:
-    if target.billing_model != "period" or active is None or subscription_is_trial(active):
+    if target.billing_model != "period" or active is None or yields_to_purchase(active):
         return False
     active_key = str(getattr(active, "tariff_key", "") or "").strip()
     if not active_key:
@@ -91,7 +101,8 @@ def immutable_subscription_start(
     """
 
     current_start = getattr(current_subscription, "start_date", None)
-    if not isinstance(current_start, datetime):
+    # Access shared by another customer is not the beginning of the buyer's own history.
+    if not isinstance(current_start, datetime) or subscription_is_shared(current_subscription):
         return now
     if current_start.tzinfo is None:
         current_start = current_start.replace(tzinfo=UTC)
@@ -225,7 +236,16 @@ def checkout_context_matches(
     *,
     catalog: TariffsConfig | None,
 ) -> bool:
-    if checkout_grants.active_context_present:
+    replaced_id = None
+    if subscription_is_shared(current_active_sub):
+        # The purchase replaces access shared by somebody else, whatever happened to it. Its
+        # row may be the trial for which this invoice was made.
+        assert current_active_sub is not None
+        replaced_id = int(current_active_sub.subscription_id)
+        current_active_sub = None
+    if checkout_grants.active_context_present and (
+        replaced_id is None or replaced_id != checkout_grants.active_subscription_id
+    ):
         from bot.payment_providers.shared.entitlement_context import (
             preflight_payment_entitlement,
         )

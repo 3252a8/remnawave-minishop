@@ -28,6 +28,7 @@ from bot.services.event_reactions_payment_details import (
     _int_or_none,
     activation_failure_message,
 )
+from bot.services.family_notifications import family_reactions
 from bot.services.notification_service import NotificationService
 from bot.services.payment_notification_claims import (
     claim_payment_failure_notification,
@@ -925,6 +926,7 @@ def register_core_reactions(ctx: PluginContext) -> None:
         (events.PARTNER_WITHDRAWAL_REQUESTED, reactions.on_partner_withdrawal_requested),
         (events.PARTNER_WITHDRAWAL_STATUS_CHANGED, reactions.on_partner_withdrawal_status_changed),
     ]
+    subscriptions.extend(family_reactions(ctx))
     for event_name, handler in subscriptions:
         events.subscribe(event_name, handler)
     _registered_handlers.extend(subscriptions)

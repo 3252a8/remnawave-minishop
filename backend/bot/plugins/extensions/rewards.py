@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.promo_code_service import PromoCodeService
 from bot.services.promo_effects import PromoEffects
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from db.dal import subscription_dal, user_dal
 from db.extension_models import ExtensionOperation
 from db.models import Subscription
@@ -90,6 +91,9 @@ async def _grant(
         active = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
         if active is None or utc(active.end_date) <= datetime.now(UTC):
             raise ExtensionError("extension_reward_requires_subscription")
+        if subscription_is_shared(active):
+            # Its end and traffic follow another customer, so nothing added here would stay.
+            raise ExtensionError("extension_reward_shared_access")
         subscription = await session.scalar(
             select(Subscription)
             .where(Subscription.subscription_id == active.subscription_id)

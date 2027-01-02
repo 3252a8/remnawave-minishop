@@ -24,7 +24,10 @@ from bot.services.regular_topup_settlement import (
     settle_regular_topup,
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
-from bot.services.subscription_service_impl.hwid_limits import resolve_hwid_base_limit
+from bot.services.subscription_service_impl.hwid_limits import (
+    family_devices_of,
+    resolve_hwid_base_limit,
+)
 from bot.services.subscription_service_impl.traffic import resolve_main_traffic_baseline
 from bot.utils.traffic_reset import (
     aware_utc,
@@ -643,6 +646,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         effective_limit = self.subscription_service._effective_hwid_limit(
             base_hwid_limit,
             active_extra,
+            family_devices_of(sub),
         )
         try:
             panel_limit = panel_data.get("hwidDeviceLimit")

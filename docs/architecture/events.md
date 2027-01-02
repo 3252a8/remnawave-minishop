@@ -151,6 +151,48 @@
 | `device_topup_available` | `bool` | обязательно |
 | `occurred_at` | `datetime` | обязательно |
 
+## `family.access_ended`
+
+Модель данных события: `FamilyAccessEndedPayload`
+
+Источники события: `backend/bot/services/family_access.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `membership_id` | `int` | обязательно |
+| `owner_id` | `int` | обязательно |
+| `member_id` | `int` | обязательно |
+| `reason` | `str` | обязательно |
+
+## `family.choice_required`
+
+Модель данных события: `FamilyChoiceRequiredPayload`
+
+Источники события: `backend/bot/services/family_access.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `owner_id` | `int` | обязательно |
+| `choose_until` | `datetime` | обязательно |
+
+## `family.member_joined`
+
+Модель данных события: `FamilyMemberJoinedPayload`
+
+Источники события: `backend/bot/services/family_access.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `membership_id` | `int` | обязательно |
+| `owner_id` | `int` | обязательно |
+| `member_id` | `int` | обязательно |
+
 ## `panel.webhook_received`
 
 Модель данных события: `PanelWebhookReceivedPayload`

@@ -13,6 +13,7 @@ from bot.keyboards.inline.user_keyboards import (
 from bot.middlewares.i18n import JsonI18n
 from bot.payment_providers import provider_manages_recurring, provider_supports_recurring
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.services.telegram_account import require_telegram_account_id
 from bot.utils.callback_answer import (
     message_from_user,
@@ -75,6 +76,8 @@ async def _assigned_tariff_key(session: AsyncSession, user_id: int) -> str | Non
     subscription = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
     if subscription is None:
         subscription = await subscription_dal.get_latest_subscription_by_user_id(session, user_id)
+    if subscription_is_shared(subscription):
+        return None  # The plan of another customer.
     tariff_key = str(getattr(subscription, "tariff_key", "") or "").strip()
     return tariff_key or None
 

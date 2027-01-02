@@ -11,7 +11,10 @@ from bot.app.web.webapp.payloads import WebAppPaymentCreatePayload
 from bot.middlewares.i18n import JsonI18n, get_i18n_instance
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.subscription_service_impl.core import SubscriptionService
-from bot.services.subscription_service_impl.hwid_limits import resolve_hwid_base_limit
+from bot.services.subscription_service_impl.hwid_limits import (
+    family_devices_of,
+    resolve_hwid_base_limit,
+)
 from bot.services.trial_days import TRIAL_DAYS_START_FROM_PAYMENT
 from config.settings import Settings
 from config.subscription_periods import (
@@ -31,7 +34,11 @@ from .billing_checkout_bundle import (
     checkout_pricing_windows_from_records,
     normalize_checkout_device_selection,
 )
-from .billing_common import _parse_positive_int_units, _subscription_is_trial
+from .billing_common import (
+    _parse_positive_int_units,
+    _subscription_is_shared,
+    _subscription_is_trial,
+)
 from .billing_sale_modes import (
     _sale_mode_base,
     _sale_mode_is_hwid_devices,
@@ -89,7 +96,8 @@ def _subscription_effective_hwid_limit(
     normalized_base = max(0, int(base_limit))
     if normalized_base == 0:
         return 0
-    return normalized_base + max(0, int(getattr(subscription, "extra_hwid_devices", 0) or 0))
+    extra = max(0, int(getattr(subscription, "extra_hwid_devices", 0) or 0))
+    return max(1, normalized_base + extra - family_devices_of(subscription))
 
 
 def _configured_tariff(config: Any, tariff_key: str | None) -> Any | None:
@@ -149,6 +157,9 @@ async def _resolve_checkout_pricing_context(
         db_user.panel_user_uuid,
     )
     target_tariff_key = _sale_mode_tariff_key(sale_mode)
+    if active_sub is not None and _subscription_is_shared(active_sub):
+        # Replaced by the purchase from its payment on: there is nothing to add or to prorate.
+        return None, None
     if active_sub is not None and _subscription_is_trial(active_sub):
         return (
             CheckoutPricingContext(
@@ -524,7 +535,7 @@ async def _resolve_base_payment_quote(
         currency = "stars" if method == "stars" else default_currency
         availability = resolve_device_topup_availability(
             settings,
-            subscription_active=sub is not None,
+            subscription_active=sub is not None and not _subscription_is_shared(sub),
             tariff_key=sub.tariff_key if sub is not None else None,
             max_devices=(
                 _subscription_effective_hwid_limit(settings, sub, active_tariff)

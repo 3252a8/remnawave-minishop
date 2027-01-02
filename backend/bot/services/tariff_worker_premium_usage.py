@@ -7,9 +7,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.services.family_premium_pool import sharers_premium_usage
 from bot.services.panel_api_contracts import PanelApiCapability
 from bot.services.panel_api_service import PanelApiService
 from bot.services.panel_user_snapshot import panel_user_count_hint
+from db.dal import family_dal
 from db.models import Subscription
 
 logger = logging.getLogger(__name__)
@@ -23,6 +27,7 @@ PREMIUM_USAGE_CROSS_TICK_CACHE_SIZE = 32
 PREMIUM_USAGE_TICK_CACHE_SIZE = 128
 PREMIUM_USAGE_TOP_USERS_FLOOR = 10_001
 PREMIUM_USAGE_TOP_USERS_CEILING = 250_001
+_SHARING_OWNERS_TTL_SECONDS = 30.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +46,7 @@ class TariffWorkerPremiumUsageMixin:
     panel_service: PanelApiService
     _premium_nodes_cache: dict[tuple[str, ...], dict[str, Any]]
     _premium_node_names: dict[str, str]
+    _premium_sharing_owners: set[int]
     _premium_node_usage_tick_cache: dict[tuple[str, str, str], UsageLookup | None]
     _premium_usage_batch_tick_cache: dict[Any, Any]
     _premium_usage_snapshot_cache: dict[Any, Any]
@@ -94,6 +100,40 @@ class TariffWorkerPremiumUsageMixin:
         if snapshot is None:
             return None
         return self._usage_from_lookup(snapshot.totals, user_uuid, panel_username)
+
+    async def _people_premium_usage(
+        self,
+        session: AsyncSession,
+        sub: Subscription,
+        node_uuids: list[str],
+        start_date: str,
+        end_date: str,
+    ) -> int | None:
+        """Premium traffic that people spent from this customer's allowance."""
+        now = time.monotonic()
+        if now >= getattr(self, "_premium_sharing_until", 0.0):
+            # One question for all subscriptions of a tick: hardly anybody shares.
+            self._premium_sharing_owners = await family_dal.premium_sharing_owners(session)
+            self._premium_sharing_until = now + _SHARING_OWNERS_TTL_SECONDS
+        if int(sub.user_id) not in self._premium_sharing_owners:
+            return 0
+
+        async def usage(reference: str, first: str, last: str) -> int | None:
+            snapshot = await self._premium_usage_snapshot_for_nodes(node_uuids, first, last)
+            if snapshot is None:
+                return None
+            name = None
+            if snapshot.totals["by_username"] and reference not in snapshot.totals["by_uuid"]:
+                # Older panels name the users of a report and give no ids.
+                profile = await self.panel_service.get_user_by_uuid(reference)
+                name = (profile or {}).get("username")
+                if not name:
+                    return None
+            return self._usage_from_lookup(snapshot.totals, reference, name)
+
+        return await sharers_premium_usage(
+            session, sub, usage, start_date=start_date, end_date=end_date
+        )
 
     async def _premium_usage_by_node(
         self,
