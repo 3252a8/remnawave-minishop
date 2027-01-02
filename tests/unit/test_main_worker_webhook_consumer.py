@@ -119,3 +119,75 @@ class WebhookConsumerTests(unittest.IsolatedAsyncioTestCase):
             delivery_attempts=5,
             error=error,
         )
+
+    async def test_consumer_backs_off_on_redis_unavailable_and_pop_errors(self) -> None:
+        class _FailingRedis:
+            async def blmove(self, *_args, **_kwargs):
+                raise ConnectionError("redis down")
+
+        class _IdleRedis:
+            async def blmove(self, *_args, **_kwargs):
+                return None
+
+        outcomes = iter(
+            [
+                None,
+                _FailingRedis(),
+                None,
+                _FailingRedis(),
+                None,
+                _IdleRedis(),
+                _FailingRedis(),
+            ]
+        )
+
+        async def fake_get_redis(_settings):
+            try:
+                return next(outcomes)
+            except StopIteration as exc:
+                raise asyncio.CancelledError from exc
+
+        sleeps: list[float] = []
+
+        async def fake_sleep(delay: float) -> None:
+            sleeps.append(delay)
+
+        settings = SimpleNamespace(
+            REDIS_URL="redis://redis:6379/0",
+            REDIS_KEY_PREFIX="remnawave-tg-shop",
+            WEBHOOK_QUEUE_NAME="webhook-events",
+            WEBHOOK_QUEUE_MAX_ATTEMPTS=5,
+            WEBHOOK_QUEUE_RETRY_BASE_SECONDS=0,
+            WEBHOOK_QUEUE_RETRY_MAX_SECONDS=0,
+        )
+        ctx = SimpleNamespace(settings=settings, error_reporter=None)
+        with (
+            patch("bot.infra.webhook_queue.get_redis", fake_get_redis),
+            patch.object(main_worker.asyncio, "sleep", fake_sleep),
+            self.assertRaises(asyncio.CancelledError),
+        ):
+            await main_worker._webhook_consumer(ctx, {})
+
+        self.assertEqual(sleeps, [1.0, 2.0, 4.0, 5.0, 5.0, 1.0])
+
+    async def test_main_skips_webhook_consumers_when_redis_url_unset(self) -> None:
+        settings = SimpleNamespace(REDIS_URL=None, WEBHOOK_QUEUE_CONCURRENCY=4)
+        ctx = SimpleNamespace(settings=settings, services={}, bot=None)
+        consumer = AsyncMock()
+        recover = AsyncMock(return_value=0)
+        with (
+            patch.object(main_worker, "get_settings", return_value=settings),
+            patch.object(main_worker, "_build_worker_context", AsyncMock(return_value=ctx)),
+            patch.object(main_worker, "recover_webhook_events", recover),
+            patch.object(main_worker, "collect_queue_handlers", return_value={}),
+            patch.object(main_worker, "_core_worker_tasks", return_value=[]),
+            patch.object(main_worker, "collect_worker_tasks", return_value=[]),
+            patch("bot.plugins.extensions.jobs.run_worker", AsyncMock()),
+            patch.object(main_worker, "_webhook_consumer", consumer),
+            patch.object(main_worker, "close_redis", AsyncMock()),
+            patch.object(main_worker.database_setup, "async_engine", None),
+        ):
+            await main_worker.main()
+
+        recover.assert_not_awaited()
+        consumer.assert_not_awaited()

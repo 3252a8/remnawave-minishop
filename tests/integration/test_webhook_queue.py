@@ -352,6 +352,26 @@ class WebhookQueueTests(unittest.IsolatedAsyncioTestCase):
         settings = _make_settings()
         self.assertIsNone(await webhook_queue.pop_webhook_event(settings))
 
+    async def test_pop_raises_when_redis_unavailable(self):
+        async def no_redis(_settings):
+            return None
+
+        with (
+            patch.object(webhook_queue, "get_redis", no_redis),
+            self.assertRaises(webhook_queue.WebhookQueueUnavailableError),
+        ):
+            await webhook_queue.pop_webhook_event(_make_settings())
+
+    async def test_pop_raises_when_blmove_fails(self):
+        async def broken_blmove(*_args, **_kwargs):
+            raise ConnectionError("redis down")
+
+        with (
+            patch.object(self.fake, "blmove", broken_blmove),
+            self.assertRaises(webhook_queue.WebhookQueueUnavailableError),
+        ):
+            await webhook_queue.pop_webhook_event(_make_settings())
+
     async def test_pop_skips_invalid_payload(self):
         settings = _make_settings()
         await self.fake.lpush(webhook_queue.webhook_queue_key(settings), "not-json")
