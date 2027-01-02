@@ -58,6 +58,7 @@ _I18N_PAYLOAD_CACHE: dict[tuple[int, str, tuple[tuple[str, int, int], ...]], dic
 _ASSET_NAME_CACHE_TTL_SECONDS = 30.0
 WEBAPP_HTML_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0"
 WEBAPP_LEGACY_ASSET_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0"
+_SVG_SANDBOX_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 # Written by the Mini App (themePreferenceStorage.ts) with the scheme it rendered.
 WEBAPP_THEME_SCHEME_COOKIE = "minishop_theme_scheme"
 
@@ -245,11 +246,18 @@ async def theme_asset_route(request: web.Request) -> web.Response:
         content_type,
     )
     if _request_etag_matches(request, etag):
-        return _not_modified_response(cache_control=cache_control, etag=etag)
+        response = _not_modified_response(cache_control=cache_control, etag=etag)
+        if content_type == "image/svg+xml":
+            response.headers["Content-Security-Policy"] = _SVG_SANDBOX_CSP
+            response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     response = web.Response(body=body, content_type=content_type)
     response.headers["Cache-Control"] = cache_control
     response.headers["ETag"] = etag
+    if content_type == "image/svg+xml":
+        response.headers["Content-Security-Policy"] = _SVG_SANDBOX_CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 

@@ -1,17 +1,15 @@
 import asyncio
 import hashlib
 import io
-import ipaddress
 import logging
 import re
 import shutil
-import socket
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
-from aiohttp import ClientSession, ClientTimeout, web
+from aiohttp import ClientSession, ClientTimeout, TCPConnector, web
 from aiohttp.multipart import BodyPartReader
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import ValidationError
@@ -33,6 +31,7 @@ from bot.app.web.route_contracts import (
 )
 from bot.app.web.webapp.cache_helpers import refresh_webapp_runtime_after_settings_change
 from bot.services.settings_override_service import update_overrides
+from bot.utils.outbound_network import GuardedResolver, OutboundPolicy, outbound_trace
 from config.settings import Settings
 from config.svg_icons import validated_svg
 from config.theme_packages.models import PackageError
@@ -394,57 +393,21 @@ async def _read_uploaded_logo_file(request: web.Request) -> tuple[bytes, str, st
     raise ValueError("file field is required")
 
 
-async def _hostname_resolves_to_public_address(hostname: str) -> bool:
-    if not hostname:
-        return False
-    try:
-        ip_obj = ipaddress.ip_address(hostname)
-        return not (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_unspecified
-            or ip_obj.is_reserved
-        )
-    except ValueError:
-        pass
-
-    loop = asyncio.get_running_loop()
-    try:
-        resolved = await loop.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
-    except Exception:
-        return False
-
-    found_public_ip = False
-    for entry in resolved:
-        sockaddr = entry[4]
-        candidate = sockaddr[0] if sockaddr else ""
-        try:
-            ip_obj = ipaddress.ip_address(candidate)
-        except ValueError:
-            continue
-        if (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_unspecified
-            or ip_obj.is_reserved
-        ):
-            return False
-        found_public_ip = True
-    return found_public_ip
-
-
 async def _fetch_logo_from_url(url: str) -> tuple[bytes, str, str]:
     parsed = urlsplit(url)
     if parsed.scheme != "https" or not parsed.hostname:
         raise ValueError("only https image URLs are supported")
-    if not await _hostname_resolves_to_public_address(parsed.hostname):
-        raise ValueError("logo URL must resolve to a public address")
+    policy = OutboundPolicy()
+    policy.check_url(url)
 
     timeout = ClientTimeout(total=5)
     async with (
-        ClientSession(timeout=timeout, headers={"User-Agent": "Mozilla/5.0"}) as session,
+        ClientSession(
+            timeout=timeout,
+            connector=TCPConnector(resolver=GuardedResolver(policy), use_dns_cache=False),
+            trace_configs=[outbound_trace(policy)],
+            headers={"User-Agent": "Mozilla/5.0"},
+        ) as session,
         session.get(
             url,
             allow_redirects=False,

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from aiohttp import ClientSession, ClientTimeout, web
+from aiohttp import ClientSession, ClientTimeout, TCPConnector, web
 
 from bot.app.web.context import (
     get_app_settings,
@@ -19,7 +19,9 @@ from bot.app.web.context import (
     get_webapp_logo_cache_lock,
     set_webapp_logo_cache,
 )
+from bot.utils.outbound_network import GuardedResolver, OutboundPolicy, outbound_trace
 from config.settings import Settings
+from config.svg_icons import validated_svg
 
 from .asset_paths import (
     WEBAPP_DEFAULT_FAVICON_DIGEST,
@@ -50,7 +52,19 @@ WEBAPP_HTML_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0"
 WEBAPP_LEGACY_ASSET_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0"
 _SHARED_HTTP_SESSION: ClientSession | None = None
 _SHARED_HTTP_SESSION_LOCK = asyncio.Lock()
+_SVG_SANDBOX_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 logger = logging.getLogger(__name__)
+
+
+def _is_svg_content_type(content_type: str) -> bool:
+    return content_type.split(";", 1)[0].strip().lower() in {"image/svg+xml", "image/svg"}
+
+
+def _apply_svg_security_headers(response: web.Response, content_type: str) -> web.Response:
+    if _is_svg_content_type(content_type):
+        response.headers["Content-Security-Policy"] = _SVG_SANDBOX_CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 def _resolve_webapp_logo_url(settings: Settings) -> str:
@@ -103,7 +117,13 @@ def _webapp_logo_disk_paths(logo_url: str) -> tuple[Path, Path]:
 
 def _is_proxyable_webapp_logo_url(logo_url: str) -> bool:
     parsed_logo_url = urlsplit(logo_url)
-    return parsed_logo_url.scheme == "https" and bool(parsed_logo_url.hostname)
+    if parsed_logo_url.scheme != "https" or not parsed_logo_url.hostname:
+        return False
+    try:
+        OutboundPolicy().check_url(logo_url)
+    except ValueError:
+        return False
+    return True
 
 
 def _uploaded_webapp_logo_filename(logo_url: str) -> str | None:
@@ -145,7 +165,7 @@ def _uploaded_webapp_logo_response(filename: str) -> web.Response:
 
     response = web.Response(body=body, content_type=content_type)
     response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    return response
+    return _apply_svg_security_headers(response, content_type)
 
 
 async def webapp_logo_route(request: web.Request) -> web.Response:
@@ -159,11 +179,6 @@ async def webapp_logo_route(request: web.Request) -> web.Response:
         return _uploaded_webapp_logo_response(uploaded_filename)
 
     if not _is_proxyable_webapp_logo_url(raw_logo_url):
-        raise web.HTTPNotFound(text="webapp_logo_not_proxied")
-
-    parsed_logo_url = urlsplit(raw_logo_url)
-    logo_hostname = parsed_logo_url.hostname
-    if not logo_hostname or not await _hostname_resolves_to_public_address(logo_hostname):
         raise web.HTTPNotFound(text="webapp_logo_not_proxied")
 
     source_logo_url = raw_logo_url
@@ -185,7 +200,7 @@ async def webapp_logo_route(request: web.Request) -> web.Response:
     _, body, content_type = logo_cache
     response = web.Response(body=body, content_type=content_type)
     response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    return response
+    return _apply_svg_security_headers(response, content_type)
 
 
 async def webapp_uploaded_logo_route(request: web.Request) -> web.Response:
@@ -324,7 +339,7 @@ def _webapp_favicon_file_response(digest: str, filename: str) -> web.Response:
 
     response = web.Response(body=body, content_type=content_type)
     response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    return response
+    return _apply_svg_security_headers(response, content_type)
 
 
 def _webapp_default_favicon_file_response(filename: str) -> web.Response:
@@ -335,7 +350,7 @@ def _webapp_default_favicon_file_response(filename: str) -> web.Response:
 
     response = _webapp_default_brand_file_response(path, content_type)
     response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-    return response
+    return _apply_svg_security_headers(response, content_type)
 
 
 def _webapp_default_brand_file_response(path: Path, content_type: str) -> web.Response:
@@ -354,12 +369,6 @@ async def _warm_webapp_logo_cache(app: web.Application) -> None:
     settings: Settings = get_app_settings(app)
     raw_logo_url = (settings.WEBAPP_LOGO_URL or "").strip()
     if not raw_logo_url or not _is_proxyable_webapp_logo_url(raw_logo_url):
-        return
-
-    parsed_logo_url = urlsplit(raw_logo_url)
-    if not parsed_logo_url.hostname or not await _hostname_resolves_to_public_address(
-        parsed_logo_url.hostname
-    ):
         return
 
     cache_lock: asyncio.Lock = get_webapp_logo_cache_lock(app)
@@ -400,6 +409,12 @@ def _read_webapp_logo_from_disk(logo_url: str) -> tuple[bytes, str] | None:
 
     if not body or len(body) > WEBAPP_LOGO_MAX_BYTES:
         return None
+    if _is_svg_content_type(content_type):
+        try:
+            body = validated_svg(body)
+        except ValueError:
+            return None
+        content_type = "image/svg+xml"
     return body, content_type
 
 
@@ -431,6 +446,8 @@ def _write_webapp_logo_to_disk(logo_url: str, logo: tuple[bytes, str]) -> None:
 
 async def _fetch_webapp_logo(logo_url: str) -> tuple[bytes, str] | None:
     """Fetch and cache the configured logo on the server side."""
+    if not _is_proxyable_webapp_logo_url(logo_url):
+        return None
     try:
         session = await _get_shared_http_session()
         timeout = ClientTimeout(total=3)
@@ -468,7 +485,12 @@ async def _fetch_webapp_logo(logo_url: str) -> tuple[bytes, str] | None:
                 logger.warning("WEBAPP_LOGO_URL returned an empty response body.")
                 return None
 
-            return bytes(body), content_type or "image/png"
+            body_bytes = bytes(body)
+            resolved_content_type = content_type or "image/png"
+            if _is_svg_content_type(resolved_content_type):
+                body_bytes = validated_svg(body_bytes)
+                resolved_content_type = "image/svg+xml"
+            return body_bytes, resolved_content_type
     except Exception as exc:
         logger.warning("Failed to fetch WEBAPP_LOGO_URL: %s", exc)
         return None
@@ -478,8 +500,11 @@ async def _get_shared_http_session() -> ClientSession:
     global _SHARED_HTTP_SESSION
     async with _SHARED_HTTP_SESSION_LOCK:
         if _SHARED_HTTP_SESSION is None or _SHARED_HTTP_SESSION.closed:
+            policy = OutboundPolicy()
             _SHARED_HTTP_SESSION = ClientSession(
                 timeout=ClientTimeout(total=30),
+                connector=TCPConnector(resolver=GuardedResolver(policy), use_dns_cache=False),
+                trace_configs=[outbound_trace(policy)],
                 headers={
                     "User-Agent": "Mozilla/5.0",
                     "Accept": "*/*",
@@ -504,42 +529,20 @@ async def _hostname_resolves_to_public_address(hostname: str) -> bool:
     if not hostname:
         return False
 
+    policy = OutboundPolicy()
     try:
-        ip_obj = ipaddress.ip_address(hostname)
-        return not (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_unspecified
-            or ip_obj.is_reserved
-        )
+        ipaddress.ip_address(hostname)
     except ValueError:
-        pass
-
-    loop = asyncio.get_running_loop()
-    try:
-        resolved = await loop.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
-    except Exception:
-        return False
-
-    found_public_ip = False
-    for entry in resolved:
-        sockaddr = entry[4]
-        if not sockaddr:
-            continue
-        candidate = sockaddr[0]
+        resolver = GuardedResolver(policy)
         try:
-            ip_obj = ipaddress.ip_address(candidate)
-        except ValueError:
-            continue
-        if (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_unspecified
-            or ip_obj.is_reserved
-        ):
+            return bool(await resolver.resolve(hostname, 443, socket.AF_UNSPEC))
+        except (OSError, ValueError):
             return False
-        found_public_ip = True
+        finally:
+            await resolver.close()
 
-    return found_public_ip
+    try:
+        policy.check_address(hostname, 443, hostname)
+    except ValueError:
+        return False
+    return True
