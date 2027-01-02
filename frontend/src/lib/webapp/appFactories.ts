@@ -32,6 +32,7 @@ import { createAdminRuntime } from "./adminRuntime.js";
 import { createLanguageScopeLoader, rememberWebappLanguage } from "./languageScopeLoader.js";
 import { createBillingActions } from "./billingActions";
 import { createPaymentPolling } from "./paymentPolling";
+import { paymentOutcome } from "../paymentStatus.js";
 import { giftState } from "./gifts.svelte.js";
 import { invalidateWebappTariffOptionCaches } from "./billingOptionCache.js";
 import { buildAdminPanelProps } from "./adminPanelProps.js";
@@ -137,6 +138,45 @@ export type AppFactoriesDeps = {
   tick: Tick;
   updateI18nMessages: (messages: WebappRecord) => void;
 };
+
+export function clearGiftPendingPayment(paymentId?: string | number | null): void {
+  const numericId = Number(paymentId || 0);
+  if (!numericId || Number(giftState.pending?.payment_id || 0) === numericId) {
+    giftState.pending = null;
+  }
+  if (!numericId || giftState.receiptId === numericId) {
+    giftState.receiptId = 0;
+  }
+}
+
+export function isTerminalUnpaidPaymentStatus(status: unknown): boolean {
+  if (paymentOutcome(status) === "failed") return true;
+  const normalized = String(asWebappRecord(status).status || "")
+    .trim()
+    .toLowerCase();
+  return normalized === "expired" || normalized === "pre_cancelled";
+}
+
+export function wrapGiftAwareFetchPaymentStatus<T extends { ok: boolean }>(
+  fetchPaymentStatus: (paymentId: string | number) => Promise<T>,
+  paymentPolling: Pick<ReturnType<typeof createPaymentPolling>, "cancel">,
+  refreshAccount: () => Promise<unknown>
+): (paymentId: string | number) => Promise<T> {
+  return async (paymentId) => {
+    const status = await fetchPaymentStatus(paymentId);
+    if (status.ok && isTerminalUnpaidPaymentStatus(status)) {
+      const hadPending = Number(giftState.pending?.payment_id || 0) === Number(paymentId || 0);
+      clearGiftPendingPayment(paymentId);
+      if (hadPending) {
+        void refreshAccount().catch(() => {});
+      }
+      if (paymentOutcome(status) !== "failed") {
+        paymentPolling.cancel(paymentId);
+      }
+    }
+    return status;
+  };
+}
 
 export function createAppFactories({
   CFG,
@@ -330,12 +370,19 @@ export function createAppFactories({
   const apiBlob = dataClient.apiClient.apiBlob;
   const publicApi = dataClient.publicApi;
   const serverStatusStore = createServerStatusStore(api);
+  const billingActions = createBillingActions({
+    api,
+    ensureTrialCaptcha: () => actionsStore.trialCaptcha.ensure(),
+  });
+  const paymentPolling = createPaymentPolling(() => String(getUser()?.id || ""));
   const billing = {
-    ...createBillingActions({
-      api,
-      ensureTrialCaptcha: () => actionsStore.trialCaptcha.ensure(),
-    }),
-    paymentPolling: createPaymentPolling(() => String(getUser()?.id || "")),
+    ...billingActions,
+    fetchPaymentStatus: wrapGiftAwareFetchPaymentStatus(
+      billingActions.fetchPaymentStatus,
+      paymentPolling,
+      () => loadData({ fresh: true, preserveView: true })
+    ),
+    paymentPolling,
   };
   const emailAvatarSync = createEmailAvatarSync();
   const activation = createWebappActivationContext({
@@ -387,7 +434,10 @@ export function createAppFactories({
     showToast,
     openExternalLink,
     onSubscriptionActivationPending: activation.rememberActivationPending,
-    onPaymentCanceled: activation.handlePaymentCanceled,
+    onPaymentCanceled: (paymentId) => {
+      activation.handlePaymentCanceled(paymentId);
+      clearGiftPendingPayment(paymentId);
+    },
     onPaymentReview: activation.handlePaymentReview,
     onSubscriptionActivated: activation.handleSubscriptionActivated,
     tg: initialTg,
@@ -421,6 +471,7 @@ export function createAppFactories({
       giftState.revision += 1;
       await loadData({ fresh: true, preserveView: true });
     },
+    onPaymentCanceled: clearGiftPendingPayment,
     t,
     termUnitLabel,
     showToast,
