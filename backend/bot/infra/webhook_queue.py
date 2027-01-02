@@ -34,6 +34,10 @@ class ClaimedWebhookEvent:
     raw: str
 
 
+class WebhookQueueUnavailableError(RuntimeError):
+    """Raised when Redis is unavailable or fails while popping webhook events."""
+
+
 def webhook_queue_key(settings: Settings) -> str:
     return cast(str, redis_key(settings, "queue", settings.WEBHOOK_QUEUE_NAME))
 
@@ -92,9 +96,12 @@ async def pop_webhook_event(
     settings: Settings,
     timeout_seconds: int = 5,
 ) -> ClaimedWebhookEvent | None:
-    redis = await get_redis(settings)
+    try:
+        redis = await get_redis(settings)
+    except Exception as exc:
+        raise WebhookQueueUnavailableError(f"Redis client unavailable: {exc}") from exc
     if redis is None:
-        return None
+        raise WebhookQueueUnavailableError("Redis client is unavailable")
     try:
         raw = await redis.blmove(
             webhook_queue_key(settings),
@@ -104,8 +111,7 @@ async def pop_webhook_event(
             dest="LEFT",
         )
     except Exception as exc:
-        logger.warning("Redis webhook pop failed: %s", exc)
-        return None
+        raise WebhookQueueUnavailableError(f"Redis webhook pop failed: {exc}") from exc
     if not raw:
         return None
     try:

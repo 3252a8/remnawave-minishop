@@ -19,6 +19,7 @@ from bot.infra.event_payloads import PaymentCanceledPayload
 from bot.infra.observability import report_error
 from bot.infra.redis import close_redis, redis_lock
 from bot.infra.webhook_queue import (
+    WebhookQueueUnavailableError,
     acknowledge_webhook_event,
     dead_letter_webhook_event,
     pop_webhook_event,
@@ -247,6 +248,10 @@ def _webhook_delivery_attempts(event: dict[str, Any]) -> int:
         return 0
 
 
+_WEBHOOK_POP_BACKOFF_MIN_SECONDS = 1.0
+_WEBHOOK_POP_BACKOFF_MAX_SECONDS = 5.0
+
+
 def _webhook_retry_delay(settings: Settings, delivery_attempts: int) -> float:
     delay = settings.WEBHOOK_QUEUE_RETRY_BASE_SECONDS * (2 ** max(0, delivery_attempts - 1))
     return min(delay, settings.WEBHOOK_QUEUE_RETRY_MAX_SECONDS)
@@ -254,8 +259,20 @@ def _webhook_retry_delay(settings: Settings, delivery_attempts: int) -> float:
 
 async def _webhook_consumer(ctx: PluginContext, handlers: dict[str, QueueHandler]) -> None:
     settings = ctx.settings
+    backoff_seconds = 0.0
     while True:
-        claimed = await pop_webhook_event(settings)
+        try:
+            claimed = await pop_webhook_event(settings)
+        except WebhookQueueUnavailableError as exc:
+            backoff_seconds = (
+                _WEBHOOK_POP_BACKOFF_MIN_SECONDS
+                if backoff_seconds <= 0
+                else min(backoff_seconds * 2, _WEBHOOK_POP_BACKOFF_MAX_SECONDS)
+            )
+            logger.warning("Webhook consumer backing off %.1fs: %s", backoff_seconds, exc)
+            await asyncio.sleep(backoff_seconds)
+            continue
+        backoff_seconds = 0.0
         if not claimed:
             continue
         event = claimed.event
@@ -657,9 +674,10 @@ async def main() -> None:
     settings = get_settings()
     ctx = await _build_worker_context(settings)
 
-    recovered = await recover_webhook_events(settings)
-    if recovered:
-        logger.warning("Recovered %s unacknowledged webhook queue event(s)", recovered)
+    if settings.REDIS_URL:
+        recovered = await recover_webhook_events(settings)
+        if recovered:
+            logger.warning("Recovered %s unacknowledged webhook queue event(s)", recovered)
 
     handlers = _core_queue_handlers()
     handlers.update(collect_queue_handlers(ctx, reserved=set(handlers)))
@@ -673,13 +691,16 @@ async def main() -> None:
         if spec.enabled is not None and not spec.enabled(settings):
             continue
         tasks.append(asyncio.create_task(spec.factory(ctx), name=spec.name))
-    tasks.extend(
-        asyncio.create_task(
-            _webhook_consumer(ctx, handlers),
-            name=f"WebhookConsumer{idx + 1}",
+    if settings.REDIS_URL:
+        tasks.extend(
+            asyncio.create_task(
+                _webhook_consumer(ctx, handlers),
+                name=f"WebhookConsumer{idx + 1}",
+            )
+            for idx in range(max(1, settings.WEBHOOK_QUEUE_CONCURRENCY))
         )
-        for idx in range(max(1, settings.WEBHOOK_QUEUE_CONCURRENCY))
-    )
+    else:
+        logger.info("Webhook queue consumers disabled: REDIS_URL is not configured")
     try:
         await asyncio.gather(*tasks)
     finally:
