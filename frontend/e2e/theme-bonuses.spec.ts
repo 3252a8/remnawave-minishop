@@ -29,8 +29,12 @@ const sets = (width: number): Block[][] => [
   ],
   [{ type: "gifts" }, { type: "codes" }, { type: "referrals", variant: "invite", width }],
 ];
-const open = (page: Page, size: typeof PHONE, address = "") =>
-  openPreview(page, size, `app/?${address && `${address}&`}`);
+/** In the year of the sample gifts: from the next one on their dates are written with the year. */
+const SAMPLE_DAY = new Date("2026-12-30T12:00:00Z");
+const open = async (page: Page, size: typeof PHONE, address = "") => {
+  await page.clock.setFixedTime(SAMPLE_DAY);
+  await openPreview(page, size, `app/?${address && `${address}&`}`);
+};
 const cabinet = (page: Page, draft: Draft, options: object = {}) =>
   drawDraft(page, draft, { screen: "invite", ...options });
 
