@@ -9,9 +9,10 @@ from bot.app.web.context import (
     get_settings,
 )
 from bot.app.web.request_parsing import parse_body_or_400
-from bot.services.account_roles import can_ban_account
+from bot.services.account_roles import can_moderate_account
 from db.dal import subscription_dal, user_dal
 
+from .api_token_auth import is_api_token_request
 from .auth import _require_admin_user_id
 from .common import _error, _ok, _serialize_user
 from .schemas import AdminUserBanBody
@@ -33,7 +34,12 @@ async def admin_user_ban_route(request: web.Request) -> web.Response:
         panel_service = getattr(subscription_service, "panel_service", None)
     async_session_factory = get_session_factory(request)
     async with async_session_factory() as session:
-        if desired and not await can_ban_account(session, actor_id, target_id):
+        if not await can_moderate_account(
+            session,
+            actor_id,
+            target_id,
+            via_api_token=is_api_token_request(request),
+        ):
             await session.rollback()
             return _error(403, "forbidden")
 

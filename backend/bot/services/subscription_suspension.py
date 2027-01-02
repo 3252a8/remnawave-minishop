@@ -7,7 +7,7 @@ from sqlalchemy.orm import sessionmaker
 
 from bot.infra import events
 from bot.infra.event_payloads import SubscriptionResumedPayload, SubscriptionSuspendedPayload
-from bot.services.account_roles import can_ban_account
+from bot.services.account_roles import can_moderate_account
 from bot.services.panel_api_service import PanelApiService
 from bot.utils.traffic_reset import aware_utc, parse_panel_datetime
 from config.settings import Settings
@@ -67,7 +67,7 @@ async def set_subscription_suspended(
         reserved = False
         while True:
             await acquire_subscription_background_sync_lock(session)
-            if suspended and not await can_ban_account(session, actor, target):
+            if not await can_moderate_account(session, actor, target):
                 raise SubscriptionOperationError("forbidden")
             user, sub = await lock_subscription(session, target, subscription_id)
             reference = sub.panel_user_uuid

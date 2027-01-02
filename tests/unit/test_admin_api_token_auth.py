@@ -7,10 +7,11 @@ from unittest.mock import AsyncMock, patch
 
 from aiohttp import web
 
-from bot.app.web.admin_api_impl import api_token_auth
+from bot.app.web.admin_api_impl import api_token_auth, users_suspension
 from bot.app.web.admin_api_impl.auth import _require_admin_user_id, admin_auth_middleware
 from bot.app.web.context import ADMIN_API_TOKEN
 from bot.app.web.session import extract_authenticated_user_id
+from bot.services import account_roles, subscription_suspension
 from bot.services.admin_api_tokens import issue_token
 from tests.support.settings_stub import settings_stub
 
@@ -75,8 +76,11 @@ class AdminApiTokenAuthTests(unittest.IsolatedAsyncioTestCase):
         token: SimpleNamespace | None,
         is_admin: bool = True,
         handler_status: int = 200,
+        handler: Any = None,
     ) -> tuple[web.StreamResponse, AsyncMock, dict[str, AsyncMock]]:
-        handler = AsyncMock(return_value=web.json_response({"ok": True}, status=handler_status))
+        handler = handler or AsyncMock(
+            return_value=web.json_response({"ok": True}, status=handler_status)
+        )
         mocks = {
             "get_token_by_hash": AsyncMock(return_value=token),
             "touch_last_used": AsyncMock(),
@@ -227,6 +231,82 @@ class AdminApiTokenAuthTests(unittest.IsolatedAsyncioTestCase):
         handler.assert_awaited_once()
         mocks["get_token_by_hash"].assert_not_awaited()
         self.assertIsNone(extract_authenticated_user_id(request))
+
+    async def test_subscription_suspension_enforces_role_hierarchy_and_token_boundary(self):
+        factory = _SessionFactory()
+        factory.session.execute = AsyncMock()
+        factory.session.scalar = AsyncMock(return_value=1)
+        err_cls = subscription_suspension.SubscriptionOperationError
+        ss = subscription_suspension
+
+        async def run_suspend(
+            actor: int, target: int, suspended: bool, roles: set[tuple[int, str]]
+        ):
+            with (
+                patch.object(ss, "acquire_subscription_background_sync_lock", AsyncMock()),
+                patch.object(
+                    account_roles,
+                    "has_role",
+                    AsyncMock(side_effect=lambda _s, u, r: (u, r) in roles),
+                ),
+                patch.object(ss, "lock_subscription", AsyncMock(side_effect=err_cls("not_found"))),
+            ):
+                await ss.set_subscription_suspended(
+                    factory,
+                    settings_stub(),
+                    SimpleNamespace(),
+                    target=target,
+                    subscription_id=1,
+                    suspended=suspended,
+                    actor=actor,
+                )
+
+        admin_roles = {(2, account_roles.ROLE_ADMIN), (3, account_roles.ROLE_ADMIN)}
+        for suspended in (True, False):
+            with self.assertRaisesRegex(err_cls, "forbidden"):
+                await run_suspend(2, 3, suspended, admin_roles)
+
+        class _MatchInfo(dict):
+            route = SimpleNamespace(
+                resource=SimpleNamespace(
+                    canonical="/api/admin/users/{user_id}/subscription-suspension"
+                )
+            )
+
+        for target, roles, suspended, expected_status in (
+            (3, {(42, account_roles.ROLE_OWNER), (3, account_roles.ROLE_ADMIN)}, True, 403),
+            (3, {(42, account_roles.ROLE_OWNER), (3, account_roles.ROLE_ADMIN)}, False, 403),
+            (50, {(42, account_roles.ROLE_OWNER)}, True, 404),
+        ):
+            req = _Request(
+                method="POST",
+                path=f"/api/admin/users/{target}/subscription-suspension",
+                secret=ISSUED.secret,
+            )
+            req.app["async_session_factory"] = factory
+            req.match_info = _MatchInfo(user_id=str(target))
+            body = users_suspension.SubscriptionSuspensionBody(
+                subscription_id=1, suspended=suspended
+            )
+            with (
+                patch.object(users_suspension, "parse_body_or_400", AsyncMock(return_value=body)),
+                patch.object(
+                    users_suspension, "user_panel_service", return_value=SimpleNamespace()
+                ),
+                patch.object(ss, "acquire_subscription_background_sync_lock", AsyncMock()),
+                patch.object(
+                    account_roles,
+                    "has_role",
+                    AsyncMock(side_effect=lambda _s, u, r, m=roles: (u, r) in m),
+                ),
+                patch.object(ss, "lock_subscription", AsyncMock(side_effect=err_cls("not_found"))),
+            ):
+                resp, _, _ = await self._run(
+                    req,
+                    token=_token(),
+                    handler=users_suspension.admin_user_subscription_suspension_route,
+                )
+            self.assertEqual(resp.status, expected_status)
 
 
 if __name__ == "__main__":

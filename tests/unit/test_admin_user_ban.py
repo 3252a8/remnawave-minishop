@@ -5,6 +5,8 @@ from unittest.mock import AsyncMock, call, patch
 
 from bot.app.web.admin_api_impl import users_ban
 from bot.app.web.admin_api_impl.schemas import AdminUserBanBody
+from bot.app.web.context import ADMIN_API_TOKEN
+from bot.services.admin_api_tokens import AdminApiTokenContext
 from db.models import User
 
 
@@ -30,8 +32,17 @@ class FakeSession:
         self.refreshed = True
 
 
+class _TokenRequest(dict):
+    def __init__(self, app, match_info):
+        token = AdminApiTokenContext(7, "b", 100, ("users:write",), None)
+        super().__init__({ADMIN_API_TOKEN: token})
+        self.app, self.match_info = app, match_info
+
+
 class AdminUserBanRouteTests(unittest.IsolatedAsyncioTestCase):
-    def _setup_route(self, *, banned, user, panel_uuids, panel_service=None, fallback=False):
+    def _setup_route(
+        self, *, banned, user, panel_uuids, panel_service=None, fallback=False, api_token=False
+    ):
         session = FakeSession()
         settings = SimpleNamespace()
         app = {"settings": settings, "async_session_factory": lambda: session}
@@ -39,9 +50,15 @@ class AdminUserBanRouteTests(unittest.IsolatedAsyncioTestCase):
             app["subscription_service"] = SimpleNamespace(panel_service=panel_service)
         else:
             app["panel_service"] = panel_service
-        request = SimpleNamespace(app=app, match_info={"user_id": "42"})
+        request = (
+            _TokenRequest(app, {"user_id": "42"})
+            if api_token
+            else SimpleNamespace(app=app, match_info={"user_id": "42"})
+        )
         patches = {
-            "ban_policy": patch.object(users_ban, "can_ban_account", AsyncMock(return_value=True)),
+            "ban_policy": patch.object(
+                users_ban, "can_moderate_account", AsyncMock(return_value=True)
+            ),
             "auth": patch.object(users_ban, "_require_admin_user_id", return_value=100),
             "body": patch.object(
                 users_ban,
@@ -216,3 +233,15 @@ class AdminUserBanRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(session.committed)
         mocks["uuids"].assert_not_awaited()
         update.assert_not_awaited()
+
+    async def test_unban_and_api_token_enforce_moderation_policy(self):
+        for desired, api_token in ((False, False), (True, True), (False, True)):
+            user = User(user_id=42, is_banned=not desired)
+            request, session, _, mocks = self._setup_route(
+                banned=desired, user=user, panel_uuids=[], api_token=api_token
+            )
+            mocks["ban_policy"].return_value = False
+            response = await users_ban.admin_user_ban_route(request)
+            self.assertEqual(response.status, 403)
+            mocks["ban_policy"].assert_awaited_once_with(session, 100, 42, via_api_token=api_token)
+            self.assertFalse(session.committed)

@@ -15,13 +15,14 @@ from bot.app.web.context import (
 )
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.webapp.subscription_reissue import send_subscription_reissue_email
-from bot.services.account_roles import can_ban_account
+from bot.services.account_roles import can_moderate_account
 from bot.services.subscription_reissue_access import AccessRotationBusy, reissue_subscription_access
 from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from config.settings import Settings
 from config.traffic_strategy import canonical_traffic_limit_strategy
 from db.dal import family_dal, message_log_dal, subscription_dal, user_dal
 
+from .api_token_auth import is_api_token_request
 from .auth import _require_admin_user_id
 from .common import (
     _admin_subscription_traffic_strategy_lock_reason,
@@ -106,7 +107,12 @@ async def admin_user_delete_route(request: web.Request) -> web.Response:
         if not user:
             return _error(404, "not_found")
 
-        if not await can_ban_account(session, actor_id, target_id):
+        if not await can_moderate_account(
+            session,
+            actor_id,
+            target_id,
+            via_api_token=is_api_token_request(request),
+        ):
             await session.rollback()
             return _error(403, "forbidden")
 
