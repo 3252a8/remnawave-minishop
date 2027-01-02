@@ -66,6 +66,18 @@ export function editorSnapshot(
       texts[lang] = split === -1 ? "" : text.slice(0, split);
     }
   }
+  const emailSubjects = { ...item.emailSubjects };
+  const textLanguages = Object.keys(texts).filter((key) => texts[key]?.trim());
+  const subjectLanguages = Object.keys(emailSubjects).filter((key) => emailSubjects[key]?.trim());
+  const matchedLanguage = textLanguages.find((key) => emailSubjects[key]?.trim());
+  const language = matchedLanguage ?? textLanguages[0] ?? subjectLanguages[0] ?? "";
+  // Pre-localized drafts could store one subject under DEFAULT_LANGUAGE even when
+  // texts used another language; expose it on the active editor state so it is
+  // visible and editable instead of staying hidden under an unselected tab.
+  const disjointSubject =
+    textLanguages.length > 0 && !matchedLanguage && subjectLanguages.length === 1
+      ? emailSubjects[subjectLanguages[0]]
+      : "";
   const scheduled = item.status === "draft_scheduled";
   const date = new Date(item.scheduledAt);
   return {
@@ -75,9 +87,9 @@ export function editorSnapshot(
     broadcastExcludeBlocked: item.excludeBlockedTelegram,
     broadcastText: "",
     broadcastTexts: texts,
-    broadcastEmailSubject: "",
-    broadcastEmailSubjects: { ...item.emailSubjects },
-    broadcastLanguage: Object.keys(texts).find((key) => texts[key]) ?? "",
+    broadcastEmailSubject: disjointSubject,
+    broadcastEmailSubjects: disjointSubject ? {} : emailSubjects,
+    broadcastLanguage: language,
     broadcastTelegramEnabled: item.channels.includes("telegram"),
     broadcastEmailEnabled: item.channels.includes("email"),
     broadcastSelectedPlugins: item.channels.filter((channel) => channel.includes(":")),
@@ -90,6 +102,32 @@ export function editorSnapshot(
       : "",
     broadcastPreviewResult: null,
   };
+}
+
+export function activeEmailSubject(
+  form: Pick<BroadcastState, "broadcastEmailSubject" | "broadcastEmailSubjects">,
+  activeLanguage: string
+): string {
+  if (!activeLanguage) return form.broadcastEmailSubject;
+  const subjects = form.broadcastEmailSubjects ?? {};
+  if (activeLanguage in subjects) return subjects[activeLanguage] ?? "";
+  return Object.values(subjects).some((value) => String(value ?? "").trim())
+    ? ""
+    : form.broadcastEmailSubject;
+}
+
+export function emailSubjectUpdate(
+  form: Pick<BroadcastState, "broadcastEmailSubjects">,
+  activeLanguage: string,
+  next: string
+): Pick<BroadcastState, "broadcastEmailSubject" | "broadcastEmailSubjects"> {
+  if (!activeLanguage) {
+    return { broadcastEmailSubject: next, broadcastEmailSubjects: {} };
+  }
+  const subjects = { ...(form.broadcastEmailSubjects ?? {}) };
+  if (next.trim()) subjects[activeLanguage] = next;
+  else delete subjects[activeLanguage];
+  return { broadcastEmailSubject: "", broadcastEmailSubjects: subjects };
 }
 
 export function messageFingerprint(form: BroadcastState) {

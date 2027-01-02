@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buttonsForPayload, createBroadcastStore } from "./broadcastStore.svelte";
-import { draftTitle } from "./broadcastEditor";
+import { activeEmailSubject, draftTitle, emailSubjectUpdate } from "./broadcastEditor";
 import { historyItemFromWire } from "./broadcastHistory";
 import { broadcastPlatformLabel } from "../broadcastPlatformLabel";
 
@@ -798,5 +798,126 @@ describe("broadcastStore", () => {
     await store.deleteBroadcast(12);
     expect(api.mock.calls[2][1].method).toBe("DELETE");
     expect(store.broadcastHistory).toEqual([]);
+  });
+
+  it("reads, edits, previews, and clears localized email subjects on reopen/repeat", async () => {
+    const api = vi.fn().mockResolvedValue({
+      ok: true,
+      rendered_text: "Hello",
+      rendered_subject: "New subject",
+      unknown_shortcodes: [],
+      length: 5,
+      sent: false,
+      broadcast: { broadcast_id: 71, status: "queued", target: "all", channels: ["email"] },
+    });
+    const store = makeStore(api);
+    const emailItem = (
+      id: number,
+      texts: Record<string, string>,
+      email_subjects: Record<string, string>,
+      status = "completed"
+    ) =>
+      historyItemFromWire({
+        broadcast_id: id,
+        status,
+        target: "all",
+        channels: ["email"],
+        texts,
+        email_subjects,
+      })!;
+
+    store.openMessage(
+      emailItem(70, { en: "Hello", ru: "Привет" }, { en: "Old subject", ru: "Старая тема" }),
+      null
+    );
+    expect(store.broadcastLanguage).toBe("en");
+    expect(activeEmailSubject(store, "en")).toBe("Old subject");
+    store.updateField(emailSubjectUpdate(store, "en", "New subject {bad}"));
+    await store.sendPreview("render");
+    expect(JSON.parse(api.mock.calls[0][1].body)).toMatchObject({
+      email_subject: "New subject {bad}",
+      email_subjects: { en: "New subject {bad}", ru: "Старая тема" },
+    });
+    store.updateField(emailSubjectUpdate(store, "en", ""));
+    expect(store.broadcastEmailSubjects).toEqual({ ru: "Старая тема" });
+    await store.runBroadcast();
+    expect(JSON.parse(api.mock.calls[1][1].body)).toMatchObject({
+      email_subject: "",
+      email_subjects: { ru: "Старая тема" },
+    });
+
+    store.openMessage(emailItem(72, {}, { ru: "Только тема" }, "draft"), null);
+    expect(store.broadcastLanguage).toBe("ru");
+    expect(activeEmailSubject(store, "ru")).toBe("Только тема");
+    store.updateField(emailSubjectUpdate(store, "ru", "   "));
+    expect(store.broadcastEmailSubjects).toEqual({});
+  });
+
+  it("exposes single-subject bilingual and disjoint legacy email subjects on reopen", async () => {
+    const api = vi.fn().mockResolvedValue({
+      ok: true,
+      rendered_text: "Hello",
+      rendered_subject: "Solo",
+      unknown_shortcodes: [],
+      length: 5,
+      sent: false,
+      broadcast: { broadcast_id: 81, status: "queued", target: "all", channels: ["email"] },
+    });
+    const store = makeStore(api);
+    const emailItem = (
+      id: number,
+      texts: Record<string, string>,
+      email_subjects: Record<string, string>
+    ) =>
+      historyItemFromWire({
+        broadcast_id: id,
+        status: "draft",
+        target: "all",
+        channels: ["email"],
+        texts,
+        email_subjects,
+      })!;
+
+    // Bilingual texts sorted en/ru with single default-language ru subject opens on ru.
+    store.openMessage(emailItem(80, { en: "Hello", ru: "Привет" }, { ru: "Старая тема" }), null);
+    expect(store.broadcastLanguage).toBe("ru");
+    expect(activeEmailSubject(store, store.broadcastLanguage)).toBe("Старая тема");
+    store.updateField(emailSubjectUpdate(store, "ru", ""));
+    expect(store.broadcastEmailSubjects).toEqual({});
+
+    // Disjoint text/subject languages expose the legacy subject without keeping an orphan ru key.
+    store.openMessage(emailItem(81, { en: "Hello" }, { ru: "Old subject" }), null);
+    expect(store.broadcastLanguage).toBe("en");
+    expect(activeEmailSubject(store, "en")).toBe("Old subject");
+    expect(store.broadcastEmailSubjects).toEqual({});
+    store.updateField(emailSubjectUpdate(store, "en", "Updated"));
+    await store.runBroadcast();
+    expect(JSON.parse(api.mock.calls[0][1].body)).toMatchObject({
+      email_subject: "",
+      email_subjects: { en: "Updated" },
+    });
+
+    // Clearing a disjoint legacy subject sends empty subject/subjects.
+    store.openMessage(emailItem(82, { en: "Hello" }, { ru: "Old subject" }), null);
+    store.updateField(emailSubjectUpdate(store, "en", ""));
+    await store.runBroadcast();
+    expect(JSON.parse(api.mock.calls[1][1].body)).toMatchObject({
+      email_subject: "",
+      email_subjects: {},
+    });
+
+    // Fallback when no language is active.
+    store.openMessage(null, null);
+    store.updateField({
+      broadcastText: "Hello",
+      broadcastEmailEnabled: true,
+      ...emailSubjectUpdate(store, "", "Solo"),
+    });
+    expect(activeEmailSubject(store, "")).toBe("Solo");
+    await store.sendPreview("render");
+    expect(JSON.parse(api.mock.calls[2][1].body)).toMatchObject({
+      email_subject: "Solo",
+      email_subjects: {},
+    });
   });
 });
