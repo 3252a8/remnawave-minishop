@@ -16,6 +16,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from urllib.parse import unquote_plus, urlencode
 
+import pytest
+
 from bot.payment_providers import cloudpayments
 from bot.payment_providers.cloudpayments import CloudPaymentsConfig, CloudPaymentsService
 from bot.payment_providers.cloudpayments import service as cloudpayments_service
@@ -657,4 +659,61 @@ def test_charge_saved_payment_method_uses_durable_dispatch_before_token_charge(m
         provider_payment_id="tx-auto",
         pending_status="pending_cloudpayments",
         provider_status="completed",
+    )
+
+
+def _cp_decline(tx_id: int, **extra):
+    return {"Success": False, "Model": {"TransactionId": tx_id, "Status": "Declined", **extra}}
+
+
+@pytest.mark.parametrize(
+    ("status_code", "payload", "uncertain", "code", "msg"),
+    [
+        (500, {"Message": "busy"}, True, None, "busy"),
+        (502, {"Message": "bad gateway"}, True, None, "bad gateway"),
+        (429, {"Message": "rate limit"}, True, None, "rate limit"),
+        (408, {"Message": "timeout"}, True, None, "timeout"),
+        (401, {"Message": "unauthorized"}, False, None, "unauthorized"),
+        (
+            200,
+            _cp_decline(98765, Reason="InsufficientFunds", ReasonCode=5051),
+            False,
+            "5051",
+            "InsufficientFunds",
+        ),
+        (200, _cp_decline(98766), False, "declined", "declined"),
+    ],
+)
+def test_charge_saved_payment_method_failure_classification(
+    monkeypatch, status_code, payload, uncertain, code, msg
+):
+    service = _make_service(RECURRING_ENABLED=True)
+    dispatch = SimpleNamespace(payment_id=123, request_id="renewal-key")
+    failed = AsyncMock(return_value=RecurringChargeResult.failed("err", payment_db_id=123))
+    monkeypatch.setattr(
+        cloudpayments_service,
+        "prepare_durable_recurring_charge",
+        AsyncMock(return_value=SimpleNamespace(result=None, dispatch=dispatch)),
+    )
+    monkeypatch.setattr(cloudpayments_service, "fail_durable_recurring_charge", failed)
+    resp = _FakeResponse(status=status_code, payload=payload)
+    monkeypatch.setattr(service, "_get_session", AsyncMock(return_value=_capture_session({}, resp)))
+    ctx = RecurringChargeContext(
+        session=SimpleNamespace(),
+        user_id=42,
+        subscription_id=7,
+        saved_method=SimpleNamespace(provider_payment_method_id="cp-token"),
+        amount=199.0,
+        currency="RUB",
+        months=1,
+        sale_mode="subscription",
+        description="Auto-renewal",
+    )
+    assert not asyncio.run(service.charge_saved_payment_method(ctx)).initiated
+    kw = failed.await_args.kwargs
+    assert (kw["uncertain"], kw["http_status"], kw["provider_code"], kw["message"]) == (
+        uncertain,
+        status_code,
+        code,
+        msg,
     )

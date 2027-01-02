@@ -12,6 +12,8 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
+
 from bot.payment_providers import overpay
 from bot.payment_providers.overpay import OverpayConfig, OverpayService
 from bot.payment_providers.overpay import service as overpay_service
@@ -686,3 +688,65 @@ def test_charge_saved_payment_method_marks_failed_on_decline(monkeypatch):
         http_status=None,
         provider_code="failed",
     )
+
+
+def _tx(uid: str, status: str, ts: str | None = None, tid: str = "88", kind: str = "payment"):
+    item = {"uid": uid, "tracking_id": tid, "type": kind, "status": status}
+    if ts:
+        item["paid_at" if status == "successful" else "created_at"] = f"2026-01-01T{ts}Z"
+    return item
+
+
+@pytest.mark.parametrize(
+    ("code", "uncertain"), [(500, True), (502, True), (429, True), (408, True), (400, False)]
+)
+def test_charge_saved_payment_method_classifies_http_errors(monkeypatch, code, uncertain):
+    service = _make_service(RECURRING_ENABLED=True)
+    dispatch = SimpleNamespace(payment_id=123, request_id="renewal-key")
+    failed = AsyncMock(return_value=RecurringChargeResult.failed("err", payment_db_id=123))
+    monkeypatch.setattr(
+        overpay_service,
+        "prepare_durable_recurring_charge",
+        AsyncMock(return_value=SimpleNamespace(result=None, dispatch=dispatch)),
+    )
+    monkeypatch.setattr(overpay_service, "fail_durable_recurring_charge", failed)
+    resp = _FakeResponse(status=code, payload={"message": "gateway busy"})
+    monkeypatch.setattr(service, "_get_session", AsyncMock(return_value=_capture_session({}, resp)))
+    ctx = RecurringChargeContext(
+        session=SimpleNamespace(),
+        user_id=42,
+        subscription_id=7,
+        saved_method=SimpleNamespace(provider_payment_method_id="card-token"),
+        amount=199.0,
+        currency="RUB",
+        months=1,
+        sale_mode="subscription",
+        description="Auto-renewal",
+    )
+    assert not asyncio.run(service.charge_saved_payment_method(ctx)).initiated
+    kw = failed.await_args.kwargs
+    assert (kw["uncertain"], kw["http_status"], kw["provider_code"]) == (uncertain, code, None)
+
+
+@pytest.mark.parametrize(
+    ("txs", "expected_ok", "expected_uid"),
+    [
+        ([_tx("t1", "declined", "10:00:00"), _tx("t2", "successful", "10:02:00")], True, "t2"),
+        ([_tx("t1", "declined", "10:00:00"), _tx("t2", "declined", "10:05:00")], True, "t2"),
+        ([_tx("t1", "declined", "10:00:00"), _tx("t2", "processing", "10:03:00")], True, "t2"),
+        ([_tx("t1", "successful"), _tx("tr", "successful", kind="refund")], False, None),
+        ([_tx("other", "successful", tid="99"), _tx("match", "declined")], True, "match"),
+    ],
+)
+def test_get_transaction_by_tracking_id_selects_from_multiple_attempts(
+    monkeypatch, txs, expected_ok, expected_uid
+):
+    service = _make_service()
+    sess = SimpleNamespace(
+        get=lambda _u, headers=None: _FakeResponse(payload={"transactions": txs})
+    )
+    monkeypatch.setattr(service, "_get_session", AsyncMock(return_value=sess))
+    ok, data = asyncio.run(service.get_transaction_by_tracking_id(88))
+    assert ok is expected_ok
+    if expected_uid is not None:
+        assert data["uid"] == expected_uid
