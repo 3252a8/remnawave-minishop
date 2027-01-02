@@ -110,10 +110,12 @@ def test_confirmation_can_dispatch_once_on_the_bound_message(action):
     asyncio.run(check())
 
 
-def _run_with_confirmation(action: str, body):
+def _run_with_confirmation(action: str, body, *, outer_mw=None, extra_data=None):
     async def check():
         storage = MemoryStorage()
         dispatcher = Dispatcher(storage=storage, events_isolation=SimpleEventIsolation())
+        if outer_mw is not None:
+            dispatcher.update.outer_middleware(outer_mw)
         root = Router()
         root.callback_query.outer_middleware(ConfirmationMiddleware())
         received: list[str] = []
@@ -133,7 +135,9 @@ def _run_with_confirmation(action: str, body):
             user = {"id": 42, "first_name": "Test", "is_bot": False}
             cb = {"id": str(uid), "chat_instance": "c", "from": user, "data": data, "message": msg}
             update = Update.model_validate({"update_id": uid, "callback_query": cb})
-            await dispatcher.feed_update(bot, update, settings=settings, i18n_instance=i18n)
+            await dispatcher.feed_update(
+                bot, update, settings=settings, i18n_instance=i18n, **(extra_data or {})
+            )
 
         try:
             with patch.object(Bot, "__call__", new_callable=AsyncMock, return_value=True) as call:
@@ -232,3 +236,60 @@ def test_long_checkout_actions_roundtrip_only_for_the_recipient():
             assert converted.inline_keyboard[0][1].callback_data == "back"
 
     asyncio.run(run())
+
+
+def test_confirmation_expired_uses_i18n_data_language():
+    i18n = SimpleNamespace(gettext=lambda lang, key: f"{lang}:{key}")
+
+    async def body(_state, _i18n, tap, _received, call):
+        await tap(1, "confirm:stale")
+        assert call.await_args
+        assert call.await_args.args[0].text == "ru:telegram_confirmation_expired"
+
+    _run_with_confirmation(
+        "unused", body, extra_data={"i18n_data": {"i18n_instance": i18n, "current_language": "ru"}}
+    )
+
+
+@pytest.mark.parametrize(
+    ("action", "mode", "allowed"),
+    [
+        ("pay_yk_use_saved:1:100.0:8:subscription", "confirm", False),
+        ("tariff_change:pay:premium:49:bot", "confirm", False),
+        ("pm:delete:8:p1:bot", "confirm", True),
+        ("pay_stars:1:299.0:subscription@long_plan_name", "cb64", False),
+    ],
+)
+def test_suspended_user_cannot_bypass_via_confirmation_or_cb64(action, mode, allowed):
+    from bot.middlewares.ban_check_middleware import BanCheckMiddleware
+
+    i18n = SimpleNamespace(gettext=lambda lang, key: f"{lang}:{key}")
+    acct = SimpleNamespace(is_banned=False, language_code="ru", suspended_subscription_id=82)
+    extra = {
+        "session": SimpleNamespace(),
+        "i18n_data": {"i18n_instance": i18n, "current_language": "ru"},
+        "telegram_account_lookup": (42, acct),
+    }
+
+    async def body(state, _i18n, tap, received, call):
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="Go", callback_data=action)]]
+        )
+        token = "cb64:tok"
+        if mode == "confirm":
+            token = (await protect_confirmation(state, kb, message_id=20)).inline_keyboard[0][
+                0
+            ].callback_data or ""
+        with patch("bot.middlewares.confirmation.resolve_action", AsyncMock(return_value=action)):
+            await tap(1, token)
+        assert received == ([action] if allowed else [])
+        if not allowed:
+            assert call.await_args
+            assert call.await_args.args[0].text == "ru:wa_subscription_suspended"
+
+    _run_with_confirmation(
+        action,
+        body,
+        outer_mw=BanCheckMiddleware(SimpleNamespace(DEFAULT_LANGUAGE="en"), i18n),
+        extra_data=extra,
+    )

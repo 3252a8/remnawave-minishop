@@ -13,6 +13,8 @@ from bot.keyboards.inline.user_keyboards import (
     get_yk_saved_cards_keyboard,
     payment_methods_back_callback,
 )
+from bot.keyboards.inline.user_keyboards_context import sale_mode_has_token
+from bot.middlewares.ban_check_middleware import has_suspended_subscription
 from bot.middlewares.confirmation import edit_confirmation
 from bot.middlewares.i18n import JsonI18n
 from bot.services.telegram_account import require_telegram_account_id
@@ -22,7 +24,7 @@ from config.tariffs_config import (
     default_currency_key_for_settings,
     default_payment_currency_code_for_settings,
 )
-from db.dal import user_billing_dal
+from db.dal import user_billing_dal, user_dal
 
 from ..shared import PaymentCallbackParts, quote_hwid_callback_parts
 from ..shared import sale_mode_base as _sale_mode_base
@@ -275,6 +277,13 @@ async def pay_yk_use_saved_handler(
         with contextlib.suppress(Exception):
             await callback.answer(get_text("error_try_again"), show_alert=True)
         return
+
+    if not sale_mode_has_token(sale_mode, "gift"):
+        db_user = await user_dal.get_user_by_id(session, user_id, with_suspension=True)
+        if has_suspended_subscription(db_user):
+            with contextlib.suppress(Exception):
+                await callback.answer(get_text("wa_subscription_suspended"), show_alert=True)
+            return
 
     currency_code_for_yk = default_payment_currency_code_for_settings(settings)
 
