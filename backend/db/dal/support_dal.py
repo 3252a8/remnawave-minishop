@@ -282,17 +282,18 @@ async def add_message(
     )
     session.add(message)
 
-    ticket.last_message_at = now
-    ticket.last_message_role = author_role
     ticket.updated_at = now
-    if author_role == "user":
-        ticket.unread_admin_count = int(ticket.unread_admin_count or 0) + 1
-        if ticket.status not in CLOSED_STATUSES:
-            ticket.status = "awaiting_admin"
-    elif author_role in {"admin", "connector"} and not is_internal_note:
-        ticket.unread_user_count = int(ticket.unread_user_count or 0) + 1
-        if ticket.status not in CLOSED_STATUSES:
-            ticket.status = "awaiting_user"
+    if not is_internal_note:
+        ticket.last_message_at = now
+        ticket.last_message_role = author_role
+        if author_role == "user":
+            ticket.unread_admin_count = int(ticket.unread_admin_count or 0) + 1
+            if ticket.status not in CLOSED_STATUSES:
+                ticket.status = "awaiting_admin"
+        elif author_role in {"admin", "connector"}:
+            ticket.unread_user_count = int(ticket.unread_user_count or 0) + 1
+            if ticket.status not in CLOSED_STATUSES:
+                ticket.status = "awaiting_user"
 
     await advance_ticket_revision(session, ticket)
     await session.flush()
