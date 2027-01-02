@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import main_worker
 from sqlalchemy.dialects import postgresql
@@ -138,6 +138,29 @@ class WataReconciliationWorkerTests(IsolatedAsyncioTestCase):
             await worker.tick()
         self.assertEqual(service.refresh_payment_status.await_count, 3)
         self.assertEqual([call.args[1] for call in mark_checked.await_args_list], [41, 42])
+
+    async def test_run_enables_dynamically_after_starting_disabled(self) -> None:
+        worker, service, _ = self._worker()
+        service.configured, states = False, [False, True, False]
+        mod = "bot.services.wata_reconciliation_worker"
+        lock_cm = MagicMock(__aenter__=AsyncMock(return_value=True), __aexit__=AsyncMock())
+
+        async def _wait(coro: Any, **_kwargs: Any) -> None:
+            coro.close()
+            if states:
+                service.configured = states.pop(0)
+                raise TimeoutError
+            worker.stop()
+
+        with (
+            patch.object(worker, "tick", AsyncMock()) as tick,
+            patch(f"{mod}.redis_lock", return_value=lock_cm) as lock,
+            patch(f"{mod}.asyncio.wait_for", side_effect=_wait),
+            self.assertLogs(mod, level="INFO") as logs,
+        ):
+            await worker.run()
+        counts = [sum(w in m for m in logs.output) for w in ("disabled", "enabled")]
+        self.assertEqual((tick.await_count, lock.call_count, *counts), (1, 1, 2, 1))
 
 
 class WataReconciliationDalTests(IsolatedAsyncioTestCase):
