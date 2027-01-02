@@ -100,7 +100,10 @@ async def tariff_topup_options_route(request: web.Request) -> web.Response:
                 "Disable balance auto-renew before buying separate add-ons",
             )
         lang = db_user.language_code or settings.DEFAULT_LANGUAGE
-        tariff = config.require_configured(sub.tariff_key)
+        try:
+            tariff = config.require_configured(sub.tariff_key)
+        except KeyError:
+            return _json_error(400, "invalid_plan", "Tariff is not available")
         plans = (
             _serialize_topup_packages(settings, tariff, config.topup_packages_for(tariff), lang)
             if topup_kind in {"all", "regular"}
@@ -205,7 +208,10 @@ async def tariff_change_options_route(request: web.Request) -> web.Response:
                 "Cancel the active Tribute subscription before changing the tariff",
             )
         lang = db_user.language_code or settings.DEFAULT_LANGUAGE
-        current = config.require_configured(sub.tariff_key)
+        try:
+            current = config.require_configured(sub.tariff_key)
+        except KeyError:
+            return _json_error(400, "invalid_plan", "Tariff is not available")
         targets = []
         for tariff in config.enabled_tariffs:
             if tariff.key == current.key:
@@ -316,7 +322,7 @@ async def tariff_change_payment_route(request: web.Request) -> web.Response:
         sub = await subscription_dal.get_active_subscription_by_user_id(
             session, user_id, db_user.panel_user_uuid
         )
-        if not sub:
+        if not sub or not sub.tariff_key:
             return _json_error(
                 400, "subscription_required", "Active tariff subscription is required"
             )
@@ -328,7 +334,11 @@ async def tariff_change_payment_route(request: web.Request) -> web.Response:
                 "tribute_recurring_conflict",
                 "Cancel the active Tribute subscription before changing the tariff",
             )
-        target = config.require(tariff_key)
+        try:
+            target = config.require(tariff_key)
+            source = config.require_configured(sub.tariff_key)
+        except KeyError:
+            return _json_error(400, "invalid_plan", "Tariff is not available")
         options = await subscription_service.calculate_tariff_switch_options_with_hwid(
             session, sub, target
         )
@@ -337,7 +347,6 @@ async def tariff_change_payment_route(request: web.Request) -> web.Response:
             return _json_error(
                 400, "payment_not_required", "Payment is not required for this tariff change"
             )
-        source = config.require_configured(str(sub.tariff_key or ""))
         quote_snapshot = build_tariff_change_quote_snapshot(
             source_tariff_key=source.key,
             target_tariff_key=target.key,
@@ -345,6 +354,9 @@ async def tariff_change_payment_route(request: web.Request) -> web.Response:
             currency=default_currency_code,
             convertible_hwid_purchase_ids=options.get("convertible_hwid_purchase_ids") or (),
         )
+        from bot.services.account_roles import is_admin as account_is_admin
+
+        is_admin = await account_is_admin(session, user_id)
         return await _create_subscription_payment(
             request=request,
             session=session,
@@ -356,8 +368,12 @@ async def tariff_change_payment_route(request: web.Request) -> web.Response:
             currency=default_currency_code,
             lang=db_user.language_code or settings.DEFAULT_LANGUAGE,
             sale_mode=f"tariff_upgrade@{target.key}",
+            is_admin=is_admin,
             tariff_change_quote_snapshot=quote_snapshot,
-            use_partner_balance=bool(getattr(payment_payload, "use_partner_balance", False)),
+            balance_source=payment_payload.balance_source,
+            use_partner_balance=bool(payment_payload.use_partner_balance),
+            payer_email=(str(payment_payload.payer_email) if payment_payload.payer_email else None),
+            payer_phone=payment_payload.payer_phone,
         )
 
 
