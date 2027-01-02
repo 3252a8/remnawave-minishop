@@ -55,7 +55,15 @@ async def admin_ad_export_route(request: web.Request) -> web.StreamResponse:
         )
         if kind == "report":
             report = await campaign_report(
-                session, campaign, start=query.start, end=query.end, period_mode=query.period_mode
+                session,
+                campaign,
+                start=query.start,
+                end=query.end,
+                period_mode=query.period_mode,
+                link_id=query.link_id,
+                evidence=query.evidence,
+                channel=query.channel,
+                currency=query.currency,
             )
             await response.prepare(request)
             await response.write(export_csv(report["currencies"]).encode("utf-8-sig"))

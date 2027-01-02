@@ -129,6 +129,14 @@ export function countAdReportFilters(filters: AdReportFilters): number {
   ).length;
 }
 
+/** Advance a `YYYY-MM-DD` UTC calendar day by one day for half-open `[start, end)` bounds. */
+export function addOneUtcDay(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const next = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
+  return next.toISOString().slice(0, 10);
+}
+
 /** Query parameters shared by the campaign report and its CSV export. */
 export function adReportQuery(filters: AdReportFilters): URLSearchParams {
   const query = new URLSearchParams({ period_mode: filters.periodMode });
@@ -137,6 +145,6 @@ export function adReportQuery(filters: AdReportFilters): URLSearchParams {
   if (filters.channel) query.set("channel", filters.channel);
   if (filters.currency) query.set("currency", filters.currency.toUpperCase());
   if (filters.start) query.set("start", `${filters.start}T00:00:00Z`);
-  if (filters.end) query.set("end", `${filters.end}T00:00:00Z`);
+  if (filters.end) query.set("end", `${addOneUtcDay(filters.end)}T00:00:00Z`);
   return query;
 }
