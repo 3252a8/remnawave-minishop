@@ -490,7 +490,7 @@ class WebAppRouteContractTests(unittest.TestCase):
         self.assertNotIn("window.setTimeout(tryCloseWindow, 120)", response.text)
         self.assertIn("const CLOSE_ATTEMPT_DELAY_MS = 2500", response.text)
         self.assertIn("if (pageLeft || document.hidden) tryCloseWindow();", response.text)
-        self.assertIn(r"/^(?:javascript|data|vbscript|https?):/i", response.text)
+        self.assertIn("function isAllowedAppTarget(value)", response.text)
         self.assertIn(r"/Telegram-(?:Android|iOS)\//i", response.text)
         self.assertIn('if (isTelegramInAppBrowser) {\n          render("manual");', response.text)
         self.assertIn('id="copy-button"', response.text)
@@ -552,6 +552,36 @@ class WebAppRouteContractTests(unittest.TestCase):
         self.assertIn("--accent:#123abc", response.text)
         self.assertIn("background: var(--accent)", response.text)
         self.assertNotIn("background: #14b86f;", response.text)
+
+    def test_app_deeplink_gateway_injects_scheme_allowlist_and_drops_payment_mode(self):
+        buttons = [
+            {"link": "customvpn://add/{{SUBSCRIPTION_LINK}}"},
+            {"link": "https://apps.apple.com/app/id123"},
+            {"link": "file:///etc/passwd"},
+        ]
+        guide_config = {"platforms": {"ios": {"apps": [{"blocks": [{"buttons": buttons}]}]}}}
+        request = _Request(
+            app={
+                "settings": settings_stub(
+                    WEBAPP_ENABLED=True, WEBAPP_TITLE="/minishop", DEFAULT_LANGUAGE="en"
+                ),
+                "subscription_guides_config_cache": {
+                    "status": {"enabled": True, "config": guide_config}
+                },
+            }
+        )
+        request["csp_nonce"] = "nonce-value"
+
+        response = asyncio.run(subscription_webapp.app_deeplink_route(request))
+
+        self.assertEqual(response.status, 200)
+        self.assertNotIn("__ALLOWED_SCHEMES_JSON__", response.text)
+        self.assertNotIn("paymentDestination", response.text)
+        self.assertIn('const rawAllowedSchemes = ["customvpn"];', response.text)
+        for scheme in ("happ", "vless", "incy"):
+            self.assertIn(scheme, response.text.split("DEFAULT_ALLOWED_SCHEMES")[1])
+        self.assertNotIn('"file"', response.text.split("DEFAULT_ALLOWED_SCHEMES")[1])
+        self.assertNotIn('"https"', response.text.split("DEFAULT_ALLOWED_SCHEMES")[1])
 
     def test_app_launch_i18n_keys_are_available_to_webapp_bootstrap(self):
         required_keys = {
