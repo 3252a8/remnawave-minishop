@@ -1,4 +1,5 @@
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -8,6 +9,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.methods import SendMessage
 from aiogram.types import BufferedInputFile
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from bot.middlewares.i18n import JsonI18n
@@ -16,6 +18,7 @@ from bot.services.admin_broadcast_delivery import AdminBroadcastDeliveryService
 from bot.services.broadcast_personalization import BroadcastUserContext
 from bot.utils.message_queue import MessageQueueManager, QueuedMessage, TelegramMessageQueue
 from db.broadcast_models import AdminBroadcast, AdminBroadcastDelivery
+from db.models import Subscription, User
 from tests.support.settings_stub import settings_stub
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -23,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 class _SessionContext:
     async def __aenter__(self) -> object:
-        return object()
+        return SimpleNamespace(commit=AsyncMock())
 
     async def __aexit__(self, exc_type: object, exc: object, tb: object) -> bool:
         return False
@@ -86,6 +89,19 @@ def _delivery(**overrides: Any) -> AdminBroadcastDelivery:
     }
     values.update(overrides)
     return cast(AdminBroadcastDelivery, SimpleNamespace(**values))
+
+
+def _pair_deliveries(lang1: str = "en", lang2: str = "en") -> list[AdminBroadcastDelivery]:
+    return [
+        _delivery(delivery_id=1, user_id=1, destination="111", language_code=lang1),
+        _delivery(delivery_id=2, user_id=2, destination="222", language_code=lang2),
+        _delivery(
+            delivery_id=3, user_id=1, channel="email", destination="a@t", language_code=lang1
+        ),
+        _delivery(
+            delivery_id=4, user_id=2, channel="email", destination="b@t", language_code=lang2
+        ),
+    ]
 
 
 class AdminBroadcastDeliveryTests(unittest.IsolatedAsyncioTestCase):
@@ -363,6 +379,127 @@ class AdminBroadcastDeliveryTests(unittest.IsolatedAsyncioTestCase):
 
         mark_queued.assert_awaited_once_with(1)
         mark_result.assert_awaited_once_with(1, success=True, error=None, telegram=ANY)
+
+    async def test_queue_deliveries_commits_minted_tokens(self) -> None:
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        self.addAsyncCleanup(engine.dispose)
+        async with engine.begin() as conn:
+            await conn.run_sync(User.__table__.create)
+            await conn.run_sync(Subscription.__table__.create)
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+        async with factory.begin() as session:
+            session.add(User(user_id=1, telegram_id=111, language_code="en"))
+            sub_end = datetime.now(UTC) + timedelta(days=5)
+            session.add(
+                Subscription(user_id=1, panel_user_uuid="p1", is_active=True, end_date=sub_end)
+            )
+        queue = _Queue()
+        service = _service(queue)
+        service.session_factory = cast(sessionmaker, factory)
+        service.settings = settings_stub(
+            SUBSCRIPTION_MINI_APP_URL="https://app.example.test/",
+            SUBSCRIPTION_GATEWAY_ENABLED=True,
+            SUBSCRIPTION_LINK_MODE="minishop",
+            DEFAULT_LANGUAGE="en",
+        )
+        panel_ctx = AsyncMock()
+        panel_ctx.__aenter__.return_value.get_user_by_uuid_lookup = AsyncMock(
+            return_value={"ok": True, "user": {"subscriptionUrl": "https://s/1", "shortUuid": "s1"}}
+        )
+        with (
+            patch("bot.utils.install_links.PanelApiService", return_value=panel_ctx),
+            patch.object(service, "_mark_queued", AsyncMock()),
+            patch.object(delivery_module.broadcast_dal, "refresh_broadcast_stats", AsyncMock()),
+        ):
+            await service._queue_deliveries(
+                _broadcast(texts={"en": "{referral_code} {install_link}"}),
+                [_delivery()],
+                [1],
+                ["telegram"],
+            )
+        async with factory() as verify:
+            user, sub = await verify.get(User, 1), await verify.get(Subscription, 1)
+        assert user is not None and sub is not None
+        self.assertTrue(user.referral_code and sub.install_share_token)
+        self.assertIn(str(user.referral_code), queue.messages[0]["text"])
+        self.assertIn(str(sub.install_share_token), queue.messages[0]["text"])
+
+    async def test_personalized_button_errors_skip_and_isolate_deliveries(self) -> None:
+        queue, scheduled, mark_result = _Queue(), [], AsyncMock()
+        service = _service(queue)
+        install_url, help_url = "https://app.example.test/i/tok2", "https://example.test/help"
+        contexts = {
+            1: BroadcastUserContext(user_id=1, first_name="NoSub", language_code="en"),
+            2: BroadcastUserContext(
+                user_id=2,
+                first_name="Sub",
+                language_code="en",
+                has_active_subscription=True,
+                install_link=install_url,
+            ),
+        }
+        buttons = [
+            {"kind": "url", "label": "Install", "url": "{install_link}"},
+            {"kind": "url", "label": "Partner", "url": "{partner_bot_link}"},
+            {"kind": "url", "label": "Help", "url": help_url},
+        ]
+        long_btn = {"kind": "url", "url": help_url, "labels": {"en": "Ok", "de": "x" * 65}}
+
+        def capture_emails(**kwargs: Any) -> int:
+            scheduled.extend(kwargs["recipients"])
+            return len(kwargs["recipients"])
+
+        with (
+            patch.object(
+                delivery_module, "load_broadcast_contexts", AsyncMock(return_value=contexts)
+            ),
+            patch.object(service, "_mark_result", mark_result),
+            patch.object(service, "_mark_queued", AsyncMock()),
+            patch.object(delivery_module, "schedule_broadcast_emails", side_effect=capture_emails),
+            patch.object(delivery_module.broadcast_dal, "refresh_broadcast_stats", AsyncMock()),
+        ):
+            res = await service._queue_deliveries(
+                _broadcast(texts={"en": "Hi {first_name}"}, buttons=buttons),
+                _pair_deliveries(),
+                [1, 2],
+                ["telegram", "email"],
+            )
+            self.assertEqual((res.queued, res.failed, res.email_queued), (2, 0, 2))
+            tg_urls = [
+                [r[0].url for r in m["reply_markup"].inline_keyboard] for m in queue.messages
+            ]
+            self.assertEqual(tg_urls, [[help_url], [install_url, help_url]])
+            self.assertEqual(
+                [i.buttons for i in scheduled],
+                [[("Help", help_url)], [("Install", install_url), ("Help", help_url)]],
+            )
+
+            queue.messages.clear()
+            scheduled.clear()
+            iso = await service._queue_deliveries(
+                _broadcast(texts={"en": "Hi", "de": "Hallo"}, buttons=[long_btn]),
+                _pair_deliveries("de", "en"),
+                [1, 2],
+                ["telegram", "email"],
+            )
+            bad = await service._queue_deliveries(
+                _broadcast(
+                    texts={"en": "Hi"},
+                    buttons=[{"kind": "url", "label": "Bad", "url": "javascript:alert(1)"}],
+                ),
+                [_delivery(delivery_id=5, user_id=2, destination="222")],
+                [2],
+                ["telegram"],
+            )
+        self.assertEqual((iso.queued, iso.failed, iso.email_queued), (1, 2, 1))
+        self.assertEqual(
+            ([m["chat_id"] for m in queue.messages], [i.user_id for i in scheduled]), ([222], [2])
+        )
+        self.assertEqual((bad.queued, bad.failed), (0, 1))
+        self.assertEqual(
+            [(c.args[0], c.kwargs["success"]) for c in mark_result.await_args_list],
+            [(1, False), (3, False), (5, False)],
+        )
 
 
 class MessageQueueDeliveryCallbackTests(unittest.IsolatedAsyncioTestCase):
