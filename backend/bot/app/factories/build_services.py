@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from typing import cast
 
 from aiogram import Bot
@@ -33,6 +34,48 @@ from config.settings import Settings
 
 logger = logging.getLogger(__name__)
 
+_BOT_USERNAME_PLACEHOLDER = "your_bot_username"
+_FULL_URL_DEFAULT_RETURN_SERVICES = frozenset({"rivarapay_service"})
+
+
+def normalize_bot_username(bot_username: str | None) -> str:
+    normalized = str(bot_username or "").strip().lstrip("@")
+    if normalized.casefold() == _BOT_USERNAME_PLACEHOLDER:
+        return ""
+    return normalized
+
+
+def update_services_bot_username(
+    services: CoreServices | Mapping[str, object],
+    bot_username: str | None,
+) -> str:
+    """Propagate a resolved Telegram bot username to already-built services."""
+    normalized = normalize_bot_username(bot_username)
+    if not normalized:
+        return ""
+
+    default_return_url = f"https://t.me/{normalized}"
+    service_map = services.as_dict() if isinstance(services, CoreServices) else services
+    for service_key, service in service_map.items():
+        if service is None:
+            continue
+        instance_dict = getattr(service, "__dict__", None)
+        if not isinstance(instance_dict, dict):
+            continue
+        use_full_url = (
+            service_key in _FULL_URL_DEFAULT_RETURN_SERVICES
+            or type(service).__name__ == "RivaraPayService"
+        )
+        for attr_name, attr_value in (
+            ("bot_username", normalized),
+            ("_bot_username_for_default_return", normalized),
+            ("default_return_url", default_return_url),
+            ("_default_return_url", default_return_url if use_full_url else normalized),
+        ):
+            if attr_name in instance_dict:
+                setattr(service, attr_name, attr_value)
+    return normalized
+
 
 def build_core_services(
     settings: Settings,
@@ -41,6 +84,7 @@ def build_core_services(
     i18n: JsonI18n,
     bot_username_for_default_return: str,
 ) -> CoreServices:
+    normalized_bot_username = normalize_bot_username(bot_username_for_default_return)
     panel_service = (
         PanelDryRunApiService(settings)
         if bool(settings.panel_dry_run_enabled)
@@ -56,7 +100,7 @@ def build_core_services(
         i18n,
         session_factory=async_session_factory,
         email_auth_service=email_auth_service,
-        bot_username=bot_username_for_default_return,
+        bot_username=normalized_bot_username,
     )
     support_service = SupportService(
         async_session_factory,
@@ -86,7 +130,7 @@ def build_core_services(
             bot=bot,
             async_session_factory=async_session_factory,
             i18n=i18n,
-            bot_username_for_default_return=bot_username_for_default_return,
+            bot_username_for_default_return=normalized_bot_username,
             subscription_service=subscription_service,
             referral_service=referral_service,
             provider_configs=provider_configs,

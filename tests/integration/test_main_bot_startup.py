@@ -3,16 +3,20 @@ import asyncio
 import logging
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from aiogram import Dispatcher
 from aiogram.exceptions import TelegramNetworkError
+from aiogram.fsm.storage.memory import MemoryStorage
 
+from bot.app.factories.runtime import RuntimeBootstrap
 from bot.main_bot import (
     _run_telegram_startup_step,
     _telegram_network_error_detail,
     configure_telegram_webhook,
     on_startup_configured,
+    run_bot,
 )
 from bot.services.settings_override_service import apply_overrides
 from config.settings import Settings
@@ -322,3 +326,63 @@ def test_telegram_startup_step_can_be_limited_for_tests(caplog):
 
     assert result is False
     assert "after 2 attempts" in caplog.text
+
+
+def test_run_bot_propagates_resolved_bot_username_to_services(monkeypatch):
+    allow_get_me = asyncio.Event()
+    captured: dict[str, object] = {}
+
+    class FakeBot:
+        async def get_me(self):
+            await allow_get_me.wait()
+            return SimpleNamespace(username="real_shop_bot")
+
+    settings = Settings(
+        _env_file=None,
+        BOT_TOKEN="123456:test-token",
+        POSTGRES_USER="u",
+        POSTGRES_PASSWORD="p",
+        REDIS_URL="",
+        SUBSCRIPTION_MINI_APP_URL="",
+    )
+    runtime = RuntimeBootstrap(
+        settings=settings,
+        session_factory=MagicMock(),
+        bot=FakeBot(),
+        i18n=MagicMock(),
+    )
+
+    async def fake_build_and_start_web_app(dp, *_args, **_kwargs):
+        captured["dp"] = dp
+        captured["before_notification"] = dp["notification_service"].bot_username
+        captured["before_yookassa"] = dp["yookassa_service"]._bot_username_for_default_return
+        allow_get_me.set()
+
+    monkeypatch.setattr("bot.main_bot.build_runtime_bootstrap", AsyncMock(return_value=runtime))
+    monkeypatch.setattr("bot.main_bot.configure_message_log_notifier", lambda *_args: None)
+    monkeypatch.setattr(
+        "bot.main_bot.build_dispatcher",
+        lambda *_args, **_kwargs: Dispatcher(storage=MemoryStorage()),
+    )
+    monkeypatch.setattr("bot.main_bot.run_setup", lambda *_args: None)
+    monkeypatch.setattr("bot.main_bot.register_core_reactions", lambda *_args: None)
+    monkeypatch.setattr("bot.main_bot.register_all_routers", AsyncMock())
+    monkeypatch.setattr("bot.main_bot.build_and_start_web_app", fake_build_and_start_web_app)
+    monkeypatch.setattr("bot.main_bot.on_shutdown_configured", AsyncMock())
+
+    asyncio.run(run_bot(settings))
+
+    dp = captured["dp"]
+    assert captured["before_notification"] == ""
+    assert captured["before_yookassa"] == ""
+    assert dp["bot_username"] == "real_shop_bot"
+    assert dp["notification_service"].bot_username == "real_shop_bot"
+    assert (
+        dp["notification_service"]._support_ticket_url(42, admin=False)
+        == "https://t.me/real_shop_bot?startapp=ticket_42"
+    )
+    assert dp["yookassa_service"].return_url == "https://t.me/real_shop_bot"
+    assert dp["stripe_service"].return_url == "https://t.me/real_shop_bot"
+    assert dp["pally_service"].return_url == "https://t.me/real_shop_bot"
+    assert dp["rivarapay_service"]._default_return_url == "https://t.me/real_shop_bot"
+    assert dp["rollypay_service"].default_return_url == "https://t.me/real_shop_bot"
