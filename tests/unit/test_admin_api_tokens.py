@@ -92,13 +92,27 @@ class AdminApiScopeTests(unittest.TestCase):
         scopes = ("*",)
         self.assertTrue(scope_allows(scopes, "users", "write"))
         self.assertTrue(scope_allows(scopes, "plugins", "read"))
-        self.assertFalse(scope_allows(scopes, "plugins", "write"))
-        self.assertFalse(scope_allows(scopes, "settings", "write"))
+        self.assertTrue(scope_allows(scopes, "checkout-layouts", "read"))
+        self.assertTrue(scope_allows(scopes, "partner-withdrawals", "read"))
+        for area in (
+            "appearance",
+            "checkout-layouts",
+            "partner-withdrawals",
+            "plugins",
+            "settings",
+        ):
+            self.assertFalse(scope_allows(scopes, area, "write"), area)
         self.assertFalse(scope_allows(scopes, "backup-archives", "read"))
 
     def test_high_risk_permission_needs_its_own_scope(self):
         self.assertTrue(scope_allows(("*", "settings:write"), "settings", "write"))
         self.assertTrue(scope_allows(("backup-archives:read",), "backup-archives", "read"))
+        for area in ("appearance", "checkout-layouts", "partner-withdrawals"):
+            self.assertTrue(scope_allows(("*", f"{area}:write"), area, "write"), area)
+            self.assertEqual(
+                normalize_scopes(["*", f"{area}:write"], KNOWN_AREAS | {area}),
+                ("*", f"{area}:write"),
+            )
 
     def test_token_and_role_management_are_never_reachable(self):
         for area in ("api-tokens", "roles", "mcp"):
