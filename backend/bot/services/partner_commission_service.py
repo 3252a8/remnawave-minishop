@@ -372,12 +372,18 @@ class PartnerCommissionService:
         result = current + delta
         if result < 0 and not allow_negative:
             raise PartnerError("insufficient_partner_balance", 409)
+        withdrawable_delta = (
+            -await partner_dal.withdrawable_debit_minor(session, partner_id, currency, abs(delta))
+            if delta < 0
+            else delta
+        )
         entry = await partner_dal.create_ledger_entry(
             session,
             partner_id=partner_id,
             currency=currency.upper(),
             currency_scale=scale,
             amount_minor=delta,
+            withdrawable_amount_minor=withdrawable_delta,
             kind="manual_adjustment",
             state="posted",
             reference_type="admin_adjustment",

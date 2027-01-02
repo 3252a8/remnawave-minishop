@@ -1344,3 +1344,83 @@ def test_subscription_spend_uses_transferred_funds_first_and_release_mirrors_it(
             await engine.dispose()
 
     assert asyncio.run(scenario()) == [(70_000, 70_000), (150_000, 100_000)]
+
+
+def _run_partner_db(scenario):
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from db.base import Base
+    from db.models import User
+
+    async def post(session: AsyncSession, key: str, amount: int, kind: str, **extra: object):
+        row = {"partner_id": 7, "currency": "RUB", "currency_scale": 2, "state": "posted"}
+        row |= {"reference_type": "test", "reference_id": key, "idempotency_key": key, **extra}
+        return await partner_dal_module.create_ledger_entry(
+            session, amount_minor=amount, kind=kind, **row
+        )
+
+    async def runner():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+            async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+                profile = PartnerProfile(partner_id=7, user_id=42, status="active")
+                profile.partner_code, profile.display_label_snapshot = "p7", "Partner"
+                session.add_all([User(user_id=1), User(user_id=42), profile])
+                await session.flush()
+                return await scenario(session, post)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(runner())
+
+
+def test_negative_manual_adjustment_preserves_withdrawable_for_later_commissions() -> None:
+    async def scenario(session: AsyncSession, post) -> list[int]:
+        service = _commission_service()
+        base: dict[str, object] = {"partner_id": 7, "currency": "RUB", "scale": 2, "reason": "t"}
+
+        async def adj(mode: str, amount: int, key: str, neg: bool = False) -> int:
+            kw = base | {"actor_admin_id": 1, "mode": mode, "amount_minor": amount}
+            kw |= {"idempotency_key": key, "allow_negative": neg}
+            entry, _ = await service.adjust_balance(session, **kw)  # type: ignore[arg-type]
+            return int(entry.withdrawable_amount_minor)
+
+        wbal = lambda: partner_dal_module.withdrawable_balance_minor(session, 7, "RUB")
+        await post(session, "conv-1", 50_000, "balance_conversion_in", withdrawable_amount_minor=0)
+        sub_w, set_w = await adj("subtract", 30_000, "a-sub"), await adj("set", 0, "a-set")
+        await post(session, "comm-1", 100_000, "commission_credit")
+        w1 = await wbal()
+        await post(session, "conv-2", 20_000, "balance_conversion_in", withdrawable_amount_minor=0)
+        neg_w = await adj("subtract", 130_000, "a-neg", neg=True)
+        await post(session, "comm-2", 50_000, "commission_credit")
+        return [sub_w, set_w, w1, neg_w, await wbal()]
+
+    assert _run_partner_db(scenario) == [0, 0, 100_000, -110_000, 40_000]
+
+
+def test_partner_reconciliation_accepts_failed_withdrawal_and_failed_to_rejected() -> None:
+    from bot.services.partner_reconciliation_report import build_partner_reconciliation_report
+
+    async def scenario(session: AsyncSession, post) -> list[tuple[bool, int]]:
+        await post(session, "seed", 100_000, "manual_adjustment", reference_type="admin_adjustment")
+        w = PartnerWithdrawal(partner_id=7, debit_amount_minor=40_000, debit_currency="RUB")
+        w.method_id_snapshot, w.method_type_snapshot = "card", "bank_card"
+        w.method_snapshot_json, w.currency_scale = "{}", 2
+        w.status, w.status_version, w.requisites_ciphertext = "requested", 1, b"enc"
+        w.requisites_key_id, w.masked_requisites, w.client_idempotency_key = "v1", "•••• 1111", "w1"
+        session.add(w)
+        await session.flush()
+        ref = {"reference_type": "withdrawal", "reference_id": str(w.withdrawal_id)}
+        await post(session, "wd-res", -40_000, "withdrawal_reserve", **ref)
+        service, out = _withdrawal_service(), []
+        for ver, status, msg in ((1, "failed", "gateway error"), (2, "rejected", "refund")):
+            kw: dict[str, object] = {"withdrawal_id": int(w.withdrawal_id), "actor_admin_id": 1}
+            kw |= {"status": status, "expected_version": ver, "message": msg}
+            await service.admin_transition(session, **kw)  # type: ignore[arg-type]
+            r = await build_partner_reconciliation_report(session)
+            out.append((bool(r["ok"]), int(r["issues"]["withdrawal_ledger_mismatches"])))
+        return out
+
+    assert _run_partner_db(scenario) == [(True, 0), (True, 0)]
