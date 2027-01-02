@@ -81,6 +81,8 @@ CLOUDPAYMENTS_SUPPORTED_CURRENCIES = (
 # Notification ``Status`` values (Pay / Fail webhooks).
 _SUCCESS_STATUSES = {"completed", "authorized"}
 _FAILED_STATUSES = {"declined", "cancelled", "canceled"}
+_RETRYABLE_HTTP_STATUSES = {408, 429}
+_LOCAL_REJECTION_MESSAGES = {"service_not_configured", "unsupported_currency"}
 
 # CloudPayments interprets the response body ``code`` field; 0 acknowledges the
 # notification, any other documented code rejects it.
@@ -149,6 +151,13 @@ class CloudPaymentsPresentation(ProviderEnvConfig):
 
 def _cloudpayments_order_success(status: int, data: Any) -> bool:
     return status == 200 and bool((data or {}).get("Success"))
+
+
+def _parse_http_status(value: Any) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    text = str(value).strip()
+    return int(text) if text.isdigit() and 100 <= int(text) <= 599 else None
 
 
 class CloudPaymentsService(HttpClientMixin):
@@ -403,33 +412,68 @@ class CloudPaymentsService(HttpClientMixin):
                 max_transport_replays=max_replays,
             )
 
-        provider_payment_id = first_value(
-            response_data,
-            "TransactionId",
-            "transactionId",
-            "Id",
-            "id",
-        )
-        status = str(first_value(response_data, "Status", "status") or "").lower() or None
-        charge_declined = status in _FAILED_STATUSES
-        if success and provider_payment_id and not charge_declined:
-            return await complete_durable_recurring_charge(
-                context,
-                dispatch,
-                provider_payment_id=str(provider_payment_id),
-                pending_status="pending_cloudpayments",
-                provider_status=status,
+        retry_enabled = bool(getattr(self.settings, "AUTO_RENEW_RETRY_ENABLED", False))
+        if success:
+            provider_payment_id = first_value(
+                response_data, "TransactionId", "transactionId", "Id", "id"
             )
-        http_status = response_data.get("status")
+            status = str(first_value(response_data, "Status", "status") or "").lower() or None
+            charge_declined = status in _FAILED_STATUSES
+            if provider_payment_id and not charge_declined:
+                return await complete_durable_recurring_charge(
+                    context,
+                    dispatch,
+                    provider_payment_id=str(provider_payment_id),
+                    pending_status="pending_cloudpayments",
+                    provider_status=status,
+                )
+            http_status: int | None = None
+            provider_code = first_value(response_data, "ReasonCode", "reasonCode") or status
+            uncertain = not charge_declined
+            message = (
+                first_value(response_data, "Reason", "reason", "Message", "message")
+                or status
+                or str(response_data)
+            )
+        else:
+            http_status = _parse_http_status(response_data.get("status"))
+            raw_payload = response_data.get("message")
+            payload = raw_payload if isinstance(raw_payload, dict) else {}
+            raw_model = payload.get("Model") if http_status == 200 else None
+            model = raw_model if isinstance(raw_model, dict) else {}
+            status = str(first_value(model, "Status", "status") or "").lower() or None
+            reason_code = first_value(model, "ReasonCode", "reasonCode")
+            charge_declined = status in _FAILED_STATUSES
+            local_rejection = response_data.get("source") == "local_outbound_policy" or (
+                isinstance(raw_payload, str) and raw_payload in _LOCAL_REJECTION_MESSAGES
+            )
+            uncertain = (
+                not local_rejection
+                and not charge_declined
+                and (
+                    http_status is None
+                    or http_status in _RETRYABLE_HTTP_STATUSES
+                    or http_status >= 500
+                    or (http_status == 200 and raw_payload == "invalid_json")
+                )
+            )
+            provider_code = reason_code or status
+            message = (
+                first_value(model, "Reason", "reason", "CardHolderMessage", "Message", "message")
+                or first_value(payload, "Message", "message")
+                or status
+                or (raw_payload if isinstance(raw_payload, str) and raw_payload else None)
+                or str(response_data)
+            )
         return await fail_durable_recurring_charge(
             context,
             dispatch,
-            message=str(response_data.get("Message") or response_data),
-            uncertain=http_status is None and not charge_declined,
-            retry_enabled=bool(getattr(self.settings, "AUTO_RENEW_RETRY_ENABLED", False)),
+            message=message,
+            uncertain=uncertain,
+            retry_enabled=retry_enabled,
             max_transport_replays=max_replays,
-            http_status=int(http_status) if http_status is not None else None,
-            provider_code=status,
+            http_status=http_status,
+            provider_code=provider_code,
         )
 
     async def try_reuse_pending_payment(self, payment: Any) -> str | None:

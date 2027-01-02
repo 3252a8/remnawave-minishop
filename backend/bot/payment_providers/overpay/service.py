@@ -5,6 +5,7 @@ import binascii
 import json
 import logging
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
@@ -71,6 +72,9 @@ _LOG = "overpay"
 _SUCCESS_STATUSES = {"successful", "success"}
 _FAILED_STATUSES = {"failed", "declined", "error", "expired", "canceled", "cancelled"}
 _PENDING_STATUSES = {"incomplete", "pending", "processing"}
+_RETRYABLE_HTTP_STATUSES = {408, 429}
+_LOCAL_REJECTION_MESSAGES = {"service_not_configured", "unsupported_currency", "invalid_amount"}
+_REVERSAL_TYPES = {"refund", "void", "chargeback"}
 
 
 def _nested(source: Mapping[str, Any] | None, *path: str) -> Any:
@@ -90,6 +94,58 @@ def _checkout_success(status: int, data: Any) -> bool:
 
 def _transaction_response_ok(status: int, data: Any) -> bool:
     return status in (200, 201) and isinstance((data or {}).get("transaction"), dict)
+
+
+def _parse_http_status(value: Any) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    text = str(value).strip()
+    return int(text) if text.isdigit() and 100 <= int(text) <= 599 else None
+
+
+def _parse_iso_timestamp(value: Any) -> float | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed).timestamp()
+
+
+def _select_tracking_transaction(
+    transactions: list[Any], payment_db_id: int
+) -> dict[str, Any] | None:
+    expected = str(payment_db_id)
+    payments: list[tuple[int, dict[str, Any]]] = []
+    for idx, item in enumerate(transactions):
+        if not isinstance(item, dict) or str(item.get("tracking_id") or "").strip() != expected:
+            continue
+        tx_type = str(item.get("type") or "").strip().lower()
+        tx_status = str(item.get("status") or "").strip().lower()
+        if tx_type in _REVERSAL_TYPES and tx_status in _SUCCESS_STATUSES:
+            return None
+        if not tx_type or tx_type == "payment":
+            payments.append((idx, item))
+    for statuses, ts_fields in (
+        (_SUCCESS_STATUSES, ("paid_at", "created_at", "updated_at")),
+        (_PENDING_STATUSES, ("created_at", "updated_at")),
+        (_FAILED_STATUSES, ("created_at", "updated_at")),
+    ):
+        bucket = [e for e in payments if str(e[1].get("status") or "").strip().lower() in statuses]
+        if bucket:
+            return max(
+                bucket,
+                key=lambda e: next(
+                    (
+                        (1, ts, e[0])
+                        for f in ts_fields
+                        if (ts := _parse_iso_timestamp(e[1].get(f))) is not None
+                    ),
+                    (0, 0.0, e[0]),
+                ),
+            )[1]
+    return None
 
 
 class OverpayService(HttpClientMixin):
@@ -333,12 +389,15 @@ class OverpayService(HttpClientMixin):
             return False, {"message": str(exc)}
         transaction = data.get("transaction")
         if isinstance(transaction, dict):
+            tx_type = str(transaction.get("type") or "").strip().lower()
+            if tx_type and tx_type != "payment":
+                return False, data
             return True, transaction
         transactions = data.get("transactions")
         if isinstance(transactions, list):
-            matches = [item for item in transactions if isinstance(item, dict)]
-            if len(matches) == 1:
-                return True, matches[0]
+            selected = _select_tracking_transaction(transactions, payment_db_id)
+            if selected is not None:
+                return True, selected
         return False, data
 
     async def charge_saved_payment_method(
@@ -386,29 +445,60 @@ class OverpayService(HttpClientMixin):
                 max_transport_replays=max_replays,
             )
 
-        provider_payment_id = first_value(transaction, "uid", "id")
-        status = str(first_value(transaction, "status") or "").lower() or None
-        charge_declined = status in _FAILED_STATUSES
-        if success and provider_payment_id and not charge_declined:
-            return await complete_durable_recurring_charge(
-                context,
-                dispatch,
-                provider_payment_id=str(provider_payment_id),
-                pending_status="pending_overpay",
-                provider_status=status,
+        retry_enabled = bool(getattr(self.settings, "AUTO_RENEW_RETRY_ENABLED", False))
+        if success:
+            provider_payment_id = first_value(transaction, "uid", "id")
+            status = str(first_value(transaction, "status") or "").lower() or None
+            charge_declined = status in _FAILED_STATUSES
+            if provider_payment_id and not charge_declined:
+                return await complete_durable_recurring_charge(
+                    context,
+                    dispatch,
+                    provider_payment_id=str(provider_payment_id),
+                    pending_status="pending_overpay",
+                    provider_status=status,
+                )
+            http_status: int | None = None
+            uncertain = not charge_declined
+            provider_code = status
+            message = first_value(transaction, "message") or str(transaction)
+        else:
+            http_status = _parse_http_status(transaction.get("status"))
+            raw_payload = transaction.get("message")
+            payload = raw_payload if isinstance(raw_payload, dict) else {}
+            raw_inner_tx = payload.get("transaction")
+            inner_tx = raw_inner_tx if isinstance(raw_inner_tx, dict) else {}
+            tx_status = str(first_value(inner_tx, "status") or "").lower() or None
+            charge_declined = tx_status in _FAILED_STATUSES
+            local_rejection = transaction.get("source") == "local_outbound_policy" or (
+                isinstance(raw_payload, str) and raw_payload in _LOCAL_REJECTION_MESSAGES
             )
-        http_status = transaction.get("status")
+            uncertain = (
+                not local_rejection
+                and not charge_declined
+                and (
+                    http_status is None
+                    or http_status in _RETRYABLE_HTTP_STATUSES
+                    or http_status >= 500
+                    or (http_status in {200, 201} and raw_payload == "invalid_json")
+                )
+            )
+            provider_code = tx_status or first_value(payload, "code", "error_code")
+            message = (
+                first_value(inner_tx, "message")
+                or first_value(payload, "message", "error")
+                or (raw_payload if isinstance(raw_payload, str) and raw_payload else None)
+                or str(transaction)
+            )
         return await fail_durable_recurring_charge(
             context,
             dispatch,
-            message=first_value(transaction, "message") or str(transaction),
-            uncertain=http_status is None and not charge_declined,
-            retry_enabled=bool(getattr(self.settings, "AUTO_RENEW_RETRY_ENABLED", False)),
+            message=message,
+            uncertain=uncertain,
+            retry_enabled=retry_enabled,
             max_transport_replays=max_replays,
-            http_status=(
-                int(http_status) if http_status is not None and str(http_status).isdigit() else None
-            ),
-            provider_code=status,
+            http_status=http_status,
+            provider_code=provider_code,
         )
 
     async def try_reuse_pending_payment(self, payment: Any) -> str | None:
