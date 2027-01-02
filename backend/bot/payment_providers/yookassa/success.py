@@ -34,6 +34,7 @@ from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.payment_identity import payment_transaction_id
 
 from ..shared import (
+    PAYMENT_STATUS_PENDING_FINALIZATION,
     PaymentSuccessRequest,
     finalize_successful_payment,
     format_human_units,
@@ -95,6 +96,10 @@ YOOKASSA_WEBHOOK_ALLOWED_IPS = [
     "77.75.154.128/25",
     "2a02:5180::/32",
 ]
+_RETRYABLE_KINDS = frozenset(
+    {"balance_credit_failed", "gift_issuance_failed", "activation_error", "activation_unconfirmed"}
+)
+_SETTLED_STATUSES = {"succeeded", "refunded", "reversed", payment_dal.PAYMENT_STATUS_PENDING_REVIEW}
 
 
 async def emit_yookassa_success_events(event_payload: dict) -> None:
@@ -360,19 +365,48 @@ async def process_successful_payment(
                 yk_payment_id_from_hook,
             )
             return None
-        if sale_mode_base in {"balance_topup", "trial", "extension"} or is_gift_sale(sale_mode):
-            if lknpd_receipt_enabled(lknpd_service, payment_info_from_webhook):
-                await lknpd_receipt_dal.queue_receipt(
+    except (TypeError, ValueError) as e:
+        logger.error("Invalid metadata format for payment processing: %s - %s", metadata, e)
+        if payment_db_id_str and payment_db_id_str.isdigit():
+            try:
+                await payment_dal.update_payment_status_by_db_id(
                     session,
-                    payment_db_id,
-                    purchase_item_name(
-                        payment_info_from_webhook,
-                        payment_record,
-                        i18n=i18n,
-                        language=settings.DEFAULT_LANGUAGE,
-                        units=payment_units,
-                    ),
+                    int(payment_db_id_str),
+                    "failed_metadata_error",
+                    payment_info_from_webhook.get("id"),
                 )
+            except Exception as e_upd:
+                logger.error("Failed to update payment status after metadata error: %s", e_upd)
+        return None
+    else:
+        method = payment_info_from_webhook.get("payment_method")
+        mtype = method.get("type") if isinstance(method, dict) else None
+        provider_method = (mtype.strip()[:48] or None) if isinstance(mtype, str) else None
+        payment_record = await payment_dal.claim_payment_finalization(
+            session, payment_db_id, provider_method=provider_method
+        )
+        if payment_record is None:
+            logger.info(
+                "Skipping duplicate YooKassa webhook for payment %s (YK: %s).",
+                payment_db_id,
+                yk_payment_id_from_hook,
+            )
+            return None
+        if sale_mode_base in {"balance_topup", "trial", "extension"} or is_gift_sale(sale_mode):
+            yk_payment_id = str(yk_payment_id_from_hook or "").strip() or None
+            if yk_payment_id and not getattr(payment_record, "yookassa_payment_id", None):
+                payment_record.yookassa_payment_id = yk_payment_id
+                await session.flush()
+            payment_units = payment_units_for_activation(payment_record, sale_mode)
+            if lknpd_receipt_enabled(lknpd_service, payment_info_from_webhook):
+                item_name = purchase_item_name(
+                    payment_info_from_webhook,
+                    payment_record,
+                    i18n=i18n,
+                    language=settings.DEFAULT_LANGUAGE,
+                    units=payment_units,
+                )
+                await lknpd_receipt_dal.queue_receipt(session, payment_db_id, item_name)
             outcome = await finalize_successful_payment(
                 PaymentSuccessRequest(
                     bot=bot,
@@ -393,8 +427,30 @@ async def process_successful_payment(
                     log_prefix="YooKassa webhook",
                 )
             )
+            if outcome is None:
+                row = await payment_dal.get_payment_by_db_id(session, payment_db_id, fresh=True)
+                status = str(getattr(row, "status", "") or "").strip().lower()
+                kind = str(getattr(row, "failure_kind", "") or "").strip().lower()
+                if status in _SETTLED_STATUSES:
+                    return None
+                det = status == "activation_failed" and kind and kind not in _RETRYABLE_KINDS
+                missing_yk = bool(yk_payment_id and not getattr(row, "yookassa_payment_id", None))
+                if row is not None and (not det or missing_yk):
+                    new_st = "activation_failed" if det else PAYMENT_STATUS_PENDING_FINALIZATION
+                    await payment_dal.update_payment_status_by_db_id(
+                        session, payment_db_id, new_st, yk_payment_id=yk_payment_id
+                    )
+                    if not det:
+                        await session.commit()
+                if det:
+                    return None
+                raise RuntimeError(
+                    f"YooKassa finalization failed for payment {payment_db_id}: "
+                    f"status={status or 'missing'} failure_kind={kind or 'unknown'}"
+                )
             # An outcome means the finalizer has already committed the purchase.
-            if outcome is not None and lknpd_service is not None:
+            if lknpd_service is not None:
+                lang = getattr(outcome, "language", None) or settings.DEFAULT_LANGUAGE
                 await register_purchase_income(
                     session,
                     lknpd_service,
@@ -402,25 +458,9 @@ async def process_successful_payment(
                     payment_record,
                     amount=payment_value,
                     i18n=i18n,
-                    language=getattr(outcome, "language", None) or settings.DEFAULT_LANGUAGE,
+                    language=lang,
                     units=payment_units,
                 )
-            return None
-        method = payment_info_from_webhook.get("payment_method")
-        method_type = method.get("type") if isinstance(method, dict) else None
-        payment_record = await payment_dal.claim_payment_finalization(
-            session,
-            payment_db_id,
-            provider_method=(method_type.strip()[:48] or None)
-            if isinstance(method_type, str)
-            else None,
-        )
-        if payment_record is None:
-            logger.info(
-                "Skipping duplicate YooKassa webhook for payment %s (YK: %s).",
-                payment_db_id,
-                yk_payment_id_from_hook,
-            )
             return None
 
         await user_dal.lock_user_by_id(session, user_id)
@@ -527,21 +567,6 @@ async def process_successful_payment(
                     failure_kind=entitlement_preflight.reason or "entitlement_invalid",
                 )
                 return None
-
-    except (TypeError, ValueError) as e:
-        logger.error("Invalid metadata format for payment processing: %s - %s", metadata, e)
-
-        if payment_db_id_str and payment_db_id_str.isdigit():
-            try:
-                await payment_dal.update_payment_status_by_db_id(
-                    session,
-                    int(payment_db_id_str),
-                    "failed_metadata_error",
-                    payment_info_from_webhook.get("id"),
-                )
-            except Exception as e_upd:
-                logger.error("Failed to update payment status after metadata error: %s", e_upd)
-        return None
 
     try:
         yk_payment_id_from_hook = payment_info_from_webhook.get("id")
