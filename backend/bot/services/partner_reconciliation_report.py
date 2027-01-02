@@ -77,7 +77,7 @@ async def build_partner_reconciliation_report(session: AsyncSession) -> dict[str
 
     withdrawal_expected = case(
         (
-            PartnerWithdrawal.status.in_(("requested", "processing", "paid")),
+            PartnerWithdrawal.status.in_(("requested", "processing", "failed", "paid")),
             -PartnerWithdrawal.debit_amount_minor,
         ),
         else_=0,
