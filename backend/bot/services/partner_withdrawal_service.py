@@ -23,7 +23,7 @@ from bot.infra.event_payloads import (
 from bot.services.partner_common import PartnerError, as_utc, compact_json, currency_scale
 from config.settings import Settings
 from config.settings_models import PartnerWithdrawalMethod
-from db.dal import partner_dal
+from db.dal import partner_dal, user_dal
 from db.partner_models import PartnerWithdrawal
 
 _CARD_DIGITS = re.compile(r"^\d{12,19}$")
@@ -196,6 +196,12 @@ class PartnerWithdrawalService:
         sanitized = {key: value for key, value in requisites.items() if key in allowed}
         return sanitized, mask[:255]
 
+    @staticmethod
+    async def _require_active_user(session: AsyncSession, user_id: int) -> None:
+        user = await user_dal.get_user_by_id(session, user_id)
+        if user is None or bool(user.is_banned):
+            raise PartnerError("access_denied", 403)
+
     async def create_request(
         self,
         session: AsyncSession,
@@ -208,6 +214,7 @@ class PartnerWithdrawalService:
         network: str | None,
         idempotency_key: str,
     ) -> PartnerWithdrawal:
+        await self._require_active_user(session, user_id)
         existing = await partner_dal.get_withdrawal_by_idempotency_key(session, idempotency_key)
         if existing:
             profile = await partner_dal.get_profile_by_user_id(session, user_id)
@@ -391,6 +398,7 @@ class PartnerWithdrawalService:
         user_id: int,
         withdrawal_id: int,
     ) -> PartnerWithdrawal:
+        await self._require_active_user(session, user_id)
         profile = await partner_dal.get_profile_by_user_id(session, user_id, for_update=True)
         withdrawal = await partner_dal.get_withdrawal_by_id(
             session,

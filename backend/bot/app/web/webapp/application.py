@@ -4,6 +4,7 @@ import logging
 
 from aiogram import Bot, Dispatcher
 from aiohttp import web
+from aiohttp.typedefs import Handler
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.controllers.dispatcher_context import (
@@ -18,11 +19,13 @@ from bot.app.web.context import (
     EMAIL_AUTH_SERVICE,
     SERVER_STATUS_SERVICE,
     get_app_i18n,
+    get_session_factory,
     initialize_webapp_runtime_context,
     set_bot_username,
     set_core_context,
     set_service_context,
 )
+from bot.app.web.session import extract_authenticated_user_id
 from bot.infra.observability import observability_error_middleware
 from bot.services.email_auth_service import EmailAuthService
 from bot.services.message_image_service import MESSAGE_IMAGE_REQUEST_MAX_BYTES
@@ -31,6 +34,7 @@ from bot.services.settings_override_service import refresh_overrides_from_db
 from bot.services.telegram_emoji_catalog import stop_warming, warm_library
 from config.settings import Settings
 from config.telegram_menu import LIBRARY_KEY, parse_emoji_library
+from db.dal import user_dal
 
 from .action_audit import webapp_action_audit_middleware
 from .advertising import advertising_identity_middleware
@@ -43,6 +47,7 @@ from .assets import (
     _webapp_edge_token_middleware,
 )
 from .assets_looks import look_style_sheets_version
+from .common import _json_error
 from .guides import warm_subscription_guides_config
 from .maintenance import maintenance_middleware
 from .owner_bootstrap import owner_bootstrap_middleware
@@ -54,6 +59,53 @@ from .telegram_oauth_transport import close_telegram_oauth_http_session
 from .theme_settings_move import move_settings_into_themes
 
 logger = logging.getLogger(__name__)
+
+_BAN_CHECK_EXEMPT_PATHS = frozenset(
+    {
+        "/api/bootstrap",
+        "/api/i18n",
+        "/api/notification-preferences/unsubscribe",
+        "/api/documents",
+        "/api/support/help",
+    }
+)
+_BAN_CHECK_EXEMPT_PREFIXES = (
+    "/api/admin/",
+    "/api/auth/",
+    "/api/documents/",
+    "/api/pages/",
+    "/api/subscription-guides/public/",
+    "/api/checkout-layouts/assets/",
+)
+
+
+def _is_ban_check_exempt(path: str) -> bool:
+    return (
+        not path.startswith("/api/")
+        or path == "/api/admin"
+        or path in _BAN_CHECK_EXEMPT_PATHS
+        or path.startswith(_BAN_CHECK_EXEMPT_PREFIXES)
+    )
+
+
+@web.middleware
+async def webapp_banned_user_middleware(
+    request: web.Request,
+    handler: Handler,
+) -> web.StreamResponse:
+    """Block banned or missing accounts from reusing existing WebApp API sessions."""
+
+    if _is_ban_check_exempt(request.path):
+        return await handler(request)
+
+    user_id = extract_authenticated_user_id(request)
+    if user_id is not None:
+        async with get_session_factory(request)() as session:
+            db_user = await user_dal.get_user_by_id(session, user_id)
+        if db_user is None or bool(getattr(db_user, "is_banned", False)):
+            return _json_error(403, "access_denied", "Access denied")
+
+    return await handler(request)
 
 
 def create_subscription_webapp_application(
@@ -74,6 +126,7 @@ def create_subscription_webapp_application(
             checkout_resource_middleware,
             owner_bootstrap_middleware,
             admin_auth_middleware,
+            webapp_banned_user_middleware,
             maintenance_middleware,
             advertising_identity_middleware,
             webapp_action_audit_middleware,

@@ -94,6 +94,11 @@ class WebAppPasskeyTests(IsolatedAsyncioTestCase):
                 return_value=_SessionFactory(session),
             ),
             patch.object(
+                passkeys_module.user_dal,
+                "get_user_by_id",
+                AsyncMock(return_value=SimpleNamespace(user_id=42, is_banned=False)),
+            ),
+            patch.object(
                 passkeys_module,
                 "_consume_challenge",
                 AsyncMock(return_value=SimpleNamespace()),
@@ -133,3 +138,28 @@ class WebAppPasskeyTests(IsolatedAsyncioTestCase):
             require_user_verification=True,
         )
         invalidate_cache.assert_awaited_once_with(settings, 42)
+
+    async def test_banned_user_cannot_register_or_delete_passkey(self):
+        settings = SimpleNamespace(PASSKEY_LOGIN_ENABLED=True)
+        session = SimpleNamespace(add=Mock(), delete=AsyncMock(), execute=AsyncMock())
+        consume, reward = AsyncMock(), AsyncMock()
+        payload = SimpleNamespace(challenge="AQID", credential={"id": "c1"}, name="Key")
+        banned = AsyncMock(return_value=SimpleNamespace(user_id=42, is_banned=True))
+        sf = _SessionFactory(session)
+        with (
+            patch.object(passkeys_module, "_require_user_id", return_value=42),
+            patch.object(passkeys_module, "get_settings", return_value=settings),
+            patch.object(passkeys_module, "get_session_factory", return_value=sf),
+            patch.object(passkeys_module.user_dal, "get_user_by_id", banned),
+            patch.object(passkeys_module, "_parse_model_payload", AsyncMock(return_value=payload)),
+            patch.object(passkeys_module, "_webauthn", return_value=(None,) * 9),
+            patch.object(passkeys_module, "_consume_challenge", consume),
+            patch.object(passkeys_module, "record_method", reward),
+        ):
+            reg = await passkeys_module.account_passkey_register_route(SimpleNamespace(app={}))
+            rem = await passkeys_module.account_passkey_delete_route(SimpleNamespace(app={}))
+        self.assertEqual((reg.status, rem.status), (403, 403))
+        self.assertEqual(json.loads(reg.text)["error"], "access_denied")
+        self.assertEqual(json.loads(rem.text)["error"], "access_denied")
+        self.assertEqual(consume.await_count + reward.await_count, 0)
+        self.assertEqual(session.add.call_count + session.delete.await_count, 0)

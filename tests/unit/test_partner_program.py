@@ -194,6 +194,10 @@ def test_withdrawal_refuses_a_method_whose_scale_differs_from_the_ledger(monkeyp
     )
     service = PartnerWithdrawalService(cast(Settings, settings))
     monkeypatch.setattr(
+        "bot.services.partner_withdrawal_service.user_dal.get_user_by_id",
+        AsyncMock(return_value=SimpleNamespace(user_id=42, is_banned=False)),
+    )
+    monkeypatch.setattr(
         partner_dal_module, "get_withdrawal_by_idempotency_key", AsyncMock(return_value=None)
     )
     monkeypatch.setattr(
