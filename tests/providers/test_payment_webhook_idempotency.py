@@ -3,6 +3,8 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
+
 from bot.payment_providers import severpay
 from bot.payment_providers.base import ProviderWebhookPayload
 from bot.payment_providers.cryptopay import service as cryptopay_service
@@ -37,7 +39,7 @@ class _FakeJsonRequest:
 
 def test_cryptopay_duplicate_success_webhook_does_not_finalize_again(monkeypatch):
     session = _FakeSession()
-    payment = SimpleNamespace(payment_id=77, status="succeeded")
+    payment = SimpleNamespace(payment_id=77, provider="cryptopay", status="succeeded")
     update = SimpleNamespace(
         payload=SimpleNamespace(
             payload=json.dumps(
@@ -95,6 +97,7 @@ def test_cryptopay_webhook_rejects_invalid_invoice_amount_or_fiat(monkeypatch):
         payment = SimpleNamespace(
             payment_id=77,
             user_id=42,
+            provider="cryptopay",
             status="pending_cryptopay",
             amount=150.0,
             currency="RUB",
@@ -158,6 +161,7 @@ def test_cryptopay_webhook_validates_currency_type_before_finalization(monkeypat
         payment = SimpleNamespace(
             payment_id=77,
             user_id=42,
+            provider="cryptopay",
             status="pending_cryptopay",
             amount=payment_amount,
             currency=payment_currency,
@@ -218,6 +222,7 @@ def test_cryptopay_webhook_uses_stored_order_units_instead_of_invoice_payload(mo
     payment = SimpleNamespace(
         payment_id=77,
         user_id=42,
+        provider="cryptopay",
         status="pending_cryptopay",
         amount=150.0,
         currency="RUB",
@@ -278,12 +283,20 @@ def test_cryptopay_webhook_uses_stored_order_units_instead_of_invoice_payload(mo
     assert request.traffic_amount == 1.0
 
 
-def test_cryptopay_webhook_rejects_invoice_for_different_user(monkeypatch):
+@pytest.mark.parametrize(
+    ("meta_user_id", "provider", "provider_payment_id"),
+    [("7", "cryptopay", None), ("42", "yookassa", "9001"), ("42", "cryptopay", "8888")],
+)
+def test_cryptopay_webhook_rejects_invoice_for_different_user(
+    monkeypatch, meta_user_id, provider, provider_payment_id
+):
     session = _FakeSession()
     settings = SimpleNamespace(traffic_sale_mode=False, DEFAULT_CURRENCY_SYMBOL="RUB")
     payment = SimpleNamespace(
         payment_id=77,
         user_id=42,
+        provider=provider,
+        provider_payment_id=provider_payment_id,
         status="pending_cryptopay",
         amount=150.0,
         currency="RUB",
@@ -292,7 +305,7 @@ def test_cryptopay_webhook_rejects_invoice_for_different_user(monkeypatch):
         payload=SimpleNamespace(
             payload=json.dumps(
                 {
-                    "user_id": "7",
+                    "user_id": meta_user_id,
                     "subscription_months": "1",
                     "payment_db_id": "77",
                     "sale_mode": "subscription",
@@ -341,7 +354,12 @@ def test_cryptopay_webhook_returns_500_on_claim_db_error(monkeypatch):
     session.rollback = AsyncMock()
     settings = SimpleNamespace(traffic_sale_mode=False, DEFAULT_CURRENCY_SYMBOL="RUB")
     payment = SimpleNamespace(
-        payment_id=77, user_id=42, status="pending_cryptopay", amount=500.0, currency="RUB"
+        payment_id=77,
+        user_id=42,
+        provider="cryptopay",
+        status="pending_cryptopay",
+        amount=500.0,
+        currency="RUB",
     )
     meta = json.dumps({"user_id": "42", "payment_db_id": "77", "sale_mode": "subscription"})
     invoice_data = {
