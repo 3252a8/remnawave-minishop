@@ -1,10 +1,31 @@
+<script module lang="ts">
+  import type { SettingsStore } from "$lib/admin/stores/settingsStore.js";
+
+  export function syncChangedPartnerSettings(
+    prev: Record<string, unknown>,
+    next: Record<string, unknown>,
+    saved: Record<string, unknown>,
+    store: Pick<SettingsStore, "settingsDirty" | "markDirty" | "clearDirty">
+  ): string[] {
+    const changed: string[] = [];
+    for (const [key, value] of Object.entries(next)) {
+      if (value === prev[key]) continue;
+      changed.push(key);
+      if (value === saved[key]) {
+        if (Object.prototype.hasOwnProperty.call(store.settingsDirty, key)) store.clearDirty(key);
+      } else store.markDirty(key, value);
+    }
+    return changed;
+  }
+</script>
+
 <script lang="ts">
   import "./partnerProgramSettings.css";
   import { ArrowRight, ShieldCheck, TriangleAlert } from "$components/ui/icons.js";
   import { Input } from "$components/ui/index.js";
   import { Switch } from "$components/ui/primitives.js";
   import { AdminBadge, AdminButton, AdminSettingCard } from "$components/patterns/admin/index.js";
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { getSettingsStore } from "$lib/admin/context.js";
   import type { SettingField, SettingsSection } from "$lib/admin/stores/settingsStore.js";
   import { valueForKey, type SettingsDirtyState } from "$lib/admin/tariffSettings.js";
@@ -40,15 +61,40 @@
   const encryptionAvailable = $derived(
     previewMode ? settingsScenario !== "missing_key" : settingsStore.partnerEncryptionAvailable
   );
-  const settingsSections: SettingsSection[] = settingsStore.settingsSections || [];
-  const settingsFieldMap = new Map<string, SettingField>(
-    settingsSections.flatMap((section) => section.fields || []).map((field) => [field.key, field])
-  );
-  const cleanSettings: SettingsDirtyState = {};
-
+  type EditableWithdrawalMethod = WithdrawalMethod & { _uid: string };
+  let nextMethodUid = 0;
+  const withMethodUid = (m: WithdrawalMethod): EditableWithdrawalMethod => ({
+    ...m,
+    _uid: `method-${++nextMethodUid}`,
+  });
+  const buildFieldMap = (sections: readonly SettingsSection[]) =>
+    new Map(sections.flatMap((s) => s.fields || []).map((f) => [f.key, f]));
+  const rawSig = (v: unknown) =>
+    v === undefined ? "__undefined__" : typeof v === "string" ? v : JSON.stringify(v);
+  const METHODS_KEY = "PARTNER_WITHDRAWAL_METHODS_JSON";
+  const settingsDirty = $derived<SettingsDirtyState>(settingsStore.settingsDirty || {});
+  const settingsFieldMap = $derived(buildFieldMap(settingsStore.settingsSections || []));
+  type Scope = { dirty: SettingsDirtyState; fieldMap: Map<string, SettingField> };
+  let scope: Scope | null = null;
+  function withReadScope<T>(dirty: SettingsDirtyState, fieldMap: Scope["fieldMap"], fn: () => T) {
+    const prev = scope;
+    scope = { dirty, fieldMap };
+    try {
+      return fn();
+    } finally {
+      scope = prev;
+    }
+  }
   function settingValue(key: string, fallback: unknown): unknown {
-    if (previewMode || !settingsFieldMap.has(key)) return fallback;
-    return valueForKey(key, cleanSettings, settingsFieldMap);
+    if (previewMode) return fallback;
+    const { dirty, fieldMap } = scope ?? { dirty: settingsDirty, fieldMap: settingsFieldMap };
+    const field = fieldMap.get(key);
+    const change = dirty[key];
+    if (change?.deleted) return field?.env_value ?? field?.default ?? fallback;
+    if (change) return change.value;
+    if (!field) return fallback;
+    const raw = valueForKey(key, {}, fieldMap);
+    return raw === "" || raw == null ? fallback : raw;
   }
 
   function settingBoolean(key: string, fallback: boolean): boolean {
@@ -75,7 +121,7 @@
     }
   }
 
-  let config = $state({
+  const readConfig = () => ({
     enabled: previewMode
       ? settingsScenario === "program_on" || settingsScenario === "dirty"
       : settingBoolean("PARTNER_PROGRAM_ENABLED", false),
@@ -106,16 +152,17 @@
     eligibleCurrencies: settingArray("PARTNER_ELIGIBLE_CURRENCIES", ["RUB"]).map(String),
     excludedSaleModes: settingArray("PARTNER_EXCLUDED_SALE_MODES", []).map(String),
   });
-  const configuredMethods = normalizeWithdrawalMethods(
-    settingArray("PARTNER_WITHDRAWAL_METHODS_JSON", [])
-  );
-  let methods = $state<WithdrawalMethod[]>(
-    settingsScenario === "empty_methods"
+  const readMethods = (): EditableWithdrawalMethod[] =>
+    (settingsScenario === "empty_methods"
       ? []
       : !previewMode
-        ? configuredMethods
+        ? normalizeWithdrawalMethods(settingArray(METHODS_KEY, []))
         : previewWithdrawalMethods(settingsScenario)
-  );
+    ).map(withMethodUid);
+  const initialFieldMap = buildFieldMap(settingsStore.settingsSections || []);
+  const initialDirty = settingsStore.settingsDirty || {};
+  let config = $state(withReadScope(initialDirty, initialFieldMap, readConfig));
+  let methods = $state(withReadScope(initialDirty, initialFieldMap, readMethods));
   let methodEditor = $state<number | null>(null);
   let pendingToggle = $state<"enabled" | "withdrawalsEnabled" | "balancePaymentEnabled" | "">("");
   let autoEnrollmentConfirmation = $state(false);
@@ -133,33 +180,36 @@
   );
   const cryptoInvalid = $derived(methods.some((method) => networkConfigurationInvalid(method)));
   const enabledMethods = $derived(methods.filter((method) => method.enabled));
-  function settingsPayload(): Record<string, unknown> {
+  function settingsPayload(
+    cfg = config,
+    list: readonly WithdrawalMethod[] = methods
+  ): Record<string, unknown> {
     return {
-      PARTNER_PROGRAM_ENABLED: config.enabled,
-      PARTNER_AUTO_ENROLLMENT_ENABLED: config.autoEnrollment,
-      PARTNER_REFERRAL_PROGRAM_DISABLED: config.referralProgramDisabled,
-      PARTNER_WITHDRAWALS_ENABLED: config.withdrawalsEnabled,
-      PARTNER_BALANCE_PAYMENT_ENABLED: config.balancePaymentEnabled,
-      PARTNER_CLIENT_WELCOME_BONUS_ENABLED: config.clientWelcomeBonusEnabled,
-      PARTNER_CLIENT_PAYMENT_BONUS_ENABLED: config.clientPaymentBonusEnabled,
-      PARTNER_ONE_BONUS_PER_CLIENT: config.oneBonusPerClient,
-      PARTNER_DEFAULT_COMMISSION_BPS: Math.round(config.defaultRate * 100),
-      PARTNER_COMMISSION_HOLD_DAYS: Math.round(config.holdDays),
-      PARTNER_ELIGIBLE_CURRENCIES: JSON.stringify(config.eligibleCurrencies),
-      PARTNER_EXCLUDED_SALE_MODES: JSON.stringify(config.excludedSaleModes),
-      PARTNER_TELEGRAM_LINK_ENABLED: config.telegramLinks,
-      PARTNER_WEBAPP_LINK_ENABLED: config.webLinks,
-      PARTNER_APPLICATION_MESSAGE_MAX_LENGTH: Math.round(config.applicationMax),
-      PARTNER_MAX_ACTIVE_WITHDRAWALS: Math.round(config.maxWithdrawals),
-      PARTNER_REAPPLICATION_ENABLED: config.reapplication,
-      PARTNER_REAPPLICATION_COOLDOWN_DAYS: Math.round(config.reapplicationCooldown),
-      PARTNER_LIST_PAGE_LIMIT: Math.round(config.listPageLimit),
-      PARTNER_APPLICATION_RATE_LIMIT_HOURS: Math.round(config.applicationRateLimitHours),
-      PARTNER_WITHDRAWAL_RATE_LIMIT_SECONDS: Math.round(config.withdrawalRateLimitSeconds),
-      PARTNER_AUDIT_RETENTION_DAYS: Math.round(config.auditRetentionDays),
-      PARTNER_REQUISITES_RETENTION_DAYS: Math.round(config.requisitesRetentionDays),
+      PARTNER_PROGRAM_ENABLED: cfg.enabled,
+      PARTNER_AUTO_ENROLLMENT_ENABLED: cfg.autoEnrollment,
+      PARTNER_REFERRAL_PROGRAM_DISABLED: cfg.referralProgramDisabled,
+      PARTNER_WITHDRAWALS_ENABLED: cfg.withdrawalsEnabled,
+      PARTNER_BALANCE_PAYMENT_ENABLED: cfg.balancePaymentEnabled,
+      PARTNER_CLIENT_WELCOME_BONUS_ENABLED: cfg.clientWelcomeBonusEnabled,
+      PARTNER_CLIENT_PAYMENT_BONUS_ENABLED: cfg.clientPaymentBonusEnabled,
+      PARTNER_ONE_BONUS_PER_CLIENT: cfg.oneBonusPerClient,
+      PARTNER_DEFAULT_COMMISSION_BPS: Math.round(cfg.defaultRate * 100),
+      PARTNER_COMMISSION_HOLD_DAYS: Math.round(cfg.holdDays),
+      PARTNER_ELIGIBLE_CURRENCIES: JSON.stringify(cfg.eligibleCurrencies),
+      PARTNER_EXCLUDED_SALE_MODES: JSON.stringify(cfg.excludedSaleModes),
+      PARTNER_TELEGRAM_LINK_ENABLED: cfg.telegramLinks,
+      PARTNER_WEBAPP_LINK_ENABLED: cfg.webLinks,
+      PARTNER_APPLICATION_MESSAGE_MAX_LENGTH: Math.round(cfg.applicationMax),
+      PARTNER_MAX_ACTIVE_WITHDRAWALS: Math.round(cfg.maxWithdrawals),
+      PARTNER_REAPPLICATION_ENABLED: cfg.reapplication,
+      PARTNER_REAPPLICATION_COOLDOWN_DAYS: Math.round(cfg.reapplicationCooldown),
+      PARTNER_LIST_PAGE_LIMIT: Math.round(cfg.listPageLimit),
+      PARTNER_APPLICATION_RATE_LIMIT_HOURS: Math.round(cfg.applicationRateLimitHours),
+      PARTNER_WITHDRAWAL_RATE_LIMIT_SECONDS: Math.round(cfg.withdrawalRateLimitSeconds),
+      PARTNER_AUDIT_RETENTION_DAYS: Math.round(cfg.auditRetentionDays),
+      PARTNER_REQUISITES_RETENTION_DAYS: Math.round(cfg.requisitesRetentionDays),
       PARTNER_WITHDRAWAL_METHODS_JSON: JSON.stringify(
-        methods.map((method, index) => {
+        list.map((method, index) => {
           const scale = Math.max(0, Math.min(8, Math.round(method.scale)));
           const fieldId =
             method.type === "crypto" ? "address" : method.type === "sbp" ? "phone" : "card_number";
@@ -187,18 +237,55 @@
     };
   }
 
-  let lastSettingsSnapshot = "";
+  const savedPayload = $derived(
+    withReadScope({}, settingsFieldMap, () =>
+      settingsPayload(readConfig(), normalizeWithdrawalMethods(settingArray(METHODS_KEY, [])))
+    )
+  );
+  const lastFormPayload = untrack(() => settingsPayload());
+  const lastStoreSig: Record<string, string> = withReadScope(initialDirty, initialFieldMap, () =>
+    Object.fromEntries(
+      previewMode
+        ? []
+        : Object.keys(lastFormPayload).map((k) => [k, rawSig(settingValue(k, undefined))])
+    )
+  );
+  function syncFromStore(): void {
+    const changed = Object.keys(lastFormPayload).filter(
+      (k) => rawSig(settingValue(k, undefined)) !== lastStoreSig[k]
+    );
+    if (!changed.length) return;
+    const nextCfg = readConfig();
+    const methodsChanged = changed.includes(METHODS_KEY);
+    const nextMethods = methodsChanged ? readMethods() : untrack(() => methods);
+    const nextPayload = settingsPayload(nextCfg, nextMethods);
+    for (const k of changed) {
+      lastStoreSig[k] = rawSig(settingValue(k, undefined));
+      lastFormPayload[k] = nextPayload[k];
+    }
+    if (changed.some((k) => k !== METHODS_KEY)) Object.assign(config, nextCfg);
+    if (methodsChanged) {
+      methods = nextMethods;
+      if (untrack(() => methodEditor !== null && methodEditor >= methods.length))
+        methodEditor = null;
+    }
+  }
+  $effect.pre(() => {
+    if (!previewMode) withReadScope(settingsDirty, settingsFieldMap, syncFromStore);
+  });
   $effect(() => {
     if (previewMode) return;
     const payload = settingsPayload();
-    const snapshot = JSON.stringify(payload);
-    if (!lastSettingsSnapshot) {
-      lastSettingsSnapshot = snapshot;
-      return;
-    }
-    if (snapshot === lastSettingsSnapshot) return;
-    lastSettingsSnapshot = snapshot;
-    for (const [key, value] of Object.entries(payload)) settingsStore.markDirty(key, value);
+    const saved = savedPayload;
+    const changed = Object.keys(payload).filter((k) => payload[k] !== lastFormPayload[k]);
+    if (!changed.length) return;
+    withReadScope({}, settingsFieldMap, () => {
+      for (const k of changed)
+        lastStoreSig[k] =
+          payload[k] === saved[k] ? rawSig(settingValue(k, undefined)) : rawSig(payload[k]);
+    });
+    untrack(() => syncChangedPartnerSettings(lastFormPayload, payload, saved, settingsStore));
+    for (const k of changed) lastFormPayload[k] = payload[k];
   });
 
   function requestToggle(key: "enabled" | "withdrawalsEnabled" | "balancePaymentEnabled"): void {
@@ -246,7 +333,7 @@
     const index = methods.length + 1;
     methods = [
       ...methods,
-      {
+      withMethodUid({
         id: `${type.replace("bank_", "")}-${index}`,
         type,
         enabled: false,
@@ -256,20 +343,20 @@
         minimum: type === "crypto" ? 3000 : 500,
         maximum: null,
         networks: [],
-      },
+      }),
     ];
     methodEditor = methods.length - 1;
   }
 
   function duplicateMethod(index: number): void {
     const source = methods[index];
-    const copy: WithdrawalMethod = {
+    const copy = withMethodUid({
       ...source,
       id: `${source.id}-copy`,
       label: source.label ? `${source.label} copy` : "",
       enabled: false,
       networks: source.networks.map((network) => ({ ...network })),
-    };
+    });
     methods = [...methods.slice(0, index + 1), copy, ...methods.slice(index + 1)];
     methodEditor = index + 1;
   }
@@ -290,7 +377,7 @@
 
   function updateMethod(index: number, updates: Partial<WithdrawalMethod>): void {
     methods = methods.map((method, itemIndex) =>
-      itemIndex === index ? { ...method, ...updates } : method
+      itemIndex === index ? { ...method, ...updates, _uid: method._uid } : method
     );
   }
 
