@@ -158,7 +158,9 @@ def signed_request(*, age=0, valid_signature=True, **overrides):
         ({"valid_signature": False}, 400),
         ({"age": 301}, 400),
         ({"age": -301}, 400),
-        ({"event_type": "payment.expired", "status": "expired"}, 200),
+        ({"event_type": "payment.processing", "status": "processing"}, 200),
+        ({"event_type": "payment.expired", "status": "paid"}, 400),
+        ({"event_type": "payment.expired", "status": "expired", "test": True}, 200),
         ({"test": True}, 200),
         ({"test": None}, 400),
         ({"order_id": None}, 400),
@@ -204,3 +206,86 @@ def test_paid_webhook_settles_original_ruble_amount_once(monkeypatch, provider):
     assert asyncio.run(service.webhook_route(signed_request())).status == 200
     finalize.assert_awaited_once()
     assert finalize.call_args.args[0].provider_notification == provider
+
+
+@pytest.mark.parametrize(
+    ("http_status", "payload", "expected_ok"),
+    [
+        (200, intent(), True),
+        (200, intent(livemode=False), False),
+        (200, intent(id="pi_x"), False),
+        (404, intent(), False),
+    ],
+)
+def test_get_payment_intent_validates_id_and_livemode(
+    monkeypatch, http_status, payload, expected_ok
+):
+    service = make_service(SBP_ENABLED=False)
+    session = MagicMock()
+    resp = session.get.return_value.__aenter__.return_value
+    resp.status, resp.json = http_status, AsyncMock(return_value=payload)
+    monkeypatch.setattr(service, "_get_session", AsyncMock(return_value=session))
+    assert service.can_reconcile_payments
+    ok, data = asyncio.run(service.get_payment_intent("pi_fixture"))
+    assert ok is expected_ok and (not expected_ok or data["id"] == "pi_fixture")
+
+
+@pytest.mark.parametrize(
+    ("event_type", "status"),
+    [
+        ("payment.failed", "failed"),
+        ("payment.expired", "expired"),
+        ("payment.canceled", "canceled"),
+        ("payment.cancelled", "cancelled"),
+    ],
+)
+def test_terminal_non_paid_webhooks_settle_as_failed(monkeypatch, event_type, status):
+    service = make_service()
+    settle = AsyncMock(return_value=rivarapay.web.Response(text="ok"))
+    monkeypatch.setattr(rivarapay, "settle_hosted_payment", settle)
+    req = signed_request(event_type=event_type, status=status)
+    assert asyncio.run(service.webhook_route(req)).status == 200
+    assert settle.await_args.kwargs["state"] == "failed"
+    assert settle.await_args.kwargs["provider"] == rivarapay.PROVIDER_KEYS
+
+
+def test_expired_webhook_releases_pending_and_late_paid_still_finalizes(monkeypatch):
+    service = make_service(SBP_ENABLED=False)
+    session = MagicMock(commit=AsyncMock(), rollback=AsyncMock())
+    ctx = MagicMock(__aenter__=AsyncMock(return_value=session), __aexit__=AsyncMock())
+    service.async_session_factory = MagicMock(return_value=ctx)
+    payment = Payment(
+        payment_id=42,
+        provider="rivarapay_sbp",
+        provider_payment_id="pi_fixture",
+        amount=Decimal("100.05"),
+        currency="RUB",
+        status="pending_rivarapay",
+        sale_mode="subscription",
+        user_id=72,
+        subscription_duration_months=1,
+    )
+
+    async def mark_failed(_session, _pid, _provider_id, new_status):
+        payment.status = new_status
+        return payment
+
+    notify = AsyncMock()
+    claim = AsyncMock(return_value=payment)
+    finalize = AsyncMock(return_value=object())
+    dal = hosted_settlement.payment_dal
+    monkeypatch.setattr(dal, "get_payment_by_db_id", AsyncMock(return_value=payment))
+    monkeypatch.setattr(
+        dal, "update_provider_payment_and_status", AsyncMock(side_effect=mark_failed)
+    )
+    monkeypatch.setattr(hosted_settlement, "notify_user_payment_failed", notify)
+    monkeypatch.setattr(dal, "claim_payment_finalization", claim)
+    monkeypatch.setattr(hosted_settlement, "finalize_successful_payment", finalize)
+
+    expired = signed_request(event_type="payment.expired", status="expired")
+    assert asyncio.run(service.webhook_route(expired)).status == 200
+    assert payment.status == "failed"
+    notify.assert_awaited_once()
+    assert asyncio.run(service.webhook_route(signed_request())).status == 200
+    claim.assert_awaited_once_with(session, 42, provider_payment_id="pi_fixture")
+    finalize.assert_awaited_once()

@@ -11,6 +11,7 @@ import pytest
 from bot.payment_providers.cryptopay.client import CryptoPayInvoice
 from bot.payment_providers.shared.checkout_expiration import resolve_checkout_expiration
 from bot.payment_providers.shared.reconciliation import (
+    RECONCILABLE_PROVIDER_KEYS,
     _inspect_provider_payment,
     refresh_hosted_payment_status,
     supersede_earlier_pending_hosted_checkouts,
@@ -796,3 +797,77 @@ def test_pally_cancel_failure_keeps_checkout_reservations(
         17,
         checkout_expires_at=payment.created_at + timedelta(seconds=1800),
     )
+
+
+@pytest.mark.parametrize("provider", ["rivarapay_sbp", "rivarapay_crypto"])
+@pytest.mark.parametrize(
+    ("intent_overrides", "expected_state", "expected_verified"),
+    [
+        ({"status": "PAID"}, "succeeded", True),
+        ({"status": "SUCCEEDED"}, "succeeded", True),
+        ({"status": "PAID", "amount": {"amount": "19901", "currency": "RUB"}}, "succeeded", False),
+        ({"status": "PAID", "amount": {"amount": "19900", "currency": "USD"}}, "succeeded", False),
+        ({"status": "PAID", "livemode": False}, "unknown", False),
+        ({"status": "PAID", "merchantOrderId": "18"}, "unknown", False),
+        ({"status": "CREATED"}, "pending", False),
+        ({"status": "PENDING"}, "pending", False),
+        ({"status": "PROCESSING"}, "pending", False),
+        ({"status": "FAILED"}, "failed", False),
+        ({"status": "CANCELED"}, "failed", False),
+        ({"status": "CANCELLED"}, "failed", False),
+        ({"status": "EXPIRED"}, "failed", False),
+    ],
+)
+def test_rivarapay_reconciliation_inspection_classifies_statuses(
+    provider: str,
+    intent_overrides: dict[str, object],
+    expected_state: str,
+    expected_verified: bool,
+) -> None:
+    assert provider in RECONCILABLE_PROVIDER_KEYS
+    payment = _payment(provider, provider_payment_id="pi_fixture")
+    payload = {
+        "id": "pi_fixture",
+        "merchantOrderId": "17",
+        "livemode": True,
+        "status": "CREATED",
+        "amount": {"amount": "19900", "currency": "RUB"},
+        **intent_overrides,
+    }
+    service = SimpleNamespace(get_payment_intent=AsyncMock(return_value=(True, payload)))
+    lifecycle = asyncio.run(_inspect_provider_payment(service, payment))
+    assert lifecycle.state == expected_state
+    assert lifecycle.payment_verified is expected_verified
+
+
+def test_rivarapay_reconciliation_recovers_missed_paid_webhook(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payment = _payment("rivarapay_sbp", provider_payment_id="pi_fixture")
+    succeeded = SimpleNamespace(**{**vars(payment), "status": "succeeded"})
+    paid_intent = {
+        "id": "pi_fixture",
+        "merchantOrderId": "17",
+        "livemode": True,
+        "status": "PAID",
+        "amount": {"amount": "19900", "currency": "RUB"},
+    }
+    service = SimpleNamespace(
+        bot=object(),
+        settings=SimpleNamespace(traffic_sale_mode=False),
+        i18n=object(),
+        subscription_service=object(),
+        referral_service=object(),
+        get_payment_intent=AsyncMock(return_value=(True, paid_intent)),
+    )
+    claim, finalize = AsyncMock(return_value=payment), AsyncMock(return_value=SimpleNamespace())
+    monkeypatch.setattr(payment_dal, "claim_payment_finalization", claim)
+    monkeypatch.setattr(payment_dal, "get_payment_by_db_id", AsyncMock(return_value=succeeded))
+    monkeypatch.setattr(
+        "bot.payment_providers.shared.reconciliation.finalize_successful_payment", finalize
+    )
+    session = SimpleNamespace()
+    result = asyncio.run(refresh_hosted_payment_status(session, payment, service))
+    assert result.status == "succeeded"
+    claim.assert_awaited_once_with(session, 17, provider_payment_id="pi_fixture")
+    finalize.assert_awaited_once()

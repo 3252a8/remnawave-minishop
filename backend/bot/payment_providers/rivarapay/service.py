@@ -27,6 +27,13 @@ PROVIDER_KEYS = ("rivarapay_sbp", "rivarapay_crypto")
 WEBHOOK_PATH = "/webhook/rivarapay"
 _WEBHOOK_TOLERANCE_SECONDS = 300
 _OPEN_STATUSES = frozenset({"CREATED", "PENDING", "PROCESSING"})
+_WEBHOOK_EVENT_STATES: dict[str, tuple[str, frozenset[str]]] = {
+    "payment.paid": ("succeeded", frozenset({"paid"})),
+    "payment.failed": ("failed", frozenset({"failed"})),
+    "payment.expired": ("failed", frozenset({"expired"})),
+    "payment.canceled": ("failed", frozenset({"canceled", "cancelled"})),
+    "payment.cancelled": ("failed", frozenset({"canceled", "cancelled"})),
+}
 
 
 def checkout_url(data: dict[str, Any]) -> str | None:
@@ -90,9 +97,13 @@ class RivaraPayService(HttpClientMixin):
         self._init_http_client(total_timeout=lambda: self.settings.PAYMENT_REQUEST_TIMEOUT_SECONDS)
 
     @property
+    def can_reconcile_payments(self) -> bool:
+        return self.config.credentials_configured
+
+    @property
     def configured(self) -> bool:
         return (
-            self.config.credentials_configured
+            self.can_reconcile_payments
             and bool(self.settings.WEBHOOK_BASE_URL)
             and (
                 self.config.SBP_ENABLED
@@ -146,24 +157,35 @@ class RivaraPayService(HttpClientMixin):
             ),
         )
 
+    async def get_payment_intent(self, provider_payment_id: str) -> tuple[bool, dict[str, Any]]:
+        if not self.can_reconcile_payments or not provider_payment_id.startswith("pi_"):
+            return False, {"message": "service_not_configured"}
+        try:
+            session = await self._get_session()
+            async with session.get(
+                f"{INTENTS_URL}/{quote(provider_payment_id, safe='')}", headers=self._headers
+            ) as response:
+                if response.status != 200:
+                    return False, {"message": "payment_lookup_failed", "status": response.status}
+                data = await response.json()
+        except (ClientError, TimeoutError, ValueError):
+            logger.warning("RivaraPay: could not refresh payment intent")
+            return False, {"message": "payment_lookup_failed"}
+        if (
+            not isinstance(data, dict)
+            or intent_id(data) != provider_payment_id
+            or data.get("livemode") is not True
+        ):
+            return False, {"message": "payment_identity_mismatch"}
+        return True, data
+
     async def try_reuse_pending_payment(self, payment: Payment) -> str | None:
         provider_id = payment.provider_payment_id
         if not provider_id or not payment.provider_payment_url:
             return None
-        try:
-            session = await self._get_session()
-            async with session.get(
-                f"{INTENTS_URL}/{quote(provider_id, safe='')}", headers=self._headers
-            ) as response:
-                if response.status != 200:
-                    return None
-                data = await response.json()
-        except (ClientError, TimeoutError, ValueError):
-            logger.warning("RivaraPay: could not refresh payment intent")
-            return None
+        success, data = await self.get_payment_intent(provider_id)
         if (
-            isinstance(data, dict)
-            and intent_id(data) == provider_id
+            success
             and isinstance(status := data.get("status"), str)
             and status in _OPEN_STATUSES
             and _intent_matches(
@@ -178,7 +200,7 @@ class RivaraPayService(HttpClientMixin):
 
     async def webhook_route(self, request: web.Request) -> web.Response:
         # Keep accepting already-issued intents if the checkout buttons are disabled.
-        if not self.config.credentials_configured:
+        if not self.can_reconcile_payments:
             return web.Response(status=503)
         raw = await request.read()
         if not _valid_signature(
@@ -194,14 +216,21 @@ class RivaraPayService(HttpClientMixin):
             return web.Response(status=400)
         if not isinstance(data, dict):
             return web.Response(status=400)
-        # An expired intent can still be paid. The finalization claim deduplicates
-        # paid deliveries atomically with fulfillment, including concurrent retries.
-        if data.get("event_type") != "payment.paid" or data.get("test") is True:
+        if data.get("test") is True:
             return web.Response(text="ok")
+        event_type = data.get("event_type")
+        event_spec = _WEBHOOK_EVENT_STATES.get(event_type) if isinstance(event_type, str) else None
+        if event_spec is None:
+            return web.Response(text="ok")
+        # Terminal non-paid events release pending promos; claim_payment_finalization
+        # still allows a late payment.paid delivery to finalize atomically.
+        state, allowed_statuses = event_spec
         provider_id = data.get("payment_id")
         order_id = data.get("order_id")
+        status = data.get("status")
         if (
-            data.get("status") != "paid"
+            not isinstance(status, str)
+            or status.lower() not in allowed_statuses
             or data.get("test") is not False
             or not isinstance(provider_id, str)
             or not provider_id.startswith("pi_")
@@ -210,8 +239,10 @@ class RivaraPayService(HttpClientMixin):
             or not order_id.isdecimal()
             or len(order_id) > 19
             or not 0 < int(order_id) < 2**63
-            or not isinstance(data.get("amount"), str)
-            or data.get("currency") != "RUB"
+            or (
+                state == "succeeded"
+                and (not isinstance(data.get("amount"), str) or data.get("currency") != "RUB")
+            )
         ):
             return web.Response(status=400)
         return await settle_hosted_payment(
@@ -219,7 +250,7 @@ class RivaraPayService(HttpClientMixin):
             provider=PROVIDER_KEYS,
             provider_id=provider_id,
             order_id=order_id,
-            state="succeeded",
-            amount=data["amount"],
-            currency=data["currency"],
+            state=state,
+            amount=data.get("amount"),
+            currency=data.get("currency"),
         )
