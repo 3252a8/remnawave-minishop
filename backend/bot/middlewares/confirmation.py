@@ -8,6 +8,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message, TelegramObject
 
+from bot.middlewares.ban_check_middleware import block_suspended_payment_callback
 from bot.middlewares.callback_payload import PREFIX as LONG_ACTION_PREFIX
 from bot.middlewares.callback_payload import resolve_action
 from bot.utils.callback_answer import safe_answer_callback
@@ -129,10 +130,14 @@ class ConfirmationMiddleware(BaseMiddleware):
             if state is not None and draft and event.message:
                 action = draft["actions"].get(callback.removeprefix(_PREFIX))
                 if action and event.message.message_id == draft["message_id"]:
+                    if await block_suspended_payment_callback(event, action, data):
+                        return None
                     # The dispatcher isolates updates for this FSM key. Consume before dispatch.
                     await state.update_data(**{_DRAFT: None})
                     return await handler(event.model_copy(update={"data": action}), data)
         elif not _requires_confirmation(callback):
+            if await block_suspended_payment_callback(event, callback, data):
+                return None
             if (
                 state is not None
                 and draft
@@ -145,8 +150,13 @@ class ConfirmationMiddleware(BaseMiddleware):
                 await state.update_data(**{_DRAFT: None})
             return await handler(event, data)
 
-        i18n = data["i18n_instance"]
-        lang = data.get("current_language", data["settings"].DEFAULT_LANGUAGE)
+        i18n_data = data.get("i18n_data") or {}
+        i18n = i18n_data.get("i18n_instance") or data["i18n_instance"]
+        lang = (
+            i18n_data.get("current_language")
+            or data.get("current_language")
+            or data["settings"].DEFAULT_LANGUAGE
+        )
         await safe_answer_callback(
             event, i18n.gettext(lang, "telegram_confirmation_expired"), show_alert=True
         )
