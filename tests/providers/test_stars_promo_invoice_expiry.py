@@ -6,7 +6,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from bot.middlewares.i18n import JsonI18n
@@ -58,7 +58,19 @@ def _run(
                     lambda sync: User.metadata.create_all(sync, tables=TABLES)
                 )
                 await connection.execute(
-                    insert(User).values(user_id=42, telegram_notifications_status="unknown")
+                    insert(User),
+                    [
+                        {
+                            "user_id": 42,
+                            "telegram_id": 4200,
+                            "telegram_notifications_status": "unknown",
+                        },
+                        {
+                            "user_id": 99,
+                            "telegram_id": 9900,
+                            "telegram_notifications_status": "unknown",
+                        },
+                    ],
                 )
                 await connection.execute(
                     insert(PromoCode).values(
@@ -92,9 +104,22 @@ async def _statuses(sessions: async_sessionmaker[AsyncSession], *ids: int) -> li
         return [str((await session.get_one(Payment, item)).status) for item in ids]
 
 
-async def _pre_checkout(session: AsyncSession, payload: str) -> AsyncMock:
+async def _pre_checkout(
+    session: AsyncSession,
+    payload: str,
+    *,
+    telegram_user_id: int = 4200,
+    currency: str = "XTR",
+    total_amount: int = 148,
+) -> AsyncMock:
     answer = AsyncMock()
-    query: Any = SimpleNamespace(invoice_payload=payload, answer=answer)
+    query: Any = SimpleNamespace(
+        invoice_payload=payload,
+        from_user=SimpleNamespace(id=telegram_user_id),
+        currency=currency,
+        total_amount=total_amount,
+        answer=answer,
+    )
     settings: Any = SimpleNamespace(DEFAULT_LANGUAGE="ru")
     await stars.handle_pre_checkout_query(
         query,
@@ -227,3 +252,81 @@ def test_reconciliation_worker_expires_stars_invoices() -> None:
         assert await _statuses(sessions, 1) == ["canceled"]
 
     _run([_payment(1)], check)
+
+
+@pytest.mark.parametrize(
+    ("status", "currency", "total_amount", "expected_error"),
+    [
+        ("succeeded", "XTR", 148, "This invoice has already been paid."),
+        ("succeeded_pending_finalization", "XTR", 148, "This invoice has already been paid."),
+        ("failed", "XTR", 148, "This invoice has expired. Please start checkout again."),
+        ("failed_creation", "XTR", 148, "This invoice has expired. Please start checkout again."),
+        ("refunded", "XTR", 148, "This invoice has expired. Please start checkout again."),
+        ("activation_failed", "XTR", 148, "This invoice has expired. Please start checkout again."),
+        ("pending_stars", "USD", 148, "This invoice has expired. Please start checkout again."),
+        ("pending_stars", "XTR", 147, "This invoice has expired. Please start checkout again."),
+        ("pending_stars", "XTR", 0, "This invoice has expired. Please start checkout again."),
+    ],
+)
+def test_pre_checkout_rejects_non_pending_or_mismatched_invoice(
+    status: str, currency: str, total_amount: int, expected_error: str
+) -> None:
+    async def check(sessions: async_sessionmaker[AsyncSession]) -> None:
+        async with sessions() as session:
+            answer = await _pre_checkout(
+                session,
+                "1:30:subscription@standard|d30",
+                currency=currency,
+                total_amount=total_amount,
+            )
+        answer.assert_awaited_once_with(ok=False, error_message=expected_error)
+
+    _run([_payment(1, status=status)], check)
+
+
+@pytest.mark.parametrize("payer_telegram_id", [9900, 77777])
+def test_wrong_payer_cannot_pay_stars_invoice(payer_telegram_id: int) -> None:
+    async def check(sessions: async_sessionmaker[AsyncSession]) -> None:
+        async with sessions() as session:
+            answer = await _pre_checkout(
+                session, "1:30:subscription@standard|d30", telegram_user_id=payer_telegram_id
+            )
+        answer.assert_awaited_once_with(
+            ok=False, error_message="This invoice belongs to another account."
+        )
+        async with sessions() as session:
+            assert (await session.get_one(Payment, 1)).updated_at is None
+            assert await stars.user_dal.get_user_by_telegram_id(session, 77777) is None
+            assert len((await session.scalars(select(User))).all()) == 2
+
+    _run([_payment(1)], check)
+
+
+def test_webapp_invoice_link_failure_releases_promo_reservation() -> None:
+    from bot.payment_providers.base import WebAppPaymentContext
+
+    async def check(sessions: async_sessionmaker[AsyncSession]) -> None:
+        bot: Any = SimpleNamespace(create_invoice_link=AsyncMock(side_effect=RuntimeError("down")))
+        async with sessions() as session:
+            ctx = WebAppPaymentContext(
+                request=SimpleNamespace(app={"bot": bot}),
+                session=session,
+                user_id=42,
+                method="stars",
+                months=1,
+                price=148,
+                stars_price=148,
+                description="1 mo",
+                sale_mode="subscription@standard|d30",
+                promo_code_id=5,
+            )
+            assert (await stars.create_webapp_payment(ctx)).status == 502
+        async with sessions() as session:
+            assert not await promo_code_dal.user_has_pending_payment_with_promo(session, 42, 5)
+            payment = await session.get_one(Payment, 1)
+            assert (payment.status, payment.failure_kind) == (
+                "failed_creation",
+                "provider_request_rejected",
+            )
+
+    _run([], check)

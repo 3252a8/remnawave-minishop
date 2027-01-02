@@ -117,3 +117,41 @@ def test_stars_mini_app_invoice_title_limit(monkeypatch, device_description, use
     invoice = method.await_args.kwargs
     assert 1 <= len(invoice["title"]) <= 32
     assert invoice["description"] == device_description
+
+
+@pytest.mark.parametrize("flow", ["chat", "webapp_link", "webapp_chat"])
+def test_stars_invoice_api_failure_marks_failed_creation(monkeypatch, device_description, flow):
+    error = RuntimeError("telegram down")
+    bot = SimpleNamespace(send_invoice=AsyncMock(side_effect=error))
+    if flow == "webapp_link":
+        bot.create_invoice_link = AsyncMock(side_effect=error)
+    session, mark_failed, record = AsyncMock(), AsyncMock(), SimpleNamespace(payment_id=7)
+    monkeypatch.setattr(stars, "mark_payment_failed_creation", mark_failed)
+    if flow == "chat":
+        stub = SimpleNamespace()
+        service = stars.StarsService(bot, stub, stub, stub, stub)
+        monkeypatch.setattr(
+            stars.payment_dal, "create_payment_record", AsyncMock(return_value=record)
+        )
+        assert (
+            asyncio.run(
+                service.create_invoice(session, 42, 1, 150, device_description, chat_id=123)
+            )
+            is None
+        )
+    else:
+        monkeypatch.setattr(stars, "create_webapp_payment_record", AsyncMock(return_value=record))
+        ctx = WebAppPaymentContext(
+            request=SimpleNamespace(app={"bot": bot}),
+            session=session,
+            user_id=42,
+            method="stars",
+            months=1,
+            price=150,
+            stars_price=150,
+            description=device_description,
+            sale_mode="subscription",
+        )
+        assert asyncio.run(stars.create_webapp_payment(ctx)).status == 502
+    session.rollback.assert_awaited_once()
+    mark_failed.assert_awaited_once_with(session, 7, failure_kind="provider_request_rejected")

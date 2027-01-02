@@ -17,7 +17,7 @@ from bot.services.subscription_order_terms import freeze_subscription_terms
 from bot.services.telegram_account import require_telegram_account_id
 from bot.utils.callback_answer import callback_message_or_none
 from config.settings import Settings
-from db.dal import payment_dal, payment_reconciliation_dal
+from db.dal import payment_dal, payment_reconciliation_dal, user_dal
 
 from ..base import (
     PaymentProviderSpec,
@@ -29,12 +29,14 @@ from ..base import (
     provider_env_file,
 )
 from ..shared import (
+    PAYMENT_STATUS_PENDING_FINALIZATION,
     PaymentSuccessRequest,
     create_webapp_payment_record,
     describe_payment,
     finalize_successful_payment,
     format_number_for_payload,
     make_translator,
+    mark_payment_failed_creation,
     notify_callback_parse_error,
     notify_service_unavailable,
     parse_payment_callback,
@@ -69,6 +71,18 @@ def _invoice_title(description: str) -> str:
     if len(description) <= _INVOICE_TITLE_LIMIT:
         return description
     return description[: _INVOICE_TITLE_LIMIT - 1].rstrip() + "…"
+
+
+async def _mark_stars_invoice_failed_creation(session: AsyncSession, payment_id: int) -> None:
+    try:
+        await mark_payment_failed_creation(
+            session,
+            payment_id,
+            failure_kind="provider_request_rejected",
+        )
+    except Exception:
+        await session.rollback()
+        logger.exception("Stars: failed to mark payment %s as failed_creation.", payment_id)
 
 
 class StarsPresentation(ProviderEnvConfig):
@@ -160,7 +174,8 @@ class StarsService:
             logger.exception("Failed to create stars payment record")
             return None
 
-        payload = f"{db_payment_record.payment_id}:{format_number_for_payload(months)}:{sale_mode}"
+        payment_id = int(db_payment_record.payment_id)
+        payload = f"{payment_id}:{format_number_for_payload(months)}:{sale_mode}"
         prices = [LabeledPrice(label=description, amount=stars_price)]
         try:
             await self.bot.send_invoice(
@@ -173,8 +188,10 @@ class StarsService:
                 currency="XTR",
                 prices=prices,
             )
-            return int(db_payment_record.payment_id)
+            return payment_id
         except Exception:
+            await session.rollback()
+            await _mark_stars_invoice_failed_creation(session, payment_id)
             logger.exception("Failed to send Telegram Stars invoice")
             return None
 
@@ -408,17 +425,73 @@ async def pay_stars_callback_handler(
     await safe_callback_answer(callback, translator("error_payment_gateway"), show_alert=True)
 
 
-async def _invoice_is_payable(session: AsyncSession, payment_id: int) -> bool:
-    """Refuse only an invoice the shop has canceled; anything else stays payable."""
+async def _pre_checkout_error_key(
+    session: AsyncSession,
+    payment_id: int,
+    query: types.PreCheckoutQuery,
+) -> str | None:
+    """Return a locale error key when a Stars invoice must not be charged."""
 
     payment = await payment_dal.get_payment_by_db_id_for_update(session, payment_id)
     if payment is None or payment.provider != SPEC.provider_key:
-        return True
+        return None
+
     status = str(payment.status or "").strip().lower()
-    if status == SPEC.pending_status and payment.promo_code_id is not None:
+    if status != SPEC.pending_status:
+        if status in {"succeeded", PAYMENT_STATUS_PENDING_FINALIZATION}:
+            return "payment_stars_invoice_already_paid"
+        return "payment_stars_invoice_expired"
+
+    expected_amount = parse_positive_int_units(payment.amount)
+    received_amount = parse_positive_int_units(query.total_amount)
+    expected_currency = normalize_payment_currency_code(payment.currency, default="")
+    received_currency = str(query.currency or "").strip().upper()
+    if (
+        expected_amount is None
+        or received_amount is None
+        or expected_amount != received_amount
+        or expected_currency != "XTR"
+        or received_currency != "XTR"
+    ):
+        logger.warning(
+            "Stars: pre_checkout amount or currency mismatch for payment %s "
+            "(expected=%s %s, got=%s %s)",
+            payment_id,
+            payment.amount,
+            payment.currency,
+            query.total_amount,
+            query.currency,
+        )
+        return "payment_stars_invoice_expired"
+
+    from_user = getattr(query, "from_user", None)
+    telegram_user_id = getattr(from_user, "id", None)
+    if payment.user_id is None or telegram_user_id is None:
+        logger.warning(
+            "Stars: pre_checkout missing payer identity for payment %s "
+            "(payment_user_id=%s, telegram_user_id=%s)",
+            payment_id,
+            payment.user_id,
+            telegram_user_id,
+        )
+        return "payment_stars_invoice_wrong_user"
+
+    payer = await user_dal.get_user_by_telegram_id(session, int(telegram_user_id))
+    if payer is None or int(payer.user_id) != int(payment.user_id):
+        logger.warning(
+            "Stars: pre_checkout payer mismatch for payment %s "
+            "(expected_user_id=%s, telegram_user_id=%s, resolved_user_id=%s)",
+            payment_id,
+            payment.user_id,
+            telegram_user_id,
+            payer.user_id if payer is not None else None,
+        )
+        return "payment_stars_invoice_wrong_user"
+
+    if payment.promo_code_id is not None:
         # The charge follows within seconds: do not expire the invoice meanwhile.
         payment.updated_at = datetime.now(UTC)
-    return status != "canceled"
+    return None
 
 
 @router.pre_checkout_query()
@@ -428,7 +501,7 @@ async def handle_pre_checkout_query(
     i18n_data: dict[str, Any],
     session: AsyncSession,
 ) -> None:
-    error_key = None
+    error_key: str | None = None
     verification_failed = False
     try:
         payment_id = int(query.invoice_payload.split(":", 1)[0])
@@ -438,8 +511,7 @@ async def handle_pre_checkout_query(
         try:
             # Telegram expects an answer within 10 seconds, including any lock wait.
             async with asyncio.timeout(_PRE_CHECKOUT_DB_TIMEOUT_SECONDS):
-                if not await _invoice_is_payable(session, payment_id):
-                    error_key = "payment_stars_invoice_expired"
+                error_key = await _pre_checkout_error_key(session, payment_id, query)
                 await session.commit()
         except Exception:
             verification_failed = True
@@ -504,6 +576,7 @@ async def create_webapp_payment(ctx: WebAppPaymentContext) -> web.Response:
     if ctx.stars_price is None:
         return payment_unavailable()
     bot = app_required(ctx.request, "bot", Bot)
+    payment_id: int | None = None
     try:
         amounts = payment_record_amounts(
             months=ctx.months,
@@ -518,8 +591,9 @@ async def create_webapp_payment(ctx: WebAppPaymentContext) -> web.Response:
             status="pending_stars",
             provider="telegram_stars",
         )
+        payment_id = int(payment.payment_id)
         payload_units = amounts.purchased_gb if amounts.traffic_sale else ctx.months
-        payload = f"{payment.payment_id}:{format_number_for_payload(payload_units)}:{ctx.sale_mode}"
+        payload = f"{payment_id}:{format_number_for_payload(payload_units)}:{ctx.sale_mode}"
         title = _invoice_title(ctx.description)
         prices = [LabeledPrice(label=ctx.description, amount=ctx.stars_price)]
         create_invoice_link = getattr(bot, "create_invoice_link", None)
@@ -533,12 +607,14 @@ async def create_webapp_payment(ctx: WebAppPaymentContext) -> web.Response:
                 currency="XTR",
                 prices=prices,
             )
+            if not invoice_url:
+                raise RuntimeError("Telegram returned an empty Stars invoice link")
             return web.json_response(
                 {
                     "ok": True,
                     "action": "open_invoice",
                     "payment_url": invoice_url,
-                    "payment_id": payment.payment_id,
+                    "payment_id": payment_id,
                 }
             )
 
@@ -555,11 +631,13 @@ async def create_webapp_payment(ctx: WebAppPaymentContext) -> web.Response:
             {
                 "ok": True,
                 "action": "invoice_sent",
-                "payment_id": payment.payment_id,
+                "payment_id": payment_id,
             }
         )
     except Exception:
         await ctx.session.rollback()
+        if payment_id is not None:
+            await _mark_stars_invoice_failed_creation(ctx.session, payment_id)
         logger.exception("Stars WebApp payment failed")
         return payment_failed("Failed to create invoice")
 
