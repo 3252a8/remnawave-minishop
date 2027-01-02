@@ -48,6 +48,13 @@ from .response_helpers import json_response
 
 logger = logging.getLogger(__name__)
 
+_EMAIL_CODE_REQUEST_IP_LIMIT_PER_MINUTE = 20
+_EMAIL_CODE_REQUEST_IP_LIMIT_PER_HOUR = 60
+_EMAIL_PASSWORD_LOGIN_IP_LIMIT_PER_MINUTE = 30
+_ACCOUNT_EMAIL_CODE_USER_LIMIT = 5
+_ACCOUNT_EMAIL_CODE_IP_LIMIT = 10
+_ACCOUNT_EMAIL_CODE_WINDOW_SECONDS = 600
+
 
 def _password_login_failure_response(
     *,
@@ -77,6 +84,19 @@ async def email_password_auth_route(request: web.Request) -> web.Response:
     settings: Settings = get_settings(request)
     if not settings.email_auth_configured:
         return _json_error(503, "email_auth_not_configured", "Email auth is not configured")
+
+    limited = await check_request_limits(
+        request,
+        (
+            (
+                f"email-password-login:ip:{client_ip(request)}",
+                _EMAIL_PASSWORD_LOGIN_IP_LIMIT_PER_MINUTE,
+            ),
+        ),
+        window_seconds=60,
+    )
+    if limited is not None:
+        return limited
 
     password_payload = await _parse_model_payload(request, WebAppEmailPasswordPayload)
 
@@ -172,14 +192,24 @@ async def email_password_auth_route(request: web.Request) -> web.Response:
 
 async def email_auth_request_route(request: web.Request) -> web.Response:
     settings: Settings = get_settings(request)
+    ip = client_ip(request)
+    limited = await check_request_limits(
+        request,
+        ((f"email-code-request:ip:{ip}", _EMAIL_CODE_REQUEST_IP_LIMIT_PER_MINUTE),),
+        window_seconds=60,
+    )
+    if limited is not None:
+        return limited
+    limited = await check_request_limits(
+        request,
+        ((f"email-code-request:ip-hour:{ip}", _EMAIL_CODE_REQUEST_IP_LIMIT_PER_HOUR),),
+        window_seconds=3600,
+    )
+    if limited is not None:
+        return limited
     email_payload = await _parse_model_payload(request, WebAppEmailRequestPayload)
     email = normalize_email(email_payload.email)
     if registration_invite_preflight_enabled(settings):
-        limited = await check_request_limits(
-            request, [(f"email-code-request:ip:{client_ip(request)}", 20)], window_seconds=60
-        )
-        if limited is not None:
-            return limited
         limited = await check_request_limits(
             request,
             [(f"email-code-request:email:{email}", 1)],
@@ -428,6 +458,23 @@ async def _request_email_code(
     referral_param: str | None = None,
     tariff_access_code: str | None = None,
 ) -> web.Response:
+    if target_user_id is not None:
+        limited = await check_request_limits(
+            request,
+            (
+                (
+                    f"account-email-code-request:user:{int(target_user_id)}",
+                    _ACCOUNT_EMAIL_CODE_USER_LIMIT,
+                ),
+                (
+                    f"account-email-code-request:ip:{client_ip(request)}",
+                    _ACCOUNT_EMAIL_CODE_IP_LIMIT,
+                ),
+            ),
+            window_seconds=_ACCOUNT_EMAIL_CODE_WINDOW_SECONDS,
+        )
+        if limited is not None:
+            return limited
     email_service: EmailAuthService = get_email_auth_service(request)
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:

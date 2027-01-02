@@ -1028,13 +1028,15 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("https://example.com/login", content.text)
 
     async def test_email_password_login_success_sets_session_cookie(self):
-        settings = SimpleNamespace(
+        settings = settings_stub(
+            REDIS_URL=None,
             WEBAPP_SESSION_SECRET="session-secret",
             WEBAPP_SESSION_TTL_SECONDS=3600,
             email_auth_configured=True,
             BRUTE_FORCE_MAX_FAILURES=5,
             BRUTE_FORCE_WINDOW_SECONDS=60,
             BRUTE_FORCE_LOCK_SECONDS=300,
+            trusted_proxies=[],
         )
         stored_hash = subscription_webapp._hash_email_password("secret-password")
         db_user = SimpleNamespace(
@@ -1046,10 +1048,17 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
         )
         factory = self._AsyncSessionFactory()
         request = SimpleNamespace(
-            app={"settings": settings, "async_session_factory": factory},
+            app={
+                "settings": settings,
+                "async_session_factory": factory,
+                "webapp_rate_limit_buckets": {},
+                "webapp_rate_limit_lock": asyncio.Lock(),
+            },
             json=AsyncMock(
                 return_value={"email": "user@example.com", "password": "secret-password"}
             ),
+            headers={},
+            remote="192.0.2.1",
         )
 
         with (
@@ -1078,11 +1087,13 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("rw_webapp_session", response.cookies)
 
     async def test_email_password_login_failures_use_same_fallback_error(self):
-        settings = SimpleNamespace(
+        settings = settings_stub(
+            REDIS_URL=None,
             email_auth_configured=True,
             BRUTE_FORCE_MAX_FAILURES=5,
             BRUTE_FORCE_WINDOW_SECONDS=60,
             BRUTE_FORCE_LOCK_SECONDS=300,
+            trusted_proxies=[],
         )
         cases = [
             None,
@@ -1102,10 +1113,17 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
 
         for db_user in cases:
             request = SimpleNamespace(
-                app={"settings": settings, "async_session_factory": self._AsyncSessionFactory()},
+                app={
+                    "settings": settings,
+                    "async_session_factory": self._AsyncSessionFactory(),
+                    "webapp_rate_limit_buckets": {},
+                    "webapp_rate_limit_lock": asyncio.Lock(),
+                },
                 json=AsyncMock(
                     return_value={"email": "user@example.com", "password": "secret-password"}
                 ),
+                headers={},
+                remote="192.0.2.1",
             )
             with (
                 patch.object(
@@ -1135,6 +1153,161 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 401)
             self.assertEqual(payload["error"], "password_login_failed")
             self.assertEqual(payload["fallback"], "email_code")
+
+    def _email_rate_app(self, settings, email_service=None):
+        app = {
+            "settings": settings,
+            "async_session_factory": self._AsyncSessionFactory(),
+            "webapp_rate_limit_buckets": {},
+            "webapp_rate_limit_lock": asyncio.Lock(),
+        }
+        if email_service is not None:
+            app["email_auth_service"] = email_service
+        return app
+
+    @staticmethod
+    def _email_req(app: dict, payload: dict, remote: str = "192.0.2.1"):
+        return SimpleNamespace(
+            app=app, json=AsyncMock(return_value=payload), headers={}, cookies={}, remote=remote
+        )
+
+    async def test_email_auth_request_enforces_per_ip_minute_and_hour_limits_in_open_registration(
+        self,
+    ):
+        from bot.app.web.webapp import rate_limits
+
+        settings = settings_stub(
+            REDIS_URL=None,
+            DEFAULT_LANGUAGE="en",
+            EMAIL_CODE_RESEND_SECONDS=60,
+            REGISTRATION_INVITE_ONLY_ENABLED=False,
+            trusted_proxies=[],
+        )
+        email_service = SimpleNamespace(
+            request_code=AsyncMock(
+                return_value=SimpleNamespace(ok=True, code=None, magic_link=None)
+            )
+        )
+        app, now = self._email_rate_app(settings, email_service), 1000.0
+        with patch.object(rate_limits.time, "monotonic", side_effect=lambda: now):
+            for idx in range(20):
+                res = await auth_email_routes.email_auth_request_route(
+                    self._email_req(app, {"email": f"u{idx}@example.com", "language": "en"})
+                )
+                self.assertEqual(res.status, 200)
+            blocked_min = await auth_email_routes.email_auth_request_route(
+                self._email_req(app, {"email": "u20@example.com", "language": "en"})
+            )
+            self.assertEqual(blocked_min.status, 429)
+            self.assertEqual(json.loads(blocked_min.text)["error"], "rate_limited")
+            self.assertIn("Retry-After", blocked_min.headers)
+            self.assertEqual(email_service.request_code.await_count, 20)
+            other_ip = await auth_email_routes.email_auth_request_route(
+                self._email_req(app, {"email": "o@example.com", "language": "en"}, "192.0.2.2")
+            )
+            self.assertEqual(other_ip.status, 200)
+            for burst in range(1, 3):
+                now += 61.0
+                for idx in range(20):
+                    res = await auth_email_routes.email_auth_request_route(
+                        self._email_req(
+                            app, {"email": f"b{burst}-{idx}@example.com", "language": "en"}
+                        )
+                    )
+                    self.assertEqual(res.status, 200)
+            now += 61.0
+            blocked_hour = await auth_email_routes.email_auth_request_route(
+                self._email_req(app, {"email": "h@example.com", "language": "en"})
+            )
+            self.assertEqual(blocked_hour.status, 429)
+            self.assertIn("Retry-After", blocked_hour.headers)
+
+    async def test_email_password_login_enforces_per_ip_rate_limit_across_accounts(self):
+        settings = settings_stub(
+            REDIS_URL=None,
+            email_auth_configured=True,
+            BRUTE_FORCE_MAX_FAILURES=5,
+            BRUTE_FORCE_WINDOW_SECONDS=60,
+            BRUTE_FORCE_LOCK_SECONDS=300,
+            trusted_proxies=[],
+        )
+        app = self._email_rate_app(settings)
+        check_throttle = AsyncMock(return_value=security_dal.ThrottleDecision(locked=False))
+        with (
+            patch.object(subscription_webapp.security_dal, "check_throttle", check_throttle),
+            patch.object(
+                subscription_webapp.security_dal,
+                "record_throttle_failure",
+                AsyncMock(return_value=security_dal.ThrottleDecision(locked=False)),
+            ),
+            patch.object(
+                subscription_webapp.user_dal, "get_user_by_email", AsyncMock(return_value=None)
+            ),
+            patch.object(
+                auth_email_routes.user_email_dal,
+                "get_user_by_verified_email_address",
+                AsyncMock(return_value=None),
+            ),
+        ):
+            for idx in range(30):
+                res = await auth_email_routes.email_password_auth_route(
+                    self._email_req(app, {"email": f"s{idx}@example.com", "password": "wrong"})
+                )
+                self.assertEqual(res.status, 401)
+            blocked = await auth_email_routes.email_password_auth_route(
+                self._email_req(app, {"email": "s30@example.com", "password": "wrong"})
+            )
+            self.assertEqual(blocked.status, 429)
+            self.assertEqual(json.loads(blocked.text)["error"], "rate_limited")
+            self.assertIn("Retry-After", blocked.headers)
+            self.assertEqual(check_throttle.await_count, 30)
+            other_ip = await auth_email_routes.email_password_auth_route(
+                self._email_req(app, {"email": "s30@example.com", "password": "wrong"}, "192.0.2.2")
+            )
+            self.assertEqual(other_ip.status, 401)
+
+    async def test_authenticated_email_code_request_enforces_per_user_and_per_ip_limits(self):
+        settings = settings_stub(
+            REDIS_URL=None, DEFAULT_LANGUAGE="en", email_auth_configured=True, trusted_proxies=[]
+        )
+        email_service = SimpleNamespace(
+            request_code=AsyncMock(
+                return_value=SimpleNamespace(ok=True, code=None, magic_link=None)
+            )
+        )
+        app = self._email_rate_app(settings, email_service)
+        unlinked = SimpleNamespace(
+            email=None, email_verified_at=None, is_banned=False, language_code="en"
+        )
+        with patch.object(
+            account_routes.user_dal, "get_user_by_id", AsyncMock(return_value=unlinked)
+        ):
+            with patch.object(account_routes, "_require_user_id", return_value=42):
+                for idx in range(5):
+                    res = await account_routes.account_email_request_route(
+                        self._email_req(app, {"email": f"v{idx}@example.com"}, "192.0.2.1")
+                    )
+                    self.assertEqual(res.status, 200)
+                user_blocked = await account_routes.account_email_request_route(
+                    self._email_req(app, {"email": "v5@example.com"}, "192.0.2.9")
+                )
+                self.assertEqual(user_blocked.status, 429)
+                self.assertEqual(json.loads(user_blocked.text)["error"], "rate_limited")
+            for uid in (101, 102):
+                with patch.object(account_routes, "_require_user_id", return_value=uid):
+                    for idx in range(5):
+                        res = await account_routes.account_email_request_route(
+                            self._email_req(
+                                app, {"email": f"u{uid}-{idx}@example.com"}, "192.0.2.50"
+                            )
+                        )
+                        self.assertEqual(res.status, 200)
+            with patch.object(account_routes, "_require_user_id", return_value=103):
+                ip_blocked = await account_routes.account_email_request_route(
+                    self._email_req(app, {"email": "u103@example.com"}, "192.0.2.50")
+                )
+                self.assertEqual(ip_blocked.status, 429)
+                self.assertEqual(json.loads(ip_blocked.text)["error"], "rate_limited")
 
     async def test_account_password_confirm_requires_matching_passwords(self):
         request = SimpleNamespace(
