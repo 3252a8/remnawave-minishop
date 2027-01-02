@@ -181,7 +181,11 @@
   }
   let checkoutDeviceCount = $state(0);
   let balanceSource = $state<"user" | "partner" | null>(null);
-  const calculationMethod = $derived(balanceSource && !gift ? "balance" : selectedMethod);
+  // No other way to pay for the plan: prices and codes are counted in the money of the balance.
+  const onlyBalance = $derived(
+    Boolean(selectedPlan) && !firstAvailableMethod(methodsForPlan(methods, selectedPlan))
+  );
+  const calculationMethod = $derived(balanceSource || onlyBalance ? "balance" : selectedMethod);
   let partnerBalanceDiscount = $state(0);
   let balanceAutoRenew = $state(true);
   let checkoutRegularLimitGb = $state<number | null>(null);
@@ -277,7 +281,6 @@
   }
 
   $effect(() => {
-    if (gift) return;
     const paymentMethod = calculationMethod;
     untrack(() => {
       void applyCheckoutPromo({ paymentMethod, updateContextOnly: true });
@@ -348,10 +351,10 @@
       : selectedPlanForPayment
   );
   const balanceFullyCovers = $derived(
-    !gift &&
-      Boolean(balanceSource) &&
-      partnerBalanceDiscount > 0 &&
-      partnerBalanceDiscount >= checkoutAmount(selectedPlan)
+    balanceSource
+      ? partnerBalanceDiscount > 0 && partnerBalanceDiscount >= checkoutAmount(selectedPlan)
+      : // A code can leave nothing to pay, and then there is nothing to take from a balance.
+        onlyBalance && Boolean(checkoutPromoAppliedCode) && checkoutAmount(selectedPlan) <= 0
   );
   const effectivePaymentMethod = $derived(balanceFullyCovers ? "balance" : selectedMethod);
   const availablePaymentMethods = $derived(
@@ -418,12 +421,7 @@
     }
   });
   $effect(() => {
-    if (
-      !paymentModalOpen ||
-      paymentStep !== "checkout" ||
-      !selectedPlan ||
-      (!selectedMethod && !balanceSource)
-    ) {
+    if (!paymentModalOpen || paymentStep !== "checkout" || !selectedPlan || !calculationMethod) {
       quote.reset();
       return;
     }
@@ -665,10 +663,7 @@
 
   function partnerBalanceEligible() {
     return Boolean(
-      selectedPlan &&
-      !isTrialPaymentPlan(selectedPlan) &&
-      checkoutAmount(selectedPlan) > 0 &&
-      (!gift || (!methodUsesStars() && !providerManagesPrice()))
+      selectedPlan && !isTrialPaymentPlan(selectedPlan) && checkoutAmount(selectedPlan) > 0
     );
   }
 

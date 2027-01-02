@@ -310,6 +310,11 @@ export function createBillingStore({
     }
     if (options.checkoutAddons) checkoutAddonsForQuote = options.checkoutAddons;
     if (options.updateContextOnly && !state.checkoutPromoAppliedCode) return;
+    if (options.updateContextOnly && !checkoutPromoPlan(state)) {
+      // The window is closed: the code stays, without the price it had for the balance.
+      Object.assign(state, { checkoutPromoPriceText: "", checkoutPromoEffectiveAmount: 0 });
+      return;
+    }
     ensureCheckoutPromoMethod();
     const body = checkoutQuoteBody(options);
     if (!body) {
@@ -800,7 +805,7 @@ export function createBillingStore({
 
   async function createPayment(options: PartnerBalancePaymentOptions = {}) {
     const s = state;
-    const method = options.balanceOnly && options.balanceSource ? "balance" : s.selectedMethod;
+    const method = options.balanceOnly ? "balance" : s.selectedMethod;
     if (!s.selectedPlan || !method || s.payBusy) return;
     updateState((s) => ({ ...s, payBusy: true }));
     try {

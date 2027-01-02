@@ -237,7 +237,7 @@
     {t}
     onSelect={selectMethod}
   />
-{:else}
+{:else if !balanceFullyCovers}
   <EmptyCard>{t("wa_payment_methods_not_configured")}</EmptyCard>
 {/if}
 {#if (all || part === "methods") && String(paymentMethod || "").toLowerCase() === "wata_subscription"}

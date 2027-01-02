@@ -35,7 +35,7 @@ from bot.services.checkout_addons import checkout_addon_grants
 from bot.services.checkout_email import checkout_email_missing
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.partner_common import PartnerError
-from bot.services.subscription_gifts import gift_payment_method_available, is_gift_sale
+from bot.services.subscription_gifts import is_gift_sale
 from bot.services.subscription_order_terms import freeze_subscription_terms
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.trial_days import TRIAL_DAYS_START_FROM_PAYMENT
@@ -59,7 +59,7 @@ from config.tariffs_config import (
 )
 from db.dal import subscription_dal, user_dal
 
-from .billing_balance_method import balance_checkout_policy
+from .billing_balance_method import balance_checkout_policy, gift_payment_method_available
 from .billing_checkout_adjustments import (
     CheckoutPromoResult,
     _resolve_checkout_promo,
@@ -652,7 +652,8 @@ async def _create_subscription_payment(
     )
     if balance_policy_error is not None:
         return balance_policy_error
-    if method == "balance" and selected_balance_source is None:
+    # A code may leave nothing to pay; otherwise the remainder is refused further on.
+    if method == "balance" and selected_balance_source is None and not promo_code:
         return _json_error(400, "balance_source_required", "Select a balance source")
     payment_currency = (currency or default_payment_currency_code_for_settings(settings)).upper()
     sale_mode = str(sale_mode or "subscription")

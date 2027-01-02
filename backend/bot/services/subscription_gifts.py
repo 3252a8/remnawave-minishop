@@ -26,13 +26,6 @@ def is_gift_sale(sale_mode: object) -> bool:
     return "gift" in str(sale_mode or "").split("|")[1:]
 
 
-def gift_payment_method_available(method: str) -> bool:
-    from bot.payment_providers import get_provider_spec
-
-    spec = get_provider_spec(method)
-    return bool(spec and spec.create_webapp_payment and not spec.manages_recurring)
-
-
 def gift_url(base_url: str, token: str) -> str:
     parsed = urlsplit(base_url)
     return f"{parsed.scheme}://{parsed.netloc}/?{urlencode({'gift': token})}"

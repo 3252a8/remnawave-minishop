@@ -74,3 +74,9 @@ def checkout_provider_spec(method: str) -> PaymentProviderSpec | None:
     from bot.payment_providers import get_provider_spec
 
     return BALANCE_CHECKOUT_SPEC if method == "balance" else get_provider_spec(method)
+
+
+def gift_payment_method_available(method: str) -> bool:
+    """A gift is paid once, so any method fits that does not charge again by itself."""
+    spec = checkout_provider_spec(method)
+    return bool(spec and spec.create_webapp_payment and not spec.manages_recurring)

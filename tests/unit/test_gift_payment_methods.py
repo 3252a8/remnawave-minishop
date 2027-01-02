@@ -10,6 +10,7 @@ import pytest
 from aiohttp import web
 
 from bot.app.web.webapp import billing_checkout_quote, billing_payments
+from bot.app.web.webapp.billing_balance_method import gift_payment_method_available
 from bot.app.web.webapp.payloads import (
     WebAppPaymentCreatePayload,
     WebAppSubscriptionQuotePayload,
@@ -18,7 +19,6 @@ from bot.payment_providers import iter_provider_specs
 from bot.payment_providers.base import PaymentProviderSpec
 from bot.services.checkout_promos import CheckoutPromoResult
 from bot.services.promo_effects import PromoEffects
-from bot.services.subscription_gifts import gift_payment_method_available
 from config.subscription_periods import MAX_DURATION_DAYS
 
 GIFT_PAYMENT_METHODS = (
@@ -173,6 +173,12 @@ def test_gift_payment_matrix_covers_every_registered_method() -> None:
 @pytest.mark.parametrize(("method", "available"), GIFT_PAYMENT_METHODS)
 def test_gift_payment_availability_is_method_specific(method: str, available: bool) -> None:
     assert gift_payment_method_available(method) is available
+
+
+def test_a_gift_can_be_paid_from_the_balance() -> None:
+    # Not a provider, so the matrix of the registered methods does not have it.
+    assert gift_payment_method_available("balance") is True
+    assert gift_payment_method_available("unknown") is False
 
 
 @pytest.mark.parametrize("method", PLATEGA_ONE_OFF_METHODS)

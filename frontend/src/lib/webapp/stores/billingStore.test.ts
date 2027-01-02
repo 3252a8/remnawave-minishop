@@ -544,6 +544,66 @@ describe("billingStore", () => {
     }
   );
 
+  it("completes an order that a code left nothing to pay for without naming a balance", async () => {
+    const { store, billing } = makeBillingStore();
+    store.update((state) => ({
+      ...state,
+      paymentModalOpen: true,
+      selectedMethod: "",
+      selectedPlan: { id: "plan", price: 290 },
+    }));
+    await store.createPayment({ balanceSource: null, balanceOnly: true });
+    expect(billing.planPaymentBody).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "plan" }),
+      "balance",
+      expect.objectContaining({ balanceSource: null })
+    );
+    expect(billing.postPayment).toHaveBeenCalledOnce();
+  });
+
+  it("keeps an applied code when the window closes with the balance on", async () => {
+    const { store, billing } = makeBillingStore({
+      getMethods: () => [{ id: "card" }],
+      billing: {
+        quotePromo: vi.fn().mockResolvedValue({
+          ok: true,
+          valid: true,
+          code: "SAVE20",
+          effective_amount: 232,
+          currency: "RUB",
+          discount_percent: 20,
+        }),
+      },
+    });
+    const plans = [{ id: "plan", price: 290, currency: "RUB" }];
+    const open = () =>
+      store.openPaymentModal(false, false, [], { active: false }, plans, "card", {
+        preferCheckout: true,
+      });
+    open();
+    store.update((state) => ({ ...state, selectedPlan: plans[0] }));
+    await store.applyCheckoutPromo({ paymentMethod: "balance" });
+    store.setCheckoutPromoInput("SAVE20");
+    await store.applyCheckoutPromo();
+    store.closePaymentModal();
+    // The closed window lets the balance go: nothing is asked and nothing is called wrong.
+    vi.mocked(billing.quotePromo).mockClear();
+    await store.applyCheckoutPromo({ paymentMethod: "card", updateContextOnly: true });
+    expect(billing.quotePromo).not.toHaveBeenCalled();
+    expect(store).toMatchObject({
+      checkoutPromoAppliedCode: "SAVE20",
+      checkoutPromoIsError: false,
+    });
+    open();
+    expect(store).toMatchObject({
+      checkoutPromoAppliedCode: "SAVE20",
+      checkoutPromoIsError: false,
+      checkoutPromoDiscountPercent: 20,
+      checkoutPromoPriceText: "",
+    });
+    expect(billing.quotePromo).not.toHaveBeenCalled();
+  });
+
   it("opens payment modal on preferred default tariff checkout", () => {
     const { store, billing } = makeBillingStore();
 

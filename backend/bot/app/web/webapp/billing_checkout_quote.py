@@ -12,12 +12,12 @@ from bot.app.web.webapp.common import _json_error, _parse_model_payload
 from bot.app.web.webapp.payloads import WebAppSubscriptionQuotePayload
 from bot.services.checkout_addons import parse_checkout_bundle_snapshot
 from bot.services.referral_accruals import utc_date
-from bot.services.subscription_gifts import gift_payment_method_available
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import Settings
 from config.subscription_periods import add_period_days, multiplied_bonus_days
 from db.dal import subscription_dal, user_dal
 
+from .billing_balance_method import checkout_provider_spec, gift_payment_method_available
 from .billing_checkout_adjustments import _resolve_checkout_promo
 from .billing_payment_policy import _payment_promo_error
 from .billing_promo_quote import _payment_amount_error
@@ -81,8 +81,6 @@ async def subscription_quote_route(request: web.Request) -> web.Response:
             return quote_error
         if quote is None:
             return _json_error(400, "invalid_plan", "Plan is not available")
-
-        from .billing_balance_method import checkout_provider_spec
 
         provider_spec = checkout_provider_spec(method)
         if provider_spec is None or not provider_spec.create_webapp_payment:
