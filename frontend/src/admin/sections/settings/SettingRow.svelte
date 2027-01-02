@@ -13,6 +13,7 @@
   } from "$lib/admin/settingsSections";
   import { currencyChoices, languageChoices } from "$lib/admin/settingsChoices";
   import { isDurationSetting } from "$lib/admin/settingsDuration";
+  import { SMTP_KEYS } from "$lib/admin/settingsLogin";
   import { getSettingsPage } from "./settingsPage.svelte";
   import DurationField from "./DurationField.svelte";
   import MinorMoneyField from "./MinorMoneyField.svelte";
@@ -51,7 +52,6 @@
     "SUBSCRIPTION_GRACE_INTERNAL_UUID",
     "SUBSCRIPTION_GRACE_EXTERNAL_UUID",
   ]);
-  const SMTP = ["SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM_EMAIL"];
 
   const key = $derived(field.key);
   const label = $derived(ownLabel ?? tools.label(field));
@@ -67,17 +67,12 @@
   const needsEmail = $derived(
     key === "CHECKOUT_VERIFIED_EMAIL_REQUIRED" &&
       !tools.value(field) &&
-      !SMTP.every(tools.configured)
+      !SMTP_KEYS.every(tools.configured)
   );
   const needsSquad = $derived(
     key === "SUBSCRIPTION_GRACE_INTERNAL_UUID" &&
       tools.configured("SUBSCRIPTION_GRACE_ENABLED") &&
       !tools.configured(key)
-  );
-  const source = $derived(
-    change?.deleted || !(change || overridden)
-      ? at("settings_source_short_env", {}, "from .env")
-      : at("settings_source_short_panel", {}, "set in the panel")
   );
   const iconName = $derived(
     field.type === "icon" ? String(tools.value(field) || field.placeholder || "").trim() : ""
@@ -101,7 +96,9 @@
   <div class="admin-setting-meta">
     <strong>{label}</strong>
     {#if hint}<small>{hint}</small>{/if}
-    {#if page.showKeys}<span class="setting-line-key"><code>{key}</code> · {source}</span>{/if}
+    {#if page.showKeys}<span class="setting-line-key"
+        ><code>{key}</code> · {tools.source(field)}</span
+      >{/if}
     {#if key === "REQUIRED_CHANNEL_ID"}
       <RequiredChannelDiagnostic
         {at}

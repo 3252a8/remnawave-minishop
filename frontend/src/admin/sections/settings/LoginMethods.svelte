@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { ChevronDown, Fingerprint, Mail } from "$components/ui/icons.js";
+  import { ChevronDown } from "$components/ui/icons.js";
   import { Switch } from "$components/ui/primitives.js";
-  import ProviderLogo from "../../../webapp/auth/ProviderLogo.svelte";
-  import type { AdminSettingField } from "$lib/admin/settingsSections";
-  import { loginMethods, type LoginMethodId } from "$lib/admin/settingsLogin";
+  import { loginMethods, missingLogin, type LoginMethod } from "$lib/admin/settingsLogin";
   import type { PlacedSetting } from "$lib/admin/settingsLayout";
+  import LoginMethodIcon from "./LoginMethodIcon.svelte";
   import LoginMethodHints from "./LoginMethodHints.svelte";
   import LoginProviderHelp from "./LoginProviderHelp.svelte";
   import SettingsCard from "./SettingsCard.svelte";
@@ -19,49 +18,59 @@
   const at = $derived(tools.at);
   const methods = $derived(loginMethods(placed));
 
-  function state(toggle: AdminSettingField, fields: readonly AdminSettingField[]): string {
-    if (!tools.value(toggle)) return at("disabled", {}, "Disabled");
-    const advised = fields.some(
+  function state(method: LoginMethod): { text: string; warning?: boolean } {
+    const missing = missingLogin(method, tools);
+    if (missing) return { text: at(missing), warning: missing !== "disabled" };
+    const advised = method.fields.some(
       (field) => field.key.endsWith("_LOGIN_RECOMMENDED") && tools.value(field)
     );
-    return advised ? at("settings_login_advised") : at("enabled", {}, "Enabled");
+    return { text: advised ? at("settings_login_advised") : at("enabled", {}, "Enabled") };
   }
-  const helped = (id: LoginMethodId) =>
+  const helped = ({ id }: LoginMethod) =>
     id === "google" || id === "yandex" || id === "discord" || id === "passkey" ? id : null;
 </script>
+
+{#snippet line(method: LoginMethod)}
+  {const { text, warning } = $derived(state(method))}
+  <span class="login-method-mark"><LoginMethodIcon id={method.id} size={20} /></span>
+  <span class="login-method-name"
+    ><strong>{at(`settings_subsection_${method.id}`, {}, method.id)}</strong><small
+      class={{ "is-warning": warning }}>{text}</small
+    >{#if page.showKeys}<span class="setting-line-key"
+        ><code>{method.toggle.key}</code> · {tools.source(method.toggle)}</span
+      >{/if}</span
+  >
+{/snippet}
 
 <LoginMethodHints {at} configuredValue={tools.configured} onOpenSettingsPath={page.openPath} />
 <section class="settings-card login-methods">
   {#each methods as method (method.id)}
     {const block = $derived(`method-${method.id}`)}
-    {const open = $derived(page.isOpen(block))}
-    {const name = $derived(at(`settings_subsection_${method.id}`, {}, method.id))}
-    {const provider = $derived(helped(method.id))}
+    {const provider = $derived(helped(method))}
+    {const more = $derived(Boolean(provider || method.fields.length || method.rare.length))}
+    {const open = $derived(more && page.isOpen(block))}
     <div class="login-method" data-login-method={method.id}>
       <div
         class="login-method-head"
         data-settings-anchor={settingsFieldAnchorKey(method.toggle.key)}
       >
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={open ? `settings-${block}` : undefined}
-          data-settings-block={block}
-          onclick={() => page.toggle(block)}
-        >
-          <span class="login-method-mark"
-            >{#if method.id === "email"}<Mail
-                size={20}
-              />{:else if method.id === "passkey"}<Fingerprint size={20} />{:else}<ProviderLogo
-                provider={method.id}
-                size={20}
-              />{/if}</span
+        {#if more}
+          <button
+            type="button"
+            class="login-method-line"
+            aria-expanded={open}
+            aria-controls={open ? `settings-${block}` : undefined}
+            data-settings-block={block}
+            onclick={() => page.toggle(block)}
           >
-          <span class="login-method-name"
-            ><strong>{name}</strong><small>{state(method.toggle, method.fields)}</small></span
-          >
-          <ChevronDown size={18} aria-hidden="true" />
-        </button>
+            {@render line(method)}
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
+        {:else}
+          <div class="login-method-line" data-settings-block={block} tabindex="-1">
+            {@render line(method)}
+          </div>
+        {/if}
         <Switch.Root
           class="admin-switch-root"
           aria-label={tools.label(method.toggle)}
@@ -90,7 +99,7 @@
     gap: 16px;
     padding: 8px 18px;
   }
-  .login-method-head button {
+  .login-method-line {
     display: grid;
     grid-template-columns: 38px minmax(0, 1fr) 18px;
     flex: 1;
@@ -105,17 +114,19 @@
     color: var(--admin-text);
     font: inherit;
     text-align: left;
+  }
+  button.login-method-line {
     cursor: pointer;
   }
-  .login-method-head button:focus-visible {
+  .login-method-line:focus-visible {
     outline: 2px solid var(--admin-ring, var(--accent));
     outline-offset: 3px;
   }
-  .login-method-head button > :global(svg) {
+  .login-method-line > :global(svg) {
     color: var(--admin-muted);
     transition: transform 160ms ease;
   }
-  .login-method-head button[aria-expanded="true"] > :global(svg) {
+  .login-method-line[aria-expanded="true"] > :global(svg) {
     transform: rotate(180deg);
   }
   .login-method-mark {
@@ -138,6 +149,9 @@
     color: var(--admin-muted);
     font-size: 12px;
   }
+  .login-method-name small.is-warning {
+    color: var(--warning-text);
+  }
   .login-method-body {
     border-top: 1px solid var(--admin-border);
     background: color-mix(in srgb, var(--admin-bg) 45%, transparent);
@@ -149,7 +163,7 @@
     background: transparent;
   }
   @media (prefers-reduced-motion: reduce) {
-    .login-method-head button > :global(svg) {
+    .login-method-line > :global(svg) {
       transition: none;
     }
   }

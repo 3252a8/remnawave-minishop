@@ -8634,6 +8634,18 @@ export interface components {
        */
       description: string | null;
       /**
+       * Env Has Value
+       * @description The same for a secret: whether the environment has one.
+       * @default null
+       */
+      env_has_value: boolean | null;
+      /**
+       * Env Value
+       * @description What the reset of a value saved in the panel returns to.
+       * @default null
+       */
+      env_value: unknown;
+      /**
        * Has Value
        * @default null
        */
@@ -8658,6 +8670,12 @@ export interface components {
        * @default null
        */
       i18n_subsection_key: string | null;
+      /**
+       * Inactive
+       * @description The server does not follow this switch: .env forbids it.
+       * @default null
+       */
+      inactive: boolean | null;
       /** Key */
       key: string;
       /** Label */
@@ -14894,6 +14912,12 @@ export interface components {
        * @default ru
        */
       language: string;
+      /**
+       * Menu Buttons Json
+       * @description The shop's own buttons as they are being edited; the saved ones without it.
+       * @default null
+       */
+      menu_buttons_json: string | null;
       /**
        * Scenario
        * @default new

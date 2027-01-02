@@ -3,6 +3,8 @@ import json
 import pytest
 
 from config.menu_buttons import (
+    MAX_MENU_BUTTONS,
+    draft_menu_buttons,
     localized_menu_button_label,
     normalize_menu_buttons_json,
     parse_menu_buttons,
@@ -178,3 +180,23 @@ def test_legacy_webapp_visibility_populates_both_new_surfaces() -> None:
     assert button.show_in_browser is False
     assert "show_in_webapp" not in json.loads(normalized)[0]
     assert [item["id"] for item in public_menu_buttons(payload, "en")] == ["devices"]
+
+
+def test_draft_keeps_only_the_buttons_that_are_ready() -> None:
+    ready, unfinished, repeated = _payload()[0], {"id": "new", "kind": "external"}, _payload()[0]
+    repeated["labels"] = {"en": "Another"}
+    buttons = draft_menu_buttons(json.dumps([unfinished, ready, "junk", None, repeated]))
+
+    assert [button.id for button in buttons] == ["support"]
+    assert buttons[0].labels["en"] == "Support"
+    many = [{**ready, "id": f"button_{index}"} for index in range(MAX_MENU_BUTTONS + 3)]
+    assert len(draft_menu_buttons(json.dumps(many))) == MAX_MENU_BUTTONS
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["", "  ", "{oops", '{"id": "x"}', "null", "[" * 100_000],
+    ids=["empty", "blank", "broken", "object", "null", "too-deep"],
+)
+def test_draft_that_is_not_a_list_has_no_buttons(raw: str) -> None:
+    assert draft_menu_buttons(raw) == []

@@ -58,6 +58,7 @@ export {
   Laptop,
   LayoutDashboard,
   LifeBuoy,
+  List,
   Link2,
   Lock,
   LockKeyhole,

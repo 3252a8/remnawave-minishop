@@ -8,6 +8,7 @@ THEME_HOME_STEP = APPEARANCE / "theme/ThemeHomeStep.svelte"
 CHECKOUT_CLASSIC_SCREEN = APPEARANCE / "checkout/CheckoutClassicScreen.svelte"
 CHECKOUT_STORE_SETTINGS = REPO_ROOT / "frontend/src/lib/admin/checkoutStoreSettings.svelte.ts"
 MOCK_ADMIN_FALLBACK = REPO_ROOT / "frontend/src/lib/webapp/mockApi/adminFallback.ts"
+SETTINGS_SECTIONS = REPO_ROOT / "frontend/src/lib/admin/settingsSections.ts"
 SETTINGS_MANIFEST = REPO_ROOT / "backend/bot/app/web/admin_settings_manifest_fields.py"
 
 
@@ -51,14 +52,15 @@ def test_appearance_has_one_place_for_each_setting():
         assert gone not in section
     manifest = SETTINGS_MANIFEST.read_text(encoding="utf-8")
     general = (APPEARANCE / "AppearanceGeneral.svelte").read_text(encoding="utf-8")
-    for key in (
-        "WEBAPP_USER_THEME_MODE_ENABLED",
-        "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",
-        "WEBAPP_COMPACT_LOGIN_ENABLED",
-    ):
+    for key in ("WEBAPP_USER_THEME_MODE_ENABLED", "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED"):
         block = manifest[manifest.index(f'"{key}"') :]
         assert '"appearance"' in block[: block.index("),")]
         assert f'key: "{key}"' in general
+    # The look of the sign-in buttons is set up with the sign-in methods themselves.
+    assert "WEBAPP_COMPACT_LOGIN_ENABLED" not in general
+    assert 'WEBAPP_COMPACT_LOGIN_ENABLED: "login_methods"' in SETTINGS_SECTIONS.read_text(
+        encoding="utf-8"
+    )
     # What a theme decides is not repeated there.
     for key in ("WEBAPP_COMPACT_HOME_ENABLED", "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE"):
         assert key not in general

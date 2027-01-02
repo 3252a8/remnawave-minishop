@@ -20,13 +20,26 @@ function demoSettingsValuesByKey(): Map<string, DemoSettingsField> {
   return map;
 }
 
+const isWideLogin = (provider: string): boolean =>
+  Array.isArray(DEV_MOCK.config.wideAuthProviders) &&
+  DEV_MOCK.config.wideAuthProviders.includes(provider);
+
+/** What the demo's own app is set up with. Of a secret only that it is set is told. */
 function demoRuntimeSettingValue(key: string): unknown {
   const values: DemoRecord = {
     WEBAPP_ADMIN_ON_START: DEV_MOCK.data.settings.admin_on_start !== false,
     TELEGRAM_LOGIN_ENABLED: true,
     TELEGRAM_OAUTH_CLIENT_ID: 123456789,
     EMAIL_LOGIN_ENABLED: true,
+    EMAIL_LOGIN_WIDE_BUTTON: isWideLogin("email"),
+    SMTP_HOST: "smtp.example.com",
+    SMTP_PORT: 587,
+    SMTP_USERNAME: "shop@example.com",
+    SMTP_PASSWORD: "set",
+    SMTP_FROM_EMAIL: "shop@example.com",
     GOOGLE_OIDC_ENABLED: true,
+    GOOGLE_OIDC_CLIENT_ID: "demo.apps.googleusercontent.com",
+    GOOGLE_OIDC_CLIENT_SECRET: "set",
     WEBAPP_SESSION_TTL_SECONDS: 30 * 86400,
     LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION: true,
     USER_BALANCE_ENABLED: Boolean(DEV_MOCK.data.settings.user_balance_enabled),
@@ -133,7 +146,8 @@ export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
         if (field.secret && "has_value" in demoField) field.has_value = demoField.has_value;
       } else {
         const runtimeValue = demoRuntimeSettingValue(field.key);
-        if (typeof runtimeValue !== "undefined") field.value = runtimeValue;
+        if (field.secret && runtimeValue) field.has_value = true;
+        else if (typeof runtimeValue !== "undefined") field.value = runtimeValue;
       }
       if (field.money_minor) field.currency = currentDemoBalance().currency;
       if (field.key === "PAYMENT_METHODS_DISPLAY_MODE") {
@@ -149,6 +163,9 @@ export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
           field.overridden = true;
         }
       }
+      // The demo has no `.env`: a reset returns to the default.
+      if (field.overridden && field.secret) field.env_has_value = false;
+      else if (field.overridden) field.env_value = field.default ?? "";
     }
   }
   describeDemoPaymentOrder(sections);

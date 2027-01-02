@@ -6,6 +6,10 @@
  * scheme and the screen to show. The app draws the draft as `?theme_preview` draws
  * a stored one (`themeView.ts`), so nothing is saved and nothing reloads. Messages of
  * another origin or of another window than the parent are ignored.
+ *
+ * The settings show a customer's screens the same way: the cabinet with the shop's own menu
+ * buttons, and the sign-in screen (`?preview=login`), where nobody is signed in and nothing is
+ * loaded. Nothing can be pressed in either.
  */
 import { ROLES_RULE } from "../theme/roles";
 import { untrack } from "svelte";
@@ -14,6 +18,8 @@ import type { CheckoutPreviewTariffs } from "$lib/checkout/previewTariffs";
 import { shellState } from "./shellState.svelte";
 import { PREVIEW_CUSTOMER_STATES, type PreviewCustomerState } from "./previewCustomer";
 import { ownLogo, shopLogo } from "./shopLogo.svelte";
+import { THEME_PREFERENCE_DEFAULT } from "./themePreference";
+import type { MenuButtonView } from "./types";
 
 export const BUILDER_PREVIEW_MESSAGE = "minishop:builder-preview";
 export const BUILDER_PREVIEW_READY = "minishop:builder-preview-ready";
@@ -34,6 +40,23 @@ export type BuilderPreviewCheckout = {
   description?: string;
   language?: string;
 };
+/**
+ * What the settings beside the preview say of the sign-in screen, in the words of the page's
+ * config: the frame has the one it was opened with.
+ */
+export type BuilderPreviewLogin = {
+  title: string;
+  authProviders: string[];
+  emailAuthEnabled: boolean;
+  compactLoginEnabled: boolean;
+  wideAuthProviders: string[];
+  registrationInviteOnlyEnabled: boolean;
+  maintenanceModeEnabled: boolean;
+  /** The shop closes itself when the panel of Remnawave does not answer. */
+  maintenanceAutoEnabled: boolean;
+  primaryColor: string;
+  telegramOAuthClientId: number;
+};
 export type BuilderPreviewMessage = {
   type: typeof BUILDER_PREVIEW_MESSAGE;
   key: string;
@@ -41,7 +64,8 @@ export type BuilderPreviewMessage = {
   css: string;
   /** The sheet a theme of the older format brought (`migrated.css`), in core.base. */
   base_css?: string;
-  variant: "dark" | "light";
+  /** "" — as the shop's theme opens for a customer who has chosen nothing. */
+  variant: "dark" | "light" | "";
   screen: BuilderPreviewScreen;
   checkout?: BuilderPreviewCheckout | null;
   /** The sheet or the round button's fan shown open («Open the menu» of the editor). */
@@ -64,6 +88,10 @@ export type BuilderPreviewMessage = {
   customer?: PreviewCustomerState | null;
   /** The shop's logo now: the frame was opened with the one before. */
   logo?: string;
+  /** The sign-in screen of `?preview=login`. */
+  login?: BuilderPreviewLogin | null;
+  /** The shop's own buttons as they are being edited: `previewMenu`. */
+  menu_buttons?: MenuButtonView[] | null;
 };
 
 /**
@@ -108,6 +136,9 @@ export const previewFocus = $state<{ block: string; names: Record<string, string
   block: "",
   names: {},
 });
+
+/** The shop's own buttons the cabinet draws instead of the saved ones; null for those. */
+export const previewMenu = $state<{ buttons: MenuButtonView[] | null }>({ buttons: null });
 
 /** The cabinet is the editor's preview: a block of data the shop has none of is an example. */
 export const previewing = $state({ on: false });
@@ -166,7 +197,72 @@ function applyCss(css: string, id = STYLE_ID, layer = "theme.custom"): void {
 const PHONE_SCROLL_RULE =
   "@media (max-width: 1023.98px) { * { scrollbar-width: none; } *::-webkit-scrollbar { display: none; } }";
 
-export function createBuilderPreview(enabled: boolean) {
+/** What the address asks for: the cabinet, the sign-in screen or no preview at all. */
+export function builderPreviewKind(asked: string | null): "builder" | "login" | "" {
+  const framed = typeof window !== "undefined" && window.parent !== window;
+  return framed && (asked === "builder" || asked === "login") ? asked : "";
+}
+
+type LoginConfig = {
+  maintenanceModeEnabled?: unknown;
+  primaryColor?: unknown;
+  themesCatalog?: unknown;
+};
+
+/**
+ * The catalogue as the server gives it with another main colour of the shop: it goes to the
+ * themes that have no accent of their own.
+ */
+function recolored(catalog: unknown, from: unknown, to: string): unknown {
+  const themes = (catalog as { themes?: Record<string, unknown>[] } | null)?.themes;
+  const old = String(from || "#00fe7a").toLowerCase();
+  if (!to || old === to.toLowerCase() || !Array.isArray(themes)) return catalog;
+  return {
+    ...(catalog as object),
+    themes: themes.map((theme) => {
+      const tokens = theme.tokens as Record<string, unknown> | undefined;
+      return theme.use_primary_accent !== false &&
+        String(tokens?.accent || "").toLowerCase() === old
+        ? { ...theme, tokens: { ...tokens, accent: to } }
+        : theme;
+    }),
+  };
+}
+
+/** The page's config with the sign-in screen of the settings in it. */
+export function withPreviewLogin<T extends LoginConfig>(
+  config: T,
+  login: BuilderPreviewLogin | null
+): T {
+  if (!login) return config;
+  const { maintenanceAutoEnabled, primaryColor, ...shown } = login;
+  return {
+    ...config,
+    ...shown,
+    primaryColor: primaryColor || config.primaryColor,
+    themesCatalog: recolored(config.themesCatalog, config.primaryColor, primaryColor),
+    // The shop may have closed itself: the page's config knows, the settings do not.
+    maintenanceModeEnabled:
+      login.maintenanceModeEnabled ||
+      (maintenanceAutoEnabled && config.maintenanceModeEnabled === true),
+    devMode: false,
+  };
+}
+
+/** The frame only shows: no press, no typing and no focus, the page scrolls all the same. */
+function onlyShow(on: boolean): void {
+  document.body.inert = on;
+}
+/** A click moves the focus into the frame: Escape still closes the window around it. */
+function passEscape(event: KeyboardEvent): void {
+  const frame = window.frameElement;
+  if (event.key !== "Escape" || !document.body.inert || !frame) return;
+  frame.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+  );
+}
+
+export function createBuilderPreview(kind: "builder" | "login" | "") {
   let current = $state.raw<BuilderPreviewMessage | null>(null);
   /**
    * The editor's screen last shown. The editor's section shows its screen when it opens
@@ -193,7 +289,7 @@ export function createBuilderPreview(enabled: boolean) {
     if (screen === "support") leaveSupportView();
     showScreen(screen);
   }
-  if (enabled && typeof window !== "undefined" && window.parent !== window) {
+  if (kind) {
     // A click into the frame gives its window focus. For the cabinet a focus is a return
     // to the app: the account data, the gifts, the tickets are loaded anew
     // (resumeLifecycle.ts, GiftFeature.svelte, ...), the screens redrawn as they come.
@@ -203,6 +299,8 @@ export function createBuilderPreview(enabled: boolean) {
       capture: true,
     });
     previewing.on = true;
+    onlyShow(kind === "login");
+    window.addEventListener("keydown", passEscape);
     // A phone draws its scrollbar over the page and only while it moves; a computer's takes
     // 15 px of the drawn phone's width and stands out of its round corner.
     const bars = document.createElement("style");
@@ -223,7 +321,13 @@ export function createBuilderPreview(enabled: boolean) {
       current = event.data;
       applyCss(event.data.css);
       applyCss(event.data.base_css || "", BASE_STYLE_ID, "core.base");
-      shellState.themePreference = event.data.variant === "light" ? "light" : "dark";
+      shellState.themePreference =
+        event.data.variant === "" || kind === "login"
+          ? THEME_PREFERENCE_DEFAULT
+          : event.data.variant === "light"
+            ? "light"
+            : "dark";
+      if (kind === "login") shellState.mode = shellState.screen = "login";
       followEditor(event.data.screen);
       shopLogo.url = ownLogo(event.data.logo);
       previewNav.open = event.data.nav_open === true;
@@ -232,6 +336,9 @@ export function createBuilderPreview(enabled: boolean) {
       previewExamples.on = event.data.examples === true;
       previewFocus.block = String(event.data.block?.type ?? "");
       previewFocus.names = event.data.block?.names ?? {};
+      previewMenu.buttons = Array.isArray(event.data.menu_buttons) ? event.data.menu_buttons : null;
+      // The cabinet beside the settings is the admin's own: «Sign out» there would be real.
+      onlyShow(kind === "login" || previewMenu.buttons !== null);
       const customer = customerOf(event.data.customer);
       if (customer !== previewCustomer.state) {
         previewCustomer.state = customer;
@@ -247,6 +354,10 @@ export function createBuilderPreview(enabled: boolean) {
     /** The scheme being edited: the preview draws the theme in it. */
     get variant(): "dark" | "light" | "" {
       return current?.variant || "";
+    },
+    /** The sign-in screen's part of the config: `withPreviewLogin`. */
+    get login(): BuilderPreviewLogin | null {
+      return (kind === "login" && current?.login) || null;
     },
     /** The purchase window to draw over the app, if the editor sends one. */
     get checkout(): BuilderPreviewCheckout | null {

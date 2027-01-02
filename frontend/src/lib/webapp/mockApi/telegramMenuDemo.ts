@@ -1,6 +1,6 @@
 import en from "../../../../../locales/en.json";
 import ru from "../../../../../locales/ru.json";
-import { parseMenuButtonDrafts } from "../../admin/menuButtons";
+import { menuButtonReady, parseMenuButtonDrafts } from "../../admin/menuButtons";
 import type {
   ButtonStyle,
   EmojiCapabilities,
@@ -56,7 +56,12 @@ function library(): EmojiLibrary {
     sets: packs.map((name) => ({ name, title: name, count: 84, state: "ready" })),
   };
 }
-function customButtons() {
+/** As the server does with a draft: a button that is not ready yet is left out. */
+function readyButtons(draft: string) {
+  return parseMenuButtonDrafts(draft).buttons.filter(menuButtonReady);
+}
+function customButtons(draft?: string) {
+  if (draft !== undefined) return readyButtons(draft);
   const override = demoSettingsChanges.get("MENU_BUTTONS_JSON");
   const field = DATASET.settingsSections
     ?.flatMap((section) => section.fields || [])
@@ -85,7 +90,7 @@ const registry = [
   ["user_agreement", "admin_telegram_menu_button_user_agreement", "", ["information"]],
 ] satisfies [string, string, string, string[]][];
 
-function configuration(language = "ru"): MenuConfiguration {
+function configuration(language = "ru", own = customButtons()): MenuConfiguration {
   return {
     appearance: structuredClone(appearance),
     revision: String(menuRevision),
@@ -102,10 +107,12 @@ function configuration(language = "ru"): MenuConfiguration {
         screens,
         label: translate(language, label_key),
       })),
-      ...customButtons().map((button) => ({
+      ...own.map((button) => ({
         id: `custom:${button.id}`,
         label_key: "",
-        label: button.labels[language] || button.labels.en || button.id,
+        label: [button.telegram_emoji, button.labels[language] || button.labels.en || button.id]
+          .filter(Boolean)
+          .join(" "),
         emoji_fallback: button.telegram_emoji,
         screens: button.show_in_bot ? ["main"] : [],
       })),
@@ -116,9 +123,10 @@ function preview(
   draft: MenuAppearance,
   screen: MenuScreen,
   language: string,
-  scenario: MenuScenario
+  scenario: MenuScenario,
+  own: ReturnType<typeof customButtons>
 ): MenuPreview {
-  const buttons = configuration(language).buttons.filter((button) =>
+  const buttons = configuration(language, own).buttons.filter((button) =>
     button.screens.includes(screen)
   );
   const hidden: MenuPreview["hidden"] = [];
@@ -141,7 +149,7 @@ function preview(
     const value = draft.buttons[button.id];
     const mode = value?.icon_mode || (value?.icon_custom_emoji_id ? "custom" : "inherit");
     const iconId = mode === "custom" ? value?.icon_custom_emoji_id || null : null;
-    const custom = customButtons().find((item) => `custom:${item.id}` === button.id);
+    const custom = own.find((item) => `custom:${item.id}` === button.id);
     const label = button.label || button.id;
     const decorated =
       button.emoji_fallback && label.startsWith(button.emoji_fallback)
@@ -316,7 +324,13 @@ export function telegramMenuDemoResponse(path: string, options: RequestInit): un
       payload.scenario === "active" || payload.scenario === "trial_unavailable"
         ? payload.scenario
         : "new";
-    return { ok: true, ...preview(draft, screen, String(payload.language || "ru"), scenario) };
+    const own = customButtons(
+      typeof payload.menu_buttons_json === "string" ? payload.menu_buttons_json : undefined
+    );
+    return {
+      ok: true,
+      ...preview(draft, screen, String(payload.language || "ru"), scenario, own),
+    };
   }
   if (
     route === "/admin/telegram-emoji/library" ||

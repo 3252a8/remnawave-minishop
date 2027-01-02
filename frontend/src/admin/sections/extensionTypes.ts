@@ -79,6 +79,13 @@ export interface AdminSectionDescriptor extends FeatureBoundDescriptor {
   id: string;
   /** Keep a legacy deep link without a second sidebar destination. */
   hideInNavigation?: boolean;
+  /**
+   * The group of the settings menu the section stands in (`SETTINGS_SCREEN_GROUPS`): it keeps
+   * its page and its address, and leaves the main menu.
+   */
+  settingsGroup?: string;
+  /** The section is a part of a settings screen: its address opens that place. */
+  settingsPath?: readonly string[];
   group: string;
   order: number;
   i18nKey: string;

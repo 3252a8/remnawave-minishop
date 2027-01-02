@@ -46,16 +46,6 @@
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--admin-surface-2));
 }
-.partner-settings-footnote {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 13px 14px;
-  border: 1px dashed var(--admin-border);
-  border-radius: 10px;
-  color: var(--admin-muted);
-}
 .partner-method-add {
   display: flex;
   gap: 6px;
@@ -297,14 +287,6 @@
   .partner-method-add,
   .partner-method-add .admin-btn {
     width: 100%;
-  }
-  .partner-settings-footnote {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .partner-settings-footnote .admin-btn {
-    width: 100%;
-    justify-content: center;
   }
 }
 

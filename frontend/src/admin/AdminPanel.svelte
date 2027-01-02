@@ -1,6 +1,7 @@
 ﻿<script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { Tooltip } from "$components/ui/primitives.js";
+  import { searchWithoutExtensionTab } from "$lib/extensions/composition";
 
   import AdminPanelLayout from "./AdminPanelLayout.svelte";
   import { adminExtensionRevision } from "./sections/extensionRegistry";
@@ -14,6 +15,7 @@
   } from "./sections/registry";
   import { createAdminSectionComponentLoader, type DynamicComponent } from "./adminLazyComponents";
   import { createAdminStores, type AdminApi } from "./adminStores";
+  import { settingsMenu, standsInSettings } from "./settingsMenu";
   import { setAdminToast } from "./adminToast";
   import {
     fmtDate,
@@ -189,13 +191,15 @@
       (section) => !section.hideInNavigation && isAdminSectionVisible(section, featureSet)
     );
   });
+  const mainSections = $derived(visibleSections.filter((section) => !standsInSettings(section)));
+  const settingsMenuGroups = $derived(settingsMenu(at, visibleSections));
   const NAV_GROUPS: NavGroup[] = $derived.by(() => {
     void $adminExtensionRevision;
     return ADMIN_SECTION_GROUPS.map((group) => ({
       id: group.id,
       order: group.order,
       label: at(group.i18nKey, {}, group.fallbackLabel),
-      items: visibleSections
+      items: mainSections
         .filter((section) => section.group === group.id)
         .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
         .map((section) => ({
@@ -228,7 +232,13 @@
   // pending state. Only slugs unknown to the registry fall back to the
   // dashboard.
   const normalizeSection = (value: unknown): AdminSectionId =>
-    resolveAdminSectionId(value) || "stats";
+    settingsPlaceOf(value) ? "settings" : resolveAdminSectionId(value) || "stats";
+  /** Where the address of a section leads that has become a part of a settings screen. */
+  function settingsPlaceOf(value: unknown): SettingsPath | undefined {
+    const id = resolveAdminSectionId(value);
+    const place = ADMIN_SECTIONS.find((section) => section.id === id)?.settingsPath;
+    return place && [...place];
+  }
   const settingsPathKey = (path: unknown): string => (Array.isArray(path) ? path : []).join("/");
 
   function initialActiveSection(): AdminSectionId {
@@ -236,6 +246,8 @@
   }
 
   function initialSettingsPathValue(): SettingsPath {
+    const place = settingsPlaceOf(initialSection);
+    if (place) return place;
     return Array.isArray(initialSettingsPath) ? initialSettingsPath : [];
   }
 
@@ -269,9 +281,10 @@
   });
 
   $effect(() => {
-    const nextInitialSettingsPathKey = settingsPathKey(initialSettingsPath);
+    const nextInitialSettingsPath = initialSettingsPathValue();
+    const nextInitialSettingsPathKey = settingsPathKey(nextInitialSettingsPath);
     if (nextInitialSettingsPathKey !== lastInitialSettingsPathKey) {
-      settingsPath = Array.isArray(initialSettingsPath) ? initialSettingsPath : [];
+      settingsPath = nextInitialSettingsPath;
       lastInitialSettingsPathKey = nextInitialSettingsPathKey;
     }
   });
@@ -370,6 +383,11 @@
   });
 
   function setActive(id: string): void {
+    const place = settingsPlaceOf(id);
+    if (place) {
+      openSettingsPath(place);
+      return;
+    }
     const next = normalizeSection(id);
     sidebarOpen = false;
     if (active === next && !usersStore.openedUser) {
@@ -510,7 +528,7 @@
     if (typeof window !== "undefined" && window.location.protocol !== "file:") {
       const pathSuffix = nextPath.length ? `/${nextPath.map(encodeURIComponent).join("/")}` : "";
       const targetPath = withRoutePrefix(`/admin/settings${pathSuffix}`, routePrefix);
-      const nextUrl = `${targetPath}${window.location.search}${window.location.hash}`;
+      const nextUrl = `${targetPath}${searchWithoutExtensionTab()}${window.location.hash}`;
       if (
         `${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl
       ) {
@@ -560,15 +578,19 @@
     dismissUpdater();
   }
 
-  function readSectionFromPath(): AdminSectionId {
+  function readSectionSlug(): string {
     if (typeof window === "undefined") return "stats";
     const match = currentRoutePathname().match(/^\/admin\/([a-z0-9_-]+)(?:\/.*)?$/i);
-    return normalizeSection(match ? match[1].toLowerCase() : "stats");
+    return match ? match[1].toLowerCase() : "stats";
+  }
+
+  function readSectionFromPath(): AdminSectionId {
+    return normalizeSection(readSectionSlug());
   }
 
   function readSettingsPathFromPath(): SettingsPath {
     if (typeof window === "undefined") return [];
-    return adminSettingsPathFromPath(currentRoutePathname());
+    return settingsPlaceOf(readSectionSlug()) ?? adminSettingsPathFromPath(currentRoutePathname());
   }
 
   function readUserIdFromPath(): number | string | null {
@@ -950,6 +972,7 @@
     {promosStore}
     {resolvedAvatarUrl}
     {routePrefix}
+    settingsMenu={settingsMenuGroups}
     {settingsPath}
     {settingsSaving}
     {settingsStore}

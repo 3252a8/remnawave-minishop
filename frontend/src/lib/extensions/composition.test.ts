@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { composeUi, matchesDeviceType, selectExtensionTab } from "./composition";
+import {
+  composeUi,
+  matchesDeviceType,
+  searchWithoutExtensionTab,
+  selectExtensionTab,
+} from "./composition";
 
 describe("UI composition v1", () => {
   it("resolves device replacements independently for each device type", () => {
@@ -60,5 +65,12 @@ describe("UI composition v1", () => {
       selectExtensionTab([{ id: "one:resources" }], "?filter=open&extensionTab=one%3Aresources")
     ).toBe("one:resources");
     expect(selectExtensionTab([], "?extensionTab=one%3Aresources")).toBe("");
+  });
+
+  it("leaves the tab of a plugin behind with its page", () => {
+    expect(searchWithoutExtensionTab("?theme_preview=dark&extensionTab=one%3Aresources")).toBe(
+      "?theme_preview=dark"
+    );
+    expect(searchWithoutExtensionTab("?extensionTab=one%3Aresources")).toBe("");
   });
 });

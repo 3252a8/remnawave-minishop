@@ -1,40 +1,24 @@
 import {
   findSettingsSubsection,
   groupSectionFields,
-  normalizeSettingsPath,
   resolveSettingsPath,
-  settingsPathMatches,
-  settingsPathToken,
   type AdminSettingField,
   type AdminSettingsSection,
 } from "./settingsSections";
+import { normalizeSettingsPath, settingsPathMatches, settingsPathToken } from "./settingsPath";
+import {
+  SETTINGS_SCREEN_TABS,
+  settingsProgram,
+  settingsScreenSpot,
+  type SettingsScreenId,
+  type SettingsSpot,
+} from "./settingsScreens";
 
 /**
  * Where each setting stands on the Settings page. The server groups the manifest by the
  * module that reads a setting; the page groups it by what the owner sets up. A setting
  * nobody placed stays on the screen of its server section, so a new one is never lost.
  */
-export const SETTINGS_SCREEN_GROUPS = [
-  { id: "shop", screens: ["general", "payments", "login-methods", "connection"] },
-  { id: "customers", screens: ["notifications", "support", "programs"] },
-  { id: "telegram", screens: ["bot", "menu-buttons", "journal"] },
-  { id: "server", screens: ["remnawave", "email", "operation", "protection", "access", "data"] },
-] as const;
-
-export type SettingsScreenId = (typeof SETTINGS_SCREEN_GROUPS)[number]["screens"][number];
-
-export const SETTINGS_SCREEN_IDS: readonly SettingsScreenId[] = SETTINGS_SCREEN_GROUPS.flatMap(
-  (group) => [...group.screens]
-);
-
-/** Tabs of a screen, the first one is open by default. */
-export const SETTINGS_SCREEN_TABS: Partial<Record<SettingsScreenId, readonly string[]>> = {
-  payments: ["providers", "order", "balance", "common"],
-  "login-methods": ["methods", "rewards", "registration"],
-  notifications: ["channels", "timing", "torrents"],
-  programs: ["referral", "partner"],
-};
-
 export type SettingsPlace = {
   screen: SettingsScreenId;
   tab?: string;
@@ -49,16 +33,16 @@ const SECTION_SCREENS: Record<string, SettingsScreenId> = {
   general: "general",
   appearance: "general",
   login_methods: "login-methods",
-  menu_buttons: "menu-buttons",
+  menu_buttons: "menu",
   remnawave: "remnawave",
   payments: "payments",
   notifications: "notifications",
-  email: "email",
+  email: "remnawave",
   support: "support",
   backups: "data",
   subscription_guides: "connection",
   devices: "connection",
-  system: "protection",
+  system: "access",
   migrations: "data",
 };
 
@@ -83,7 +67,7 @@ const CABINET = new Set([
   "WEBAPP_SESSION_TTL_SECONDS",
 ]);
 const PAYMENT_BLOCKS: Record<string, [tab: string, group: string]> = {
-  checkout: ["common", "checkout"],
+  checkout: ["balance", "checkout"],
   payment_button_order: ["order", "order"],
   balance: ["balance", "balance"],
   subscription_days: ["balance", "subscription-days"],
@@ -91,52 +75,59 @@ const PAYMENT_BLOCKS: Record<string, [tab: string, group: string]> = {
 
 function generalPlace(field: AdminSettingField): SettingsPlace {
   const { key } = field;
-  if (key.startsWith("MAINTENANCE_")) return place("operation", "maintenance");
-  if (key.startsWith("REQUIRED_CHANNEL")) return place("bot", "channel", key.includes("_TTL_"));
-  if (key.startsWith("TELEGRAM_CHAT_MENU")) return place("bot", "chat-button");
-  if (BOT_START.has(key)) return place("bot", "start");
-  if (key.startsWith("ADMIN_BROADCAST")) return place("bot", "broadcasts");
+  if (key.startsWith("MAINTENANCE_")) return place("general", "maintenance");
+  if (key.startsWith("REQUIRED_CHANNEL"))
+    return place("menu", "channel", key.includes("_TTL_"), "bot");
+  if (key.startsWith("TELEGRAM_CHAT_MENU")) return place("menu", "chat-button", false, "bot");
+  if (BOT_START.has(key)) return place("menu", "start", false, "bot");
+  if (key.startsWith("ADMIN_BROADCAST"))
+    return place("notifications", "channels", false, "clients");
   if (key === "USER_TRAFFIC_STRATEGY") return place("connection", "limits");
-  if (key === "REGISTRATION_INVITE_ONLY_ENABLED")
-    return place("login-methods", "registration", false, "registration");
+  if (key === "REGISTRATION_INVITE_ONLY_ENABLED") return place("login-methods", "registration");
   if (CABINET.has(key)) return place("general", "cabinet", key === "WEBAPP_PRIMARY_COLOR");
   return place("general", "shop");
 }
 
 function loginPlace(field: AdminSettingField): SettingsPlace {
-  if (field.key.startsWith("LINK_REWARD_"))
-    return place("login-methods", "rewards", false, "rewards");
+  // The compact look and what stays wide in it are one choice about one screen.
+  if (/^WEBAPP_COMPACT_LOGIN_ENABLED$|_LOGIN_WIDE_BUTTON$/.test(field.key))
+    return place("login-methods", "registration");
+  if (field.key.startsWith("LINK_REWARD_")) return place("login-methods", "rewards");
   const rare = /REQUEST_ACCESS|_TTL_|_ORIGINS|_RP_/.test(field.key);
-  return place("login-methods", `method-${field.subsection || "email"}`, rare, "methods");
+  return place("login-methods", `method-${field.subsection || "email"}`, rare);
 }
 
 function notificationPlace(field: AdminSettingField): SettingsPlace {
   const { key, subsection } = field;
   if (key.startsWith("LOG_")) {
-    return place("journal", "journal", key === "LOG_LEVEL" || key === "LOG_DEBUG_THREAD_ID");
+    const rare = key === "LOG_LEVEL" || key === "LOG_DEBUG_THREAD_ID";
+    return place("notifications", "journal", rare, "admins");
   }
-  if (subsection === "torrent_blocker")
-    return place("notifications", "torrents", false, "torrents");
-  if (key.startsWith("SUBSCRIPTION_NOTIFY_"))
-    return place("notifications", "timing", false, "timing");
-  return place("notifications", "channels", false, "channels");
+  const group =
+    subsection === "torrent_blocker"
+      ? "torrents"
+      : key.startsWith("SUBSCRIPTION_NOTIFY_")
+        ? "timing"
+        : "channels";
+  return place("notifications", group, false, "clients");
 }
 
 function systemPlace(field: AdminSettingField): SettingsPlace {
   const { key, subsection } = field;
+  const guard = (group: string, rare = false) => place("access", group, rare, "protection");
   if (subsection === "server_status")
-    return place("operation", "server-status", /_TTL_|_TIMEOUT_/.test(key));
+    return place("support", "server-status", /_TTL_|_TIMEOUT_/.test(key));
   if (subsection === "telegram_antiflood")
-    return place("protection", "antiflood", !/_ENABLED$|NON_PRIVATE/.test(key));
-  if (subsection === "email_anti_abuse") return place("protection", "disposable-email");
-  if (subsection === "account_cleanup") return place("protection", "account-cleanup");
-  if (key === "TELEMETRY_ENABLED") return place("data", "telemetry");
-  return place("protection", "other");
+    return guard("antiflood", !/_ENABLED$|NON_PRIVATE/.test(key));
+  if (subsection === "email_anti_abuse") return guard("disposable-email");
+  if (subsection === "account_cleanup") return guard("account-cleanup");
+  if (key === "TELEMETRY_ENABLED") return place("data", "telemetry", false, "schedule");
+  return guard("other");
 }
 
 function supportPlace(field: AdminSettingField): SettingsPlace {
-  if (/_ADMIN_/.test(field.key)) return place("support", "admin-notices");
-  return place("support", field.key === "SUPPORT_TICKETS_ENABLED" ? "tickets" : "ticket-limits");
+  if (/_ADMIN_/.test(field.key)) return place("notifications", "admin-notices", false, "admins");
+  return place("support", "tickets");
 }
 
 export function settingsPlace(sectionId: string, field: AdminSettingField): SettingsPlace {
@@ -148,10 +139,10 @@ export function settingsPlace(sectionId: string, field: AdminSettingField): Sett
     case "login_methods":
       return loginPlace(field);
     case "menu_buttons":
-      return place("menu-buttons", "menu-buttons");
+      return place("menu", "menu-buttons", false, "buttons");
     case "remnawave":
-      if (subsection === "subscription_grace") return place("remnawave", "grace");
-      if (key.includes("SQUAD")) return place("remnawave", "squads");
+      if (subsection === "subscription_grace") return place("connection", "grace");
+      if (key.includes("SQUAD")) return place("connection", "squads");
       return place("remnawave", "panel", /_TIMEOUT_|_COOKIE/.test(key));
     case "payments": {
       const block = PAYMENT_BLOCKS[subsection || ""];
@@ -161,23 +152,26 @@ export function settingsPlace(sectionId: string, field: AdminSettingField): Sett
     case "notifications":
       return notificationPlace(field);
     case "email":
-      if (subsection === "smtp") return place("email", "smtp", /_TIMEOUT|_PORTS/.test(key));
-      if (subsection === "email_security") return place("protection", "brute-force");
-      return place("login-methods", "method-email", true, "methods");
+      if (subsection === "smtp") return place("remnawave", "smtp", /_TIMEOUT|_PORTS/.test(key));
+      if (subsection === "email_security")
+        return place("access", "brute-force", false, "protection");
+      return place("login-methods", "method-email", true);
     case "support":
       return supportPlace(field);
     case "backups":
-      return place("data", "backups");
     case "migrations":
-      return place("data", "migrations");
+      return place("data", sectionId, false, "schedule");
     case "subscription_guides":
       return place("connection", "guides", /_PATH$|_JSON/.test(key));
     case "devices":
       return place("connection", "limits");
     case "system":
       return systemPlace(field);
-    default:
-      return place(SECTION_SCREENS[sectionId] || "data", "other");
+    default: {
+      // A section the page does not know keeps its settings: the last tab of its screen has them.
+      const screen = SECTION_SCREENS[sectionId] || "data";
+      return place(screen, "other", false, SETTINGS_SCREEN_TABS[screen]?.at(-1));
+    }
   }
 }
 
@@ -187,7 +181,11 @@ export function placeSettings(sections: readonly AdminSettingsSection[]): Placed
   );
 }
 
-/** The cards of a screen in the order their first settings come. */
+/** What an owner looks for first stands first; the rest keep the order of the manifest. */
+const CARD_ORDER = ["shop", "cabinet", "maintenance", "limits", "squads", "grace", "guides"];
+const cardRank = (group: string) => CARD_ORDER.indexOf(group) >>> 0;
+
+/** The cards of a screen, each with its settings in the order of the manifest. */
 export function settingsBlocks(
   placed: readonly PlacedSetting[],
   screen: SettingsScreenId,
@@ -203,25 +201,23 @@ export function settingsBlocks(
     if (!block) blocks.set(at.group, (block = { group: at.group, fields: [], rare: [] }));
     (at.rare ? block.rare : block.fields).push(field);
   }
-  return [...blocks.values()];
+  return [...blocks.values()].sort((a, b) => cardRank(a.group) - cardRank(b.group));
 }
 
-export type SettingsTarget = {
-  screen: SettingsScreenId;
-  tab?: string;
+export type SettingsTarget = SettingsSpot & {
   /** A payment system opened in its own editor, and the step in it. */
   provider?: string;
   step?: string;
-  /** The card to scroll to: the old address named a group of a section. */
-  group?: string;
 };
 
 /** Blocks without settings of the manifest: accounts and tokens have contracts of their own. */
 const ACCESS_BLOCKS = ["administrators", "api_tokens"];
 
-function screenOf(token: string): SettingsScreenId | undefined {
-  return SETTINGS_SCREEN_IDS.find((id) => settingsPathMatches(token, id));
-}
+const spot = ({ screen, tab, group }: SettingsPlace): SettingsTarget => ({
+  screen,
+  ...(tab ? { tab } : {}),
+  group,
+});
 
 /**
  * Reads an address of the page. Links to the former sections (`/settings/system/server_status`,
@@ -232,15 +228,14 @@ export function resolveSettingsTarget(
   path: unknown,
   sections: AdminSettingsSection[]
 ): SettingsTarget | null {
-  const [first, second, third] = normalizeSettingsPath(path);
+  const segments = normalizeSettingsPath(path);
+  const [first, second, third] = segments;
   if (!first) return null;
-  const program = settingsPathToken(first) === "marketing" ? second : first;
-  for (const tab of ["referral", "partner"]) {
-    if (settingsPathMatches(program, tab)) return { screen: "programs", tab };
-  }
+  const program = settingsProgram(segments);
+  if (program) return { screen: "programs", tab: program };
   const access = ACCESS_BLOCKS.find((id) => settingsPathMatches(second, id));
   if (access && ["general", "access"].includes(settingsPathToken(first)))
-    return { screen: "access", group: access };
+    return { screen: "access", tab: "access", group: access };
 
   const section = sections.find((item) => settingsPathMatches(first, item.id));
   const group = section && second ? findSettingsSubsection(section, second) : undefined;
@@ -248,17 +243,23 @@ export function resolveSettingsTarget(
     const at = settingsPlace(section.id, group.fields[0]);
     if (at.screen === "payments" && at.tab === "providers")
       return { screen: "payments", tab: "providers", provider: group.id, step: third };
-    return { screen: at.screen, tab: at.tab, group: at.group };
+    return spot(at);
   }
-  const screen = screenOf(first);
-  if (screen) {
-    const tab = SETTINGS_SCREEN_TABS[screen]?.find((id) => settingsPathMatches(second, id));
-    return { screen, ...(tab ? { tab } : {}) };
+  const named = settingsScreenSpot(first);
+  if (named) {
+    const tab = SETTINGS_SCREEN_TABS[named.screen]?.find((id) => settingsPathMatches(second, id));
+    if (tab) return { screen: named.screen, tab };
+    // `/settings/support/server-status`: a card of the screen by its name.
+    const card =
+      second &&
+      placeSettings(sections).find(
+        ({ place: at }) => at.screen === named.screen && settingsPathMatches(second, at.group)
+      );
+    return card ? spot(card.place) : { ...named };
   }
   const legacy = resolveSettingsPath([first], sections)?.section;
   if (!legacy?.fields.length) return null;
-  const at = settingsPlace(legacy.id, legacy.fields[0]);
-  return { screen: at.screen, tab: at.tab, group: at.group };
+  return spot(settingsPlace(legacy.id, legacy.fields[0]));
 }
 
 export function settingsTargetRoute(target: SettingsTarget): string[] {

@@ -3,7 +3,7 @@
   import { ArrowRight, ShieldCheck, TriangleAlert } from "$components/ui/icons.js";
   import { Input } from "$components/ui/index.js";
   import { Switch } from "$components/ui/primitives.js";
-  import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
+  import { AdminBadge, AdminButton, AdminSettingCard } from "$components/patterns/admin/index.js";
   import type { Snippet } from "svelte";
   import { getSettingsStore } from "$lib/admin/context.js";
   import type { SettingField, SettingsSection } from "$lib/admin/stores/settingsStore.js";
@@ -366,523 +366,538 @@
 {/snippet}
 
 <div class="admin-settings-field-groups partner-settings-page">
-  <BalanceSettingsLink {at} destination="balance" {onOpenSettingsPath} />
-  <section class="admin-settings-field-group">
-    <header class="admin-settings-field-group-head">
-      <strong>{at("partner_settings_state_title", {}, "Program state")}</strong>
-      <small>
-        {at(
-          "partner_settings_state_hint",
-          {},
-          "Global switches stop new actions without hiding history or obligations."
-        )}
-      </small>
-    </header>
-    <div class="admin-settings-field-group-body">
-      {#snippet enabledControl()}
-        {@render switchControl(
-          config.enabled,
-          at("partner_settings_enabled", {}, "Partner program enabled"),
-          () => requestToggle("enabled")
-        )}
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_enabled", {}, "Partner program enabled"),
-        "PARTNER_PROGRAM_ENABLED",
-        enabledControl
-      )}
-
-      <div
-        data-settings-anchor="settings-field:PARTNER_AUTO_ENROLLMENT_ENABLED"
-        class="admin-setting"
-      >
-        <div class="admin-setting-meta">
-          <strong>
-            {at("partner_settings_auto_enrollment", {}, "Automatic enrollment for all users")}
-          </strong>
-          <code>PARTNER_AUTO_ENROLLMENT_ENABLED</code>
+  <div class="settings-columns">
+    <div class="settings-column">
+      <section class="admin-settings-field-group">
+        <header class="admin-settings-field-group-head">
+          <strong>{at("partner_settings_state_title", {}, "Program state")}</strong>
           <small>
             {at(
-              "partner_settings_auto_enrollment_hint",
+              "partner_settings_state_hint",
               {},
-              "Creates active profiles without applications. Paused and closed profiles keep their status."
+              "Global switches stop new actions without hiding history or obligations."
             )}
           </small>
-        </div>
-        <div class="admin-setting-control">
-          {@render switchControl(
-            config.autoEnrollment,
-            at("partner_settings_auto_enrollment", {}, "Automatic enrollment for all users"),
-            requestAutoEnrollment
+        </header>
+        <div class="admin-settings-field-group-body">
+          {#snippet enabledControl()}
+            {@render switchControl(
+              config.enabled,
+              at("partner_settings_enabled", {}, "Partner program enabled"),
+              () => requestToggle("enabled")
+            )}
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_enabled", {}, "Partner program enabled"),
+            "PARTNER_PROGRAM_ENABLED",
+            enabledControl
+          )}
+
+          <div
+            data-settings-anchor="settings-field:PARTNER_AUTO_ENROLLMENT_ENABLED"
+            class="admin-setting"
+          >
+            <div class="admin-setting-meta">
+              <strong>
+                {at("partner_settings_auto_enrollment", {}, "Automatic enrollment for all users")}
+              </strong>
+              <code>PARTNER_AUTO_ENROLLMENT_ENABLED</code>
+              <small>
+                {at(
+                  "partner_settings_auto_enrollment_hint",
+                  {},
+                  "Creates active profiles without applications. Paused and closed profiles keep their status."
+                )}
+              </small>
+            </div>
+            <div class="admin-setting-control">
+              {@render switchControl(
+                config.autoEnrollment,
+                at("partner_settings_auto_enrollment", {}, "Automatic enrollment for all users"),
+                requestAutoEnrollment
+              )}
+            </div>
+          </div>
+
+          {#snippet withdrawalsControl()}
+            {@render switchControl(
+              config.withdrawalsEnabled,
+              at("partner_settings_withdrawals_enabled", {}, "Withdrawal requests enabled"),
+              () => requestToggle("withdrawalsEnabled")
+            )}
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_withdrawals_enabled", {}, "Withdrawal requests enabled"),
+            "PARTNER_WITHDRAWALS_ENABLED",
+            withdrawalsControl
+          )}
+
+          {#snippet balancePaymentControl()}
+            {@render switchControl(
+              config.balancePaymentEnabled,
+              at(
+                "partner_settings_balance_payment_enabled",
+                {},
+                "Subscription renewal from balance"
+              ),
+              () => requestToggle("balancePaymentEnabled")
+            )}
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_balance_payment_enabled", {}, "Subscription renewal from balance"),
+            "PARTNER_BALANCE_PAYMENT_ENABLED",
+            balancePaymentControl
           )}
         </div>
-      </div>
+      </section>
 
-      {#snippet withdrawalsControl()}
-        {@render switchControl(
-          config.withdrawalsEnabled,
-          at("partner_settings_withdrawals_enabled", {}, "Withdrawal requests enabled"),
-          () => requestToggle("withdrawalsEnabled")
-        )}
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_withdrawals_enabled", {}, "Withdrawal requests enabled"),
-        "PARTNER_WITHDRAWALS_ENABLED",
-        withdrawalsControl
-      )}
+      <section class="admin-settings-field-group">
+        <header class="admin-settings-field-group-head">
+          <strong>{at("partner_settings_commission_title", {}, "Commissions")}</strong>
+          <small>
+            {at(
+              "partner_settings_commission_hint",
+              {},
+              "The rate is snapshotted when each payment succeeds."
+            )}
+          </small>
+        </header>
+        <div class="admin-settings-field-group-body">
+          {#snippet rateControl()}
+            <Input
+              class="input"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              value={config.defaultRate}
+              oninput={(event) => (config.defaultRate = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_default_rate", {}, "Default commission, %"),
+            "PARTNER_DEFAULT_COMMISSION_BPS",
+            rateControl
+          )}
 
-      {#snippet balancePaymentControl()}
-        {@render switchControl(
-          config.balancePaymentEnabled,
-          at("partner_settings_balance_payment_enabled", {}, "Subscription renewal from balance"),
-          () => requestToggle("balancePaymentEnabled")
-        )}
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_balance_payment_enabled", {}, "Subscription renewal from balance"),
-        "PARTNER_BALANCE_PAYMENT_ENABLED",
-        balancePaymentControl
-      )}
+          {#snippet holdControl()}
+            <Input
+              class="input"
+              type="number"
+              min="0"
+              step="1"
+              value={config.holdDays}
+              oninput={(event) => (config.holdDays = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_hold_days", {}, "Commission hold, days"),
+            "PARTNER_COMMISSION_HOLD_DAYS",
+            holdControl
+          )}
+        </div>
+        {#if config.defaultRate === 0 || config.defaultRate >= 70}
+          <div class="partner-settings-warning">
+            <TriangleAlert size={16} />{at(
+              "partner_settings_rate_warning",
+              {},
+              "Confirm that this unusual rate is intentional."
+            )}
+          </div>
+        {/if}
+      </section>
+
+      <section class="admin-settings-field-group">
+        <header class="admin-settings-field-group-head">
+          <strong>{at("partner_settings_attribution_title", {}, "Attribution and links")}</strong>
+          <small>
+            {at(
+              "partner_settings_attribution_hint",
+              {},
+              "At least one partner link channel must remain available."
+            )}
+          </small>
+        </header>
+        <div class="admin-settings-field-group-body">
+          {#snippet referralProgramControl()}
+            {@render switchControl(
+              config.referralProgramDisabled,
+              at(
+                "partner_settings_referral_program_disabled",
+                {},
+                "Disable referral program for partners"
+              ),
+              (checked) => (config.referralProgramDisabled = checked)
+            )}
+          {/snippet}
+          {@render settingRow(
+            at(
+              "partner_settings_referral_program_disabled",
+              {},
+              "Disable referral program for partners"
+            ),
+            "PARTNER_REFERRAL_PROGRAM_DISABLED",
+            referralProgramControl
+          )}
+
+          {#snippet telegramLinksControl()}
+            {@render switchControl(
+              config.telegramLinks,
+              at("partner_settings_telegram_links", {}, "Telegram partner links"),
+              (checked) => setLinkChannel("telegramLinks", checked)
+            )}
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_telegram_links", {}, "Telegram partner links"),
+            "PARTNER_TELEGRAM_LINK_ENABLED",
+            telegramLinksControl
+          )}
+
+          {#snippet webLinksControl()}
+            {@render switchControl(
+              config.webLinks,
+              at("partner_settings_web_links", {}, "Web partner links"),
+              (checked) => setLinkChannel("webLinks", checked)
+            )}
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_web_links", {}, "Web partner links"),
+            "PARTNER_WEBAPP_LINK_ENABLED",
+            webLinksControl
+          )}
+        </div>
+        {#if !linksValid}
+          <div class="partner-settings-error">
+            <TriangleAlert size={16} />{at(
+              "partner_settings_links_error",
+              {},
+              "Enable at least one partner link channel."
+            )}
+          </div>
+        {/if}
+      </section>
+
+      <PartnerClientBonusSettings
+        {at}
+        welcomeEnabled={config.clientWelcomeBonusEnabled}
+        paymentEnabled={config.clientPaymentBonusEnabled}
+        oneBonusPerClient={config.oneBonusPerClient}
+        onWelcomeChange={(checked) => (config.clientWelcomeBonusEnabled = checked)}
+        onPaymentChange={(checked) => (config.clientPaymentBonusEnabled = checked)}
+        onOneBonusPerClientChange={(checked) => (config.oneBonusPerClient = checked)}
+      />
+
+      <section class="admin-settings-field-group">
+        <header class="admin-settings-field-group-head">
+          <strong>{at("partner_settings_eligible_title", {}, "Eligible payments")}</strong>
+          <small>
+            {at(
+              "partner_settings_eligible_hint",
+              {},
+              "Currencies stay separate; excluded sale modes create explicit decisions."
+            )}
+          </small>
+        </header>
+        <div class="admin-settings-field-group-body">
+          {#snippet currenciesControl()}
+            <div
+              class="partner-settings-chips"
+              role="group"
+              aria-label={at("partner_settings_currencies", {}, "Currencies")}
+            >
+              {#each ["RUB", "USD", "EUR", "USDT"] as item (item)}
+                <button
+                  type="button"
+                  class={{ active: config.eligibleCurrencies.includes(item) }}
+                  aria-pressed={config.eligibleCurrencies.includes(item)}
+                  onclick={() => toggleCurrency(item)}>{item}</button
+                >
+              {/each}
+            </div>
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_currencies", {}, "Currencies"),
+            "PARTNER_ELIGIBLE_CURRENCIES",
+            currenciesControl
+          )}
+
+          {#snippet modesControl()}
+            <div
+              class="partner-settings-chips"
+              role="group"
+              aria-label={at("partner_settings_excluded_modes", {}, "Excluded sale modes")}
+            >
+              {#each ["traffic", "hwid", "upgrade", "auto_renew"] as item (item)}
+                <button
+                  type="button"
+                  class={{ active: config.excludedSaleModes.includes(item) }}
+                  aria-pressed={config.excludedSaleModes.includes(item)}
+                  onclick={() => toggleExcludedMode(item)}
+                  >{at(`partner_settings_mode_${item}`, {}, item)}</button
+                >
+              {/each}
+            </div>
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_excluded_modes", {}, "Excluded sale modes"),
+            "PARTNER_EXCLUDED_SALE_MODES",
+            modesControl
+          )}
+        </div>
+      </section>
     </div>
-  </section>
+    <div class="settings-column">
+      <PartnerWithdrawalMethods
+        {at}
+        {methods}
+        bind:methodEditor
+        {duplicateMethodIds}
+        {cryptoInvalid}
+        {addMethod}
+        {moveMethod}
+        {duplicateMethod}
+        {deleteMethod}
+        {updateMethod}
+        {addNetwork}
+        {updateNetwork}
+        {removeNetwork}
+        {networkConfigurationInvalid}
+        {methodTitle}
+        {switchStateLabel}
+      />
+
+      <section class="admin-settings-field-group">
+        <header class="admin-settings-field-group-head">
+          <strong>{at("partner_settings_applications_title", {}, "Applications")}</strong>
+          <small>
+            {at(
+              config.autoEnrollment
+                ? "partner_settings_applications_auto_hint"
+                : "partner_settings_applications_hint",
+              {},
+              config.autoEnrollment
+                ? "Automatic enrollment is active; these limits are preserved for manual mode."
+                : "Conservative defaults reduce repeated submissions and queue abuse."
+            )}
+          </small>
+        </header>
+        <div class="admin-settings-field-group-body">
+          {#snippet applicationMaxControl()}
+            <Input
+              class="input"
+              type="number"
+              min="10"
+              max="10000"
+              value={config.applicationMax}
+              oninput={(event) => (config.applicationMax = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_application_length", {}, "Message limit"),
+            "PARTNER_APPLICATION_MESSAGE_MAX_LENGTH",
+            applicationMaxControl
+          )}
+
+          {#snippet maxWithdrawalsControl()}
+            <Input
+              class="input"
+              type="number"
+              min="1"
+              max="20"
+              value={config.maxWithdrawals}
+              oninput={(event) => (config.maxWithdrawals = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_max_withdrawals", {}, "Maximum active withdrawals"),
+            "PARTNER_MAX_ACTIVE_WITHDRAWALS",
+            maxWithdrawalsControl
+          )}
+
+          {#snippet reapplicationControl()}
+            {@render switchControl(
+              config.reapplication,
+              at("partner_settings_reapplication", {}, "Allow reapplication after rejection"),
+              (checked) => (config.reapplication = checked)
+            )}
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_reapplication", {}, "Allow reapplication after rejection"),
+            "PARTNER_REAPPLICATION_ENABLED",
+            reapplicationControl
+          )}
+        </div>
+      </section>
+
+      <section class="admin-settings-field-group">
+        <header class="admin-settings-field-group-head">
+          <strong>{at("partner_settings_limits_title", {}, "Operational limits")}</strong>
+          <small>
+            {at(
+              "partner_settings_limits_hint",
+              {},
+              "Rate limits, pagination, and retention are enforced by the server."
+            )}
+          </small>
+        </header>
+        <div class="admin-settings-field-group-body">
+          {#snippet reapplicationCooldownControl()}
+            <Input
+              class="input"
+              type="number"
+              min="0"
+              max="3650"
+              value={config.reapplicationCooldown}
+              oninput={(event) =>
+                (config.reapplicationCooldown = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_reapplication_cooldown", {}, "Reapplication cooldown (days)"),
+            "PARTNER_REAPPLICATION_COOLDOWN_DAYS",
+            reapplicationCooldownControl
+          )}
+
+          {#snippet listPageLimitControl()}
+            <Input
+              class="input"
+              type="number"
+              min="10"
+              max="200"
+              value={config.listPageLimit}
+              oninput={(event) => (config.listPageLimit = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_list_limit", {}, "Rows per list request"),
+            "PARTNER_LIST_PAGE_LIMIT",
+            listPageLimitControl
+          )}
+
+          {#snippet applicationRateControl()}
+            <Input
+              class="input"
+              type="number"
+              min="1"
+              max="8760"
+              value={config.applicationRateLimitHours}
+              oninput={(event) =>
+                (config.applicationRateLimitHours = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_application_rate", {}, "Application rate limit (hours)"),
+            "PARTNER_APPLICATION_RATE_LIMIT_HOURS",
+            applicationRateControl
+          )}
+
+          {#snippet withdrawalRateControl()}
+            <Input
+              class="input"
+              type="number"
+              min="1"
+              max="3600"
+              value={config.withdrawalRateLimitSeconds}
+              oninput={(event) =>
+                (config.withdrawalRateLimitSeconds = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_withdrawal_rate", {}, "Withdrawal rate limit (seconds)"),
+            "PARTNER_WITHDRAWAL_RATE_LIMIT_SECONDS",
+            withdrawalRateControl
+          )}
+
+          {#snippet auditRetentionControl()}
+            <Input
+              class="input"
+              type="number"
+              min="0"
+              max="3650"
+              value={config.auditRetentionDays}
+              oninput={(event) => (config.auditRetentionDays = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_audit_retention", {}, "Audit retention (days, 0 = forever)"),
+            "PARTNER_AUDIT_RETENTION_DAYS",
+            auditRetentionControl
+          )}
+
+          {#snippet requisitesRetentionControl()}
+            <Input
+              class="input"
+              type="number"
+              min="1"
+              max="3650"
+              value={config.requisitesRetentionDays}
+              oninput={(event) =>
+                (config.requisitesRetentionDays = Number(event.currentTarget.value))}
+            />
+          {/snippet}
+          {@render settingRow(
+            at("partner_settings_requisites_retention", {}, "Requisites retention (days)"),
+            "PARTNER_REQUISITES_RETENTION_DAYS",
+            requisitesRetentionControl
+          )}
+        </div>
+      </section>
+
+      <section class="admin-settings-field-group">
+        <header class="admin-settings-field-group-head">
+          <strong>{at("partner_settings_security_title", {}, "Security and diagnostics")}</strong>
+          <small>
+            {at(
+              "partner_settings_security_hint",
+              {},
+              "Payout requisites are stored encrypted; the key is read only from the secret environment."
+            )}
+          </small>
+        </header>
+        <div class="partner-diagnostics">
+          <PartnerEncryptionDiagnostic {at} {encryptionAvailable} />
+          <div class={enabledMethods.length ? "success" : "warning"}>
+            <ShieldCheck size={18} />
+            <span>
+              <strong>{at("partner_settings_methods_diagnostic", {}, "Payout coverage")}</strong>
+              <small>
+                {enabledMethods.length
+                  ? at(
+                      "partner_settings_methods_ready",
+                      { count: enabledMethods.length },
+                      "{count} methods enabled"
+                    )
+                  : at("partner_settings_methods_not_ready", {}, "No methods enabled")}
+              </small>
+            </span>
+            <AdminBadge variant={enabledMethods.length ? "success" : "warning"}>
+              {enabledMethods.length
+                ? at("partner_settings_ready", {}, "Ready")
+                : at("partner_settings_warning", {}, "Warning")}
+            </AdminBadge>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <PartnerPromoList {at} onOpenPromos={() => onNavigateSection("promos")} />
-  <PartnerClientBonusSettings
-    {at}
-    welcomeEnabled={config.clientWelcomeBonusEnabled}
-    paymentEnabled={config.clientPaymentBonusEnabled}
-    oneBonusPerClient={config.oneBonusPerClient}
-    onWelcomeChange={(checked) => (config.clientWelcomeBonusEnabled = checked)}
-    onPaymentChange={(checked) => (config.clientPaymentBonusEnabled = checked)}
-    onOneBonusPerClientChange={(checked) => (config.oneBonusPerClient = checked)}
-  />
 
-  <section class="admin-settings-field-group">
-    <header class="admin-settings-field-group-head">
-      <strong>{at("partner_settings_limits_title", {}, "Operational limits")}</strong>
-      <small>
-        {at(
-          "partner_settings_limits_hint",
-          {},
-          "Rate limits, pagination, and retention are enforced by the server."
-        )}
-      </small>
-    </header>
-    <div class="admin-settings-field-group-body">
-      {#snippet reapplicationCooldownControl()}
-        <Input
-          class="input"
-          type="number"
-          min="0"
-          max="3650"
-          value={config.reapplicationCooldown}
-          oninput={(event) => (config.reapplicationCooldown = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_reapplication_cooldown", {}, "Reapplication cooldown (days)"),
-        "PARTNER_REAPPLICATION_COOLDOWN_DAYS",
-        reapplicationCooldownControl
-      )}
-
-      {#snippet listPageLimitControl()}
-        <Input
-          class="input"
-          type="number"
-          min="10"
-          max="200"
-          value={config.listPageLimit}
-          oninput={(event) => (config.listPageLimit = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_list_limit", {}, "Rows per list request"),
-        "PARTNER_LIST_PAGE_LIMIT",
-        listPageLimitControl
-      )}
-
-      {#snippet applicationRateControl()}
-        <Input
-          class="input"
-          type="number"
-          min="1"
-          max="8760"
-          value={config.applicationRateLimitHours}
-          oninput={(event) =>
-            (config.applicationRateLimitHours = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_application_rate", {}, "Application rate limit (hours)"),
-        "PARTNER_APPLICATION_RATE_LIMIT_HOURS",
-        applicationRateControl
-      )}
-
-      {#snippet withdrawalRateControl()}
-        <Input
-          class="input"
-          type="number"
-          min="1"
-          max="3600"
-          value={config.withdrawalRateLimitSeconds}
-          oninput={(event) =>
-            (config.withdrawalRateLimitSeconds = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_withdrawal_rate", {}, "Withdrawal rate limit (seconds)"),
-        "PARTNER_WITHDRAWAL_RATE_LIMIT_SECONDS",
-        withdrawalRateControl
-      )}
-
-      {#snippet auditRetentionControl()}
-        <Input
-          class="input"
-          type="number"
-          min="0"
-          max="3650"
-          value={config.auditRetentionDays}
-          oninput={(event) => (config.auditRetentionDays = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_audit_retention", {}, "Audit retention (days, 0 = forever)"),
-        "PARTNER_AUDIT_RETENTION_DAYS",
-        auditRetentionControl
-      )}
-
-      {#snippet requisitesRetentionControl()}
-        <Input
-          class="input"
-          type="number"
-          min="1"
-          max="3650"
-          value={config.requisitesRetentionDays}
-          oninput={(event) => (config.requisitesRetentionDays = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_requisites_retention", {}, "Requisites retention (days)"),
-        "PARTNER_REQUISITES_RETENTION_DAYS",
-        requisitesRetentionControl
-      )}
+  <div class="settings-columns">
+    <div class="settings-column">
+      <AdminSettingCard
+        title={at("nav_partners")}
+        description={at("partner_settings_operations_hint")}
+      >
+        <AdminButton size="sm" variant="ghost" onclick={() => onNavigateSection("partners")}>
+          {at("partner_settings_open_operations", {}, "Open partners")}
+          <ArrowRight size={14} />
+        </AdminButton>
+      </AdminSettingCard>
     </div>
-  </section>
-
-  <section class="admin-settings-field-group">
-    <header class="admin-settings-field-group-head">
-      <strong>{at("partner_settings_commission_title", {}, "Commissions")}</strong>
-      <small>
-        {at(
-          "partner_settings_commission_hint",
-          {},
-          "The rate is snapshotted when each payment succeeds."
-        )}
-      </small>
-    </header>
-    <div class="admin-settings-field-group-body">
-      {#snippet rateControl()}
-        <Input
-          class="input"
-          type="number"
-          min="0"
-          max="100"
-          step="0.01"
-          value={config.defaultRate}
-          oninput={(event) => (config.defaultRate = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_default_rate", {}, "Default commission, %"),
-        "PARTNER_DEFAULT_COMMISSION_BPS",
-        rateControl
-      )}
-
-      {#snippet holdControl()}
-        <Input
-          class="input"
-          type="number"
-          min="0"
-          step="1"
-          value={config.holdDays}
-          oninput={(event) => (config.holdDays = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_hold_days", {}, "Commission hold, days"),
-        "PARTNER_COMMISSION_HOLD_DAYS",
-        holdControl
-      )}
+    <div class="settings-column">
+      <BalanceSettingsLink {at} destination="balance" {onOpenSettingsPath} />
     </div>
-    {#if config.defaultRate === 0 || config.defaultRate >= 70}
-      <div class="partner-settings-warning">
-        <TriangleAlert size={16} />{at(
-          "partner_settings_rate_warning",
-          {},
-          "Confirm that this unusual rate is intentional."
-        )}
-      </div>
-    {/if}
-  </section>
-
-  <section class="admin-settings-field-group">
-    <header class="admin-settings-field-group-head">
-      <strong>{at("partner_settings_attribution_title", {}, "Attribution and links")}</strong>
-      <small>
-        {at(
-          "partner_settings_attribution_hint",
-          {},
-          "At least one partner link channel must remain available."
-        )}
-      </small>
-    </header>
-    <div class="admin-settings-field-group-body">
-      {#snippet referralProgramControl()}
-        {@render switchControl(
-          config.referralProgramDisabled,
-          at(
-            "partner_settings_referral_program_disabled",
-            {},
-            "Disable referral program for partners"
-          ),
-          (checked) => (config.referralProgramDisabled = checked)
-        )}
-      {/snippet}
-      {@render settingRow(
-        at(
-          "partner_settings_referral_program_disabled",
-          {},
-          "Disable referral program for partners"
-        ),
-        "PARTNER_REFERRAL_PROGRAM_DISABLED",
-        referralProgramControl
-      )}
-
-      {#snippet telegramLinksControl()}
-        {@render switchControl(
-          config.telegramLinks,
-          at("partner_settings_telegram_links", {}, "Telegram partner links"),
-          (checked) => setLinkChannel("telegramLinks", checked)
-        )}
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_telegram_links", {}, "Telegram partner links"),
-        "PARTNER_TELEGRAM_LINK_ENABLED",
-        telegramLinksControl
-      )}
-
-      {#snippet webLinksControl()}
-        {@render switchControl(
-          config.webLinks,
-          at("partner_settings_web_links", {}, "Web partner links"),
-          (checked) => setLinkChannel("webLinks", checked)
-        )}
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_web_links", {}, "Web partner links"),
-        "PARTNER_WEBAPP_LINK_ENABLED",
-        webLinksControl
-      )}
-    </div>
-    {#if !linksValid}
-      <div class="partner-settings-error">
-        <TriangleAlert size={16} />{at(
-          "partner_settings_links_error",
-          {},
-          "Enable at least one partner link channel."
-        )}
-      </div>
-    {/if}
-  </section>
-
-  <section class="admin-settings-field-group">
-    <header class="admin-settings-field-group-head">
-      <strong>{at("partner_settings_applications_title", {}, "Applications")}</strong>
-      <small>
-        {at(
-          config.autoEnrollment
-            ? "partner_settings_applications_auto_hint"
-            : "partner_settings_applications_hint",
-          {},
-          config.autoEnrollment
-            ? "Automatic enrollment is active; these limits are preserved for manual mode."
-            : "Conservative defaults reduce repeated submissions and queue abuse."
-        )}
-      </small>
-    </header>
-    <div class="admin-settings-field-group-body">
-      {#snippet applicationMaxControl()}
-        <Input
-          class="input"
-          type="number"
-          min="10"
-          max="10000"
-          value={config.applicationMax}
-          oninput={(event) => (config.applicationMax = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_application_length", {}, "Message limit"),
-        "PARTNER_APPLICATION_MESSAGE_MAX_LENGTH",
-        applicationMaxControl
-      )}
-
-      {#snippet maxWithdrawalsControl()}
-        <Input
-          class="input"
-          type="number"
-          min="1"
-          max="20"
-          value={config.maxWithdrawals}
-          oninput={(event) => (config.maxWithdrawals = Number(event.currentTarget.value))}
-        />
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_max_withdrawals", {}, "Maximum active withdrawals"),
-        "PARTNER_MAX_ACTIVE_WITHDRAWALS",
-        maxWithdrawalsControl
-      )}
-
-      {#snippet reapplicationControl()}
-        {@render switchControl(
-          config.reapplication,
-          at("partner_settings_reapplication", {}, "Allow reapplication after rejection"),
-          (checked) => (config.reapplication = checked)
-        )}
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_reapplication", {}, "Allow reapplication after rejection"),
-        "PARTNER_REAPPLICATION_ENABLED",
-        reapplicationControl
-      )}
-    </div>
-  </section>
-
-  <section class="admin-settings-field-group">
-    <header class="admin-settings-field-group-head">
-      <strong>{at("partner_settings_eligible_title", {}, "Eligible payments")}</strong>
-      <small>
-        {at(
-          "partner_settings_eligible_hint",
-          {},
-          "Currencies stay separate; excluded sale modes create explicit decisions."
-        )}
-      </small>
-    </header>
-    <div class="admin-settings-field-group-body">
-      {#snippet currenciesControl()}
-        <div
-          class="partner-settings-chips"
-          role="group"
-          aria-label={at("partner_settings_currencies", {}, "Currencies")}
-        >
-          {#each ["RUB", "USD", "EUR", "USDT"] as item (item)}
-            <button
-              type="button"
-              class={{ active: config.eligibleCurrencies.includes(item) }}
-              aria-pressed={config.eligibleCurrencies.includes(item)}
-              onclick={() => toggleCurrency(item)}>{item}</button
-            >
-          {/each}
-        </div>
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_currencies", {}, "Currencies"),
-        "PARTNER_ELIGIBLE_CURRENCIES",
-        currenciesControl
-      )}
-
-      {#snippet modesControl()}
-        <div
-          class="partner-settings-chips"
-          role="group"
-          aria-label={at("partner_settings_excluded_modes", {}, "Excluded sale modes")}
-        >
-          {#each ["traffic", "hwid", "upgrade", "auto_renew"] as item (item)}
-            <button
-              type="button"
-              class={{ active: config.excludedSaleModes.includes(item) }}
-              aria-pressed={config.excludedSaleModes.includes(item)}
-              onclick={() => toggleExcludedMode(item)}
-              >{at(`partner_settings_mode_${item}`, {}, item)}</button
-            >
-          {/each}
-        </div>
-      {/snippet}
-      {@render settingRow(
-        at("partner_settings_excluded_modes", {}, "Excluded sale modes"),
-        "PARTNER_EXCLUDED_SALE_MODES",
-        modesControl
-      )}
-    </div>
-  </section>
-
-  <PartnerWithdrawalMethods
-    {at}
-    {methods}
-    bind:methodEditor
-    {duplicateMethodIds}
-    {cryptoInvalid}
-    {addMethod}
-    {moveMethod}
-    {duplicateMethod}
-    {deleteMethod}
-    {updateMethod}
-    {addNetwork}
-    {updateNetwork}
-    {removeNetwork}
-    {networkConfigurationInvalid}
-    {methodTitle}
-    {switchStateLabel}
-  />
-
-  <section class="admin-settings-field-group">
-    <header class="admin-settings-field-group-head">
-      <strong>{at("partner_settings_security_title", {}, "Security and diagnostics")}</strong>
-      <small>
-        {at(
-          "partner_settings_security_hint",
-          {},
-          "Payout requisites are stored encrypted; the key is read only from the secret environment."
-        )}
-      </small>
-    </header>
-    <div class="partner-diagnostics">
-      <PartnerEncryptionDiagnostic {at} {encryptionAvailable} />
-      <div class={enabledMethods.length ? "success" : "warning"}>
-        <ShieldCheck size={18} />
-        <span>
-          <strong>{at("partner_settings_methods_diagnostic", {}, "Payout coverage")}</strong>
-          <small>
-            {enabledMethods.length
-              ? at(
-                  "partner_settings_methods_ready",
-                  { count: enabledMethods.length },
-                  "{count} methods enabled"
-                )
-              : at("partner_settings_methods_not_ready", {}, "No methods enabled")}
-          </small>
-        </span>
-        <AdminBadge variant={enabledMethods.length ? "success" : "warning"}>
-          {enabledMethods.length
-            ? at("partner_settings_ready", {}, "Ready")
-            : at("partner_settings_warning", {}, "Warning")}
-        </AdminBadge>
-      </div>
-    </div>
-  </section>
-
-  <div class="partner-settings-footnote">
-    <span>
-      {at(
-        "partner_settings_operations_hint",
-        {},
-        "Applications, balances, and the payout queue live in the partner program section."
-      )}
-    </span>
-    <AdminButton onclick={() => onNavigateSection("partners")}>
-      {at("partner_settings_open_operations", {}, "Open partners")}<ArrowRight size={15} />
-    </AdminButton>
   </div>
 </div>
 

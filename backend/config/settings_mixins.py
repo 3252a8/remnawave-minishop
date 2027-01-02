@@ -317,12 +317,15 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
         runtime = str(self.APP_RUNTIME_MODE or "production").strip().lower()
         return runtime in {"dev", "development", "local", "test", "testing"}
 
+    @property
+    def qa_auth_allowed(self) -> bool:
+        """A production shop ignores QA_AUTH_ENABLED."""
+        runtime = str(self.APP_RUNTIME_MODE or "production").strip().lower()
+        return runtime in {"dev", "development", "local", "test", "testing"}
+
     @computed_field
     def qa_auth_enabled(self) -> bool:
-        runtime = str(self.APP_RUNTIME_MODE or "production").strip().lower()
-        return bool(
-            self.QA_AUTH_ENABLED and runtime in {"dev", "development", "local", "test", "testing"}
-        )
+        return bool(self.QA_AUTH_ENABLED and self.qa_auth_allowed)
 
     @computed_field
     def trial_traffic_limit_bytes(self) -> int:

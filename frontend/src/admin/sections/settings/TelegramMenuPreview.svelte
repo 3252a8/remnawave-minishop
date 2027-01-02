@@ -11,6 +11,7 @@
     error = "",
     theme,
     selectedId,
+    framed = false,
     onSelect,
   }: {
     at: TranslateFn;
@@ -19,12 +20,14 @@
     error?: string;
     theme: "light" | "dark";
     selectedId: string;
+    /** In a phone's frame: the chat alone, the words about it stand outside. */
+    framed?: boolean;
     onSelect: (id: string) => void;
   } = $props();
 </script>
 
 <section
-  class="telegram-preview"
+  class={["telegram-preview", { "is-framed": framed }]}
   data-theme={theme}
   aria-label={at("telegram_menu_preview")}
   aria-busy={loading}
@@ -72,7 +75,11 @@
       </div>
     {/if}
   </div>
-  <footer><MousePointerClick size={14} /><span>{at("telegram_menu_preview_hint")}</span></footer>
+  {#if !framed}
+    <footer>
+      <MousePointerClick size={14} /><span>{at("telegram_menu_preview_hint")}</span>
+    </footer>
+  {/if}
 </section>
 
 <style>
@@ -93,6 +100,11 @@
     min-width: 0;
     color: var(--tg-text);
     background: var(--tg-bg);
+  }
+  .telegram-preview.is-framed {
+    grid-template-rows: auto 1fr;
+    border: 0;
+    border-radius: 0;
   }
   .telegram-preview[data-theme="dark"] {
     --tg-bg: #0e1621;

@@ -358,6 +358,15 @@ class AdminSettingsFieldOut(HttpResponseModel):
     source: str | None = None
     read_error: str | None = None
     has_value: bool | None = None
+    env_value: Any = Field(
+        default=None, description="What the reset of a value saved in the panel returns to."
+    )
+    env_has_value: bool | None = Field(
+        default=None, description="The same for a secret: whether the environment has one."
+    )
+    inactive: bool | None = Field(
+        default=None, description="The server does not follow this switch: .env forbids it."
+    )
     webhook_base_url_configured: bool | None = None
     webhook_url: str | None = None
 

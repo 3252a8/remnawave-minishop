@@ -109,6 +109,32 @@ def test_preview_uses_actual_keyboard_and_does_not_save_the_draft() -> None:
     assert disabled.rows == []
 
 
+def test_preview_shows_the_own_buttons_being_edited() -> None:
+    def own(identifier: str, **values: object) -> dict[str, object]:
+        return {
+            "id": identifier,
+            "kind": "external",
+            "target": f"https://example.com/{identifier}",
+            "labels": {"en": identifier.title()},
+            **values,
+        }
+
+    config = settings(MENU_BUTTONS_JSON=json.dumps([own("saved")]))
+    i18n = JsonI18n("locales", default="en")
+
+    def shown(**draft: str) -> list[str]:
+        body = MenuPreviewBody(language="en", appearance=TelegramMenuAppearance(), **draft)
+        preview, _ = preview_menu(config, i18n, body)
+        ids = [button.id for row in preview.rows for button in row]
+        return [identifier for identifier in ids if identifier.startswith("custom:")]
+
+    assert shown() == ["custom:saved"]
+    draft = [own("news"), own("unfinished", target=""), own("cabinet_only", show_in_bot=False)]
+    assert shown(menu_buttons_json=json.dumps(draft)) == ["custom:news"]
+    assert shown(menu_buttons_json="") == []
+    assert json.loads(config.MENU_BUTTONS_JSON)[0]["id"] == "saved"
+
+
 @pytest.mark.parametrize(
     "source",
     [

@@ -120,13 +120,15 @@ export function discoverVariants({ kind, within }) {
       .filter((tab) => tab.key);
   }
   if (kind === "settings") {
-    return [...scope.querySelectorAll(".settings-rail .cb-rail-item")]
-      .filter((step) => visible(step) && !step.hasAttribute("aria-current"))
+    // A section that stands in the menu of the settings is captured as a section.
+    const isSection = (key) => Boolean(document.querySelector(`[data-admin-section="${key}"]`));
+    return [...document.querySelectorAll(".settings-screens [data-settings-item]")]
+      .filter((step) => visible(step) && !isSection(step.getAttribute("data-settings-item")))
       .map((step) => {
-        const key = String(step.getAttribute("data-step"));
+        const key = String(step.getAttribute("data-settings-item"));
         return {
           key,
-          selector: `.settings-rail .cb-rail-item[data-step="${key}"]`,
+          selector: `.settings-screens [data-settings-item="${key}"]`,
           nth: 0,
           label: label(step),
         };

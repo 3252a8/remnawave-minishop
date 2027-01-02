@@ -2,7 +2,7 @@
   import { ArrowRight, TriangleAlert } from "$components/ui/icons.js";
   import { AdminButton } from "$components/patterns/admin/index.js";
   import { problemScreen, problemTarget } from "$lib/admin/settingsProblems";
-  import type { SettingsScreenId } from "$lib/admin/settingsLayout";
+  import type { SettingsScreenId } from "$lib/admin/settingsScreens";
   import type { HealthAlert } from "$lib/admin/stores/healthStore";
   import { problemText } from "./problemText";
   import { getSettingsPage } from "./settingsPage.svelte";

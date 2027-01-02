@@ -56,6 +56,8 @@ export type MenuPreviewRequest = {
   screen: MenuScreen;
   language: string;
   scenario: MenuScenario;
+  /** The shop's own buttons as they are being edited; absent for the saved ones. */
+  menu_buttons_json?: string;
 };
 export type MenuConfiguration = {
   appearance: MenuAppearance;

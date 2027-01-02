@@ -36,11 +36,7 @@ for (const viewport of [
 
 test("the search opens the group of the shop's behaviour at the setting", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 460 });
-  for (const key of [
-    "WEBAPP_USER_THEME_MODE_ENABLED",
-    "WEBAPP_COMPACT_LOGIN_ENABLED",
-    "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",
-  ]) {
+  for (const key of ["WEBAPP_USER_THEME_MODE_ENABLED", "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED"]) {
     await search(page, key);
     const setting = page.locator(`#appearance-settings ${row(key)}`);
     await expect(setting).toBeFocused();

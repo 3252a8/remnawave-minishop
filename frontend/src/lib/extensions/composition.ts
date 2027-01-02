@@ -62,6 +62,14 @@ export function composeUi<T extends UiContribution>(items: readonly T[], target:
   };
 }
 
+/** The address of another page: the tab of a plugin stays with the page it was opened on. */
+export function searchWithoutExtensionTab(search = window.location.search): string {
+  const query = new URLSearchParams(search);
+  query.delete("extensionTab");
+  const rest = query.toString();
+  return rest ? `?${rest}` : "";
+}
+
 export function selectExtensionTab(tabs: readonly { id: string }[], search: string): string {
   const id = new URLSearchParams(search).get("extensionTab") || "";
   return tabs.some((tab) => tab.id === id) ? id : "";

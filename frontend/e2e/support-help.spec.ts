@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+import { openAdminSection } from "./adminNav";
+
 const ru = JSON.parse(readFileSync("../locales/ru.json", "utf8")) as Record<string, string>;
 const en = JSON.parse(readFileSync("../locales/en.json", "utf8")) as Record<string, string>;
 
@@ -474,7 +476,7 @@ test.describe("the owner", () => {
 
     // Support reads which article the customer comes from.
     await page.locator(".rail-admin-entry").click();
-    await page.getByRole("button", { name: "Поддержка", exact: true }).first().click();
+    await openAdminSection(page, "support");
     await page.locator(".support-inbox-row").filter({ hasText: "Настройка роутера" }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/support/${id}`));
     const link = page.locator(".support-help-article");

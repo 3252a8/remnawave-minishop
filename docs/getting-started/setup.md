@@ -44,7 +44,7 @@ docker compose logs -f backend worker frontend
 Install wizard ищет и предлагает оба адреса отдельно; без найденного публичного
 адреса его можно ввести вручную. См. [настройки Remnawave](../configuration/env-vars.md).
 
-Для вебхуков Remnawave в панели укажите `WEBHOOK_URL` как `WEBHOOK_BASE_URL` + `/webhook/panel`, например `https://app.example.com/webhook/panel`. Секрет создается или задается в Remnawave Panel; тот же секрет вставьте в `PANEL_WEBHOOK_SECRET` в `.env` или позже в **Система -> Настройки -> Remnawave Panel**.
+Для вебхуков Remnawave в панели укажите `WEBHOOK_URL` как `WEBHOOK_BASE_URL` + `/webhook/panel`, например `https://app.example.com/webhook/panel`. Секрет создается или задается в Remnawave Panel; тот же секрет вставьте в `PANEL_WEBHOOK_SECRET` в `.env` или позже в **Система -> Настройки -> Remnawave и почта**.
 
 ## Как выбрать Compose-вариант
 

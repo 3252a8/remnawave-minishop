@@ -769,6 +769,22 @@ def overridable_keys() -> list:
     return list(manifest_keys())
 
 
+def environment_settings() -> Settings | None:
+    """The settings without the overrides: what resetting a setting returns it to."""
+    try:
+        return Settings()
+    except Exception as exc:
+        logger.warning("Failed to read the settings of the environment: %s", exc)
+        return None
+
+
+def is_provider_setting(key: str) -> bool:
+    """The setting lives in a payment provider's own config, not in ``Settings``."""
+    from bot.payment_providers import find_manifest_owner
+
+    return find_manifest_owner(key) is not None
+
+
 def current_value(settings: Settings, key: str) -> Any:
     # Provider-owned keys live on per-provider BaseSettings bundles, not the
     # central Settings — check there first.

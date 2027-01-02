@@ -233,6 +233,22 @@ def configured_menu_buttons(raw: Any) -> list[MenuButton]:
         return []
 
 
+def draft_menu_buttons(raw: Any) -> list[MenuButton]:
+    """The buttons of an editor's draft that are ready; an unfinished one is left out."""
+    try:
+        payload = json.loads(raw) if isinstance(raw, str) else raw
+    except (ValueError, RecursionError):
+        return []
+    ready: dict[str, MenuButton] = {}
+    for item in payload if isinstance(payload, list) else []:
+        try:
+            button = MenuButton.model_validate(item)
+        except (TypeError, ValueError):
+            continue
+        ready.setdefault(button.id, button)
+    return list(ready.values())[:MAX_MENU_BUTTONS]
+
+
 def localized_menu_button_label(
     button: MenuButton,
     language: str,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { visibleMenuButtons } from "./menuButtons.js";
+import { previewMenu } from "./builderPreview.svelte";
+import { shownMenuButtons, visibleMenuButtons } from "./menuButtons.js";
 
 describe("menu button visibility", () => {
   const buttons = [
@@ -25,5 +26,22 @@ describe("menu button visibility", () => {
       "browser",
       "legacy",
     ]);
+  });
+
+  it("shows the buttons being edited in the preview of the settings", () => {
+    const button = {
+      id: "draft",
+      kind: "external" as const,
+      target: "https://example.com",
+      icon: "Send",
+      label: "Draft",
+      show_in_telegram_webapp: true,
+      show_in_browser: true,
+    };
+    expect(shownMenuButtons(undefined, false)).toEqual([]);
+    expect(shownMenuButtons([button], false)).toEqual([button]);
+    previewMenu.buttons = [];
+    expect(shownMenuButtons([button], false)).toEqual([]);
+    previewMenu.buttons = null;
   });
 });

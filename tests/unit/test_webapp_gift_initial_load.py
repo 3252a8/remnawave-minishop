@@ -75,6 +75,8 @@ def test_guest_gift_banner_requires_current_gift_intent_and_is_hidden_during_che
     )
     gift_mount_start = app_source.index("  <GiftFeature")
     gift_mount_end = app_source.index("  />", gift_mount_start)
+    # The preview of the sign-in screen in the admin panel shows no gift prompt either.
     assert (
-        "guestPromptBlocked={checkoutEntryRequested}" in app_source[gift_mount_start:gift_mount_end]
+        "guestPromptBlocked={checkoutEntryRequested || previewing.on}"
+        in app_source[gift_mount_start:gift_mount_end]
     )

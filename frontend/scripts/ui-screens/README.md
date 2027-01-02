@@ -25,10 +25,10 @@ to a shot. Matching hashes enable the “Confirmed changes” filter. Open
 
 ## What is captured
 
-- Every admin section from the sidebar (`[data-admin-section]`), so new
-  sections appear without editing anything.
+- Every admin section from the sidebar (`[data-admin-section]`), those in the menu
+  of the settings too, so new sections appear without editing anything.
 - Every tab of a section (`[role="tab"][data-value]`) and every settings screen
-  (`.settings-rail .cb-rail-item`), opened at runtime.
+  (the cards of its overview, `.settings-screens [data-settings-item]`), opened at runtime.
 - The cabinet screens, mock scenarios, detail pages and dialogs listed in
   [`manifest.mjs`](manifest.mjs). Add an entry there for a new dialog or
   scenario; ids follow `<surface>.<screen>[.<state>]`.

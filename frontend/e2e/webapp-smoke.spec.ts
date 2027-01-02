@@ -1,5 +1,6 @@
 import { test, expect, type ConsoleMessage, type Locator, type Page } from "@playwright/test";
 import { demoTransactionId } from "../src/lib/webapp/demoIdentities";
+import { openAdminSection as visitAdminSection } from "./adminNav";
 
 // Deterministic mock-smoke for the Svelte webapp (docs-demo build, mockApi, no
 // backend). This is the standing UI regression gate for webapp/admin
@@ -30,7 +31,6 @@ const CORE_ADMIN_SECTION_IDS = [
   "tariffs",
   "appearance",
   "translations",
-  "backups",
   "settings",
 ] as const;
 
@@ -328,9 +328,7 @@ async function assertFormFieldsNamed(page: Page, phase: string): Promise<void> {
 }
 
 async function openAdminSection(page: Page, id: string): Promise<Locator> {
-  const button = adminSectionButton(page, id);
-  await expect(button, `admin section button: ${id}`).toBeVisible();
-  await button.click();
+  await visitAdminSection(page, id);
   await expect(page).toHaveURL(new RegExp(`/demo/runtime/admin/${escapeRegExp(id)}(?:$|[/?#])`));
   const stage = activeAdminSection(page, id);
   await expect(stage, `active admin section: ${id}`).toBeVisible();
@@ -1037,12 +1035,14 @@ async function openUserDetailFromCurrentSection(
 
 /** Opens every screen of the settings with its tabs and folded cards. */
 async function exerciseSettingsScreens(page: Page, stage: Locator): Promise<void> {
-  const screens = stage.locator(".settings-rail .cb-rail-item");
-  await expect(screens).toHaveCount(16);
-  for (let index = 0; index < 16; index += 1) {
+  await expect(stage.locator("[data-settings-attention]")).toBeVisible();
+  await assertFormFieldsNamed(page, "admin-settings:overview");
+  const screens = page.locator(".admin-sidebar [data-settings-item]");
+  await expect(screens).toHaveCount(11);
+  for (let index = 0; index < 11; index += 1) {
     await screens.nth(index).click();
     await expect(screens.nth(index)).toHaveAttribute("aria-current", "page");
-    const id = await screens.nth(index).getAttribute("data-step");
+    const id = await screens.nth(index).getAttribute("data-settings-item");
     const tabs = stage.locator(".settings-tab:visible");
     const count = await tabs.count();
     for (let tab = 0; tab < Math.max(1, count); tab += 1) {
@@ -2712,16 +2712,13 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
 
   setPhase("admin-section-registry");
   for (const id of CORE_ADMIN_SECTION_IDS) {
-    await expect(adminSectionButton(page, id), `core admin section exists: ${id}`).toBeVisible();
-  }
-
-  for (const id of CORE_ADMIN_SECTION_IDS) {
     setPhase(`admin-section:${id}`);
     await openAdminSection(page, id);
   }
 
   setPhase("admin-backups:archive-contents");
-  const backupsStage = await openAdminSection(page, "backups");
+  const backupsStage = await openAdminSection(page, "settings");
+  await page.locator('.admin-sidebar [data-settings-item="data"]').click();
   await expect(backupsStage.getByRole("checkbox", { name: "БД" })).toHaveCount(0);
   await expect(backupsStage.locator(".backups-badges")).toHaveCount(0);
   await expect(backupsStage.getByRole("radio")).toHaveCount(2);
@@ -3053,7 +3050,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
   setPhase("admin-settings:panels-and-icon-dialog");
   const settingsStage = await openAdminSection(page, "settings");
   await exerciseSettingsScreens(page, settingsStage);
-  await settingsStage.locator('.settings-rail [data-step="payments"]').click();
+  await page.locator('.admin-sidebar [data-settings-item="payments"]').click();
   await settingsStage.locator('[data-open-provider="Platega"]').click();
   const providerEditor = page.locator('[data-provider-editor="Platega"]');
   const providerSteps = providerEditor.locator(".cb-rail-item");

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+import { openAdminSection } from "./adminNav";
 import { expectNothingToSave } from "./settingsSave";
 
 const locales: Record<"ru" | "en", Record<string, string>> = {
@@ -82,10 +83,8 @@ for (const width of [1280, 390]) {
       await expect(warning).toHaveCount(0);
 
       for (const enabled of [true, false]) {
-        const menu = page.locator(".admin-mobile-toggle");
-        if (await menu.isVisible()) await menu.click();
-        await page.locator('[data-admin-section="settings"]').click();
-        await page.locator('.settings-rail [data-step="operation"]').click();
+        await openAdminSection(page, "settings");
+        await page.locator('.settings-screens [data-settings-item="general"]').click();
         const manual = page.locator(
           '[data-settings-anchor="settings-field:MAINTENANCE_MODE_ENABLED"]'
         );
@@ -96,8 +95,7 @@ for (const width of [1280, 390]) {
         await save.click();
         await expectNothingToSave(page);
 
-        if (await menu.isVisible()) await menu.click();
-        await page.locator('[data-admin-section="stats"]').click();
+        await openAdminSection(page, "stats");
         if (enabled) {
           await expect(warning).toBeInViewport();
           await page.screenshot({

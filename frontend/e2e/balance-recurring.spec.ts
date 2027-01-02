@@ -44,8 +44,8 @@ for (const [device, viewport] of [
     }
     await page.screenshot({ path: path.join(screenshots, `after-settings-${device}.png`) });
     await body.getByRole("button", { name: "Настройки партнёрки" }).click();
-    await expect(page.getByRole("button", { name: "Провайдер «Баланс»" })).toBeVisible();
-    await page.getByRole("button", { name: "Провайдер «Баланс»" }).click();
+    await expect(page.getByRole("button", { name: "Настройки баланса" })).toBeVisible();
+    await page.getByRole("button", { name: "Настройки баланса" }).click();
     await expect(body).toBeVisible();
 
     await page.goto(checkout);

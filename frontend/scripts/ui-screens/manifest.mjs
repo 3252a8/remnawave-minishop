@@ -220,7 +220,7 @@ const adminScreens = [
       fullPage: false,
     },
   ],
-  ["admin.settings.menu-buttons", "/admin/settings/menu-buttons"],
+  ["admin.settings.menu-bot", "/admin/settings/menu/bot"],
   ...["user", "internal"].map((scope) => [
     `admin.translations.${scope}`,
     "/admin/translations",

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import manifest from "../webapp/settingsManifest.generated.json";
 import { paymentProviderGroups } from "./settingsLayout";
 import { describePaymentProvider } from "./settingsPayments";
-import { problemScreen, problemTarget, providerBroken } from "./settingsProblems";
+import { concernsSettings, problemScreen, problemTarget, providerBroken } from "./settingsProblems";
 import type { AdminSettingsSection } from "./settingsSections";
 import type { HealthAlert } from "./stores/healthStore";
 
@@ -25,6 +25,13 @@ describe("problems of the settings", () => {
     expect(problemScreen(wata)).toBe("payments");
     expect(providerBroken(provider("Wata"), [wata])).toBe(true);
     expect(providerBroken(provider("Platega"), [wata])).toBe(false);
+  });
+
+  it("speaks of the backups kept among the settings", () => {
+    const backups = { ...alert("backups_dir_not_writable"), sections: ["backups"] };
+    expect(concernsSettings(backups)).toBe(true);
+    expect(problemScreen(backups)).toBe("data");
+    expect(concernsSettings({ ...alert("tariffs_missing"), sections: ["tariffs"] })).toBe(false);
   });
 
   it("knows a system whose name has a space", () => {

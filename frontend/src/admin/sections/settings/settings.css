@@ -1,5 +1,5 @@
-/* The Settings page: the screens, one of them and what the customer sees. The page scrolls as
-   a whole; the list and the preview stay in sight. */
+/* The Settings page: one screen and what the customer sees of it. Every screen has the same
+   frame and fills it; the page scrolls as a whole, the preview stays in sight. */
 .settings-bar {
   position: relative;
   z-index: 8;
@@ -42,34 +42,39 @@
       var(--content-safe-area-bottom, 0px)
   );
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 0 28px;
   min-width: 0;
 }
-.settings-rail {
-  position: sticky;
-  top: 0;
-  max-height: var(--settings-stay);
-  overflow: auto;
-  scrollbar-width: thin;
-}
-.settings-page .settings-rail > nav.cb-rail {
-  padding: 4px 4px 16px 0;
-  border: 0;
-  overflow: visible;
-}
-.settings-page .settings-rail > nav.cb-rail > p:first-child {
-  margin-top: 0;
+.settings-page[hidden] {
+  display: none;
 }
 .settings-main {
   container: settings-main / inline-size;
   min-width: 0;
-  max-width: 860px;
 }
 .cb-editor-middle.settings-main {
   container-name: cb-mid settings-main;
-  max-width: none;
+}
+/* The cards of a screen: one under another, in two columns where the page is wide. */
+.settings-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.settings-column {
+  container: settings-main / inline-size;
+  min-width: 0;
+}
+@container settings-main (min-width: 1080px) {
+  .settings-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+  }
+  .settings-column:only-child {
+    grid-column: 1 / -1;
+  }
 }
 .settings-aside {
   position: sticky;
@@ -79,39 +84,45 @@
 }
 @media (min-width: 1280px) {
   .settings-page.has-preview {
-    grid-template-columns: 216px minmax(0, 1fr) minmax(280px, 330px);
-  }
-  .settings-page.has-preview.is-wide {
-    grid-template-columns: 52px minmax(340px, 1fr) minmax(0, 1.5fr);
-    gap: 0 20px;
+    grid-template-columns: minmax(0, 1fr) 330px;
   }
 }
-
-.settings-screen-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 14px;
+/* What the preview shows stands first; the devices keep their place with it and without. */
+.cb-preview[data-settings-preview] > .cb-preview-bar,
+.cb-preview[data-settings-preview] > .cb-preview-bar.has-tools {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
 }
-.settings-screen-head > div {
-  flex: 1;
-  min-width: 0;
+/* A phone's window has no «Full screen»: no place is kept for it. */
+.cb-preview[data-settings-preview] > .cb-preview-bar:not(:has([data-preview-large])) {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
-.settings-screen-head h2 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
+.cb-preview[data-settings-preview] .cb-preview-devices > button {
+  width: 42px;
 }
-.settings-screen-head p {
-  margin: 3px 0 0;
-  color: var(--admin-muted);
-  font-size: 13px;
-  line-height: 1.45;
+.cb-preview[data-settings-preview] .cb-segmented-field {
+  grid-column: 1;
+  grid-row: 1;
 }
-.settings-to-list.admin-btn {
-  display: none;
+/* A computer screen in the column is as high as it comes out, under the bar at once. */
+.settings-aside .cb-preview[data-settings-preview].is-fill > .cb-preview-desk {
+  flex: none;
+  min-height: 0;
+  container-type: normal;
+}
+.settings-aside .cb-preview[data-settings-preview].is-fill .cb-preview-desktop {
+  width: 100%;
+}
+.settings-aside
+  .cb-preview[data-settings-preview].is-fill[data-device="desktop"]
+  > .cb-preview-note {
+  margin-top: 0;
+}
+.cb-preview .menu-preview-trigger.admin-btn {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
 }
 
 .settings-screen-problems {
@@ -229,11 +240,6 @@
 .settings-card-head > .cb-segmented-field {
   flex: 0 0 210px;
 }
-.settings-aside .preview-controls,
-.cb-preview-over .preview-controls {
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
-}
 /* The page gives these blocks their edges: their own were for the former accordion. */
 .settings-main .admin-login-method-hints {
   margin-bottom: 16px;
@@ -261,8 +267,14 @@
 .settings-program :is(.admin-card-body, .admin-settings-field-groups) {
   padding: 0;
 }
-.settings-program .admin-settings-field-groups {
+.settings-program .admin-settings-field-groups,
+.settings-program .settings-columns,
+.settings-program .settings-column {
   gap: 16px;
+}
+.settings-program .settings-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .settings-program .admin-setting.admin-setting-card {
   margin-bottom: 0;
@@ -345,7 +357,7 @@
   font-size: 12.5px;
   line-height: 1.4;
 }
-.setting-line .setting-line-key {
+:is(.setting-line, .login-method-line, .login-wide-choice) .setting-line-key {
   color: var(--admin-dim);
   font-size: 11px;
   overflow-wrap: anywhere;
@@ -461,7 +473,10 @@
 }
 
 @container settings-main (max-width: 640px) {
-  .settings-card .setting-line:not(.is-switch, .admin-setting--full-width) {
+  .settings-card .setting-line:not(.is-switch, .admin-setting--full-width),
+  .settings-program
+    .admin-settings-field-group-body
+    .admin-setting:not(:has(.admin-setting-switch)) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 240px);
   }
   /* Between the words and the control the way back would leave both a strip: it goes under. */
@@ -532,7 +547,7 @@
     box-shadow: none;
   }
   .settings-tab {
-    padding-inline: 8px;
+    padding-inline: 6px;
   }
   /* A notice and a card that leads elsewhere: the words over the whole width, then the way. */
   .settings-main .admin-settings-warning-action {
@@ -548,84 +563,31 @@
     margin-left: -10px;
   }
 }
+/* Where the sidebar is a drawer, the page lists the screens and opens one in their place: a
+   screen keeps the search and the preview, the rest of the bar stands over the list. */
 @media (max-width: 1023px) {
-  .settings-page {
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: 0 20px;
+  .settings-bar:not(.is-list) > :is(.settings-problems-trigger, [data-settings-keys]) {
+    display: none;
   }
 }
-/* A phone shows the list of screens or one of them. */
-@media (max-width: 759px) {
-  .settings-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .settings-page.is-list > .settings-main,
-  .settings-page:not(.is-list) > .settings-rail {
-    display: none;
-  }
-  .settings-rail {
-    position: static;
-    max-height: none;
-  }
-  .settings-page .settings-rail > nav.cb-rail {
-    padding: 0;
-  }
-  .settings-page .settings-rail .cb-rail-item {
-    grid-template-columns: 22px minmax(0, 1fr) 16px;
-    min-height: 58px;
-    padding-inline: 6px;
-  }
-  .settings-page .settings-rail .cb-rail-item[aria-current] {
-    background: transparent;
-  }
-  .settings-page .settings-rail .cb-rail-item > .cb-rail-go {
-    display: block;
-    grid-column: 3;
-    grid-row: 1 / 3;
-  }
-  .settings-to-list.admin-btn {
-    display: inline-flex;
-  }
-  /* Back, the name and the preview on one line, the explanation under them. */
-  .settings-screen-head {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px 10px;
-  }
-  .settings-screen-name {
-    display: contents;
-  }
-  .settings-screen-head h2 {
-    font-size: 19px;
-  }
-  .settings-screen-head p {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin: 0;
-  }
-  .settings-bar {
-    margin-bottom: 4px;
-  }
-  .settings-bar:not(.is-list) > :not(.admin-settings-search) {
-    display: none;
-  }
-  .settings-bar .admin-settings-search {
+@media (max-width: 560px) {
+  .settings-bar.is-list .admin-settings-search {
     flex-basis: 100%;
   }
-  .settings-bar .admin-btn {
+  .settings-bar.is-list .admin-btn {
     flex: 1 1 auto;
   }
-}
-@media (max-width: 360px) {
-  .settings-screen-head h2 {
-    font-size: 17px;
+  .settings-bar > [data-open-preview] {
+    width: 38px;
+    padding: 0;
   }
-  .settings-screen-head > [data-open-preview] {
-    padding-inline: 10px;
-  }
-  .settings-screen-head > [data-open-preview] svg {
-    display: none;
+  .settings-bar > [data-open-preview] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 /* The editor of a payment system on a phone: what is changed stands on the line of its name,

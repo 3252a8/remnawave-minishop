@@ -60,6 +60,11 @@ export type SettingField = {
   overridden?: boolean;
   value_source?: string | null;
   has_value?: boolean;
+  /** What a reset returns to; a secret tells only whether `.env` has one. */
+  env_value?: unknown;
+  env_has_value?: boolean;
+  /** The server does not follow this switch: `.env` forbids it. */
+  inactive?: boolean;
   secret?: boolean;
   placeholder?: string;
   description?: string;

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick, type Snippet } from "svelte";
+  import { onDestroy, onMount, tick, untrack, type Snippet } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
+  import { MediaQuery } from "svelte/reactivity";
   import {
     getAdminApi,
     getHealthStore,
@@ -13,15 +14,18 @@
   } from "$lib/admin/apiTokenApi";
   import { createSettingsFieldTools } from "$lib/admin/settingsFieldTools.svelte";
   import {
-    SETTINGS_SCREEN_GROUPS,
-    SETTINGS_SCREEN_TABS,
     paymentProviderGroups,
     placeSettings,
     resolveSettingsTarget,
     settingsTargetRoute,
-    type SettingsScreenId,
     type SettingsTarget,
   } from "$lib/admin/settingsLayout";
+  import {
+    SETTINGS_SCREEN_TABS,
+    settingsScreenKey,
+    type SettingsScreenId,
+  } from "$lib/admin/settingsScreens";
+  import { publishSettingPlaces } from "$lib/admin/settingPlaces.svelte";
   import {
     buttonAudience,
     describePaymentProvider,
@@ -29,9 +33,9 @@
     providerEnabled,
     providerStepOf,
   } from "$lib/admin/settingsPayments";
-  import { loginMethods } from "$lib/admin/settingsLogin";
+  import { isLoginWide, LOGIN_WIDE_FOLD, loginMethods } from "$lib/admin/settingsLogin";
   import { paymentMethodOrderItems } from "$lib/admin/paymentMethodsOrder";
-  import { problemScreen, providerBroken } from "$lib/admin/settingsProblems";
+  import { concernsSettings, providerBroken } from "$lib/admin/settingsProblems";
   import {
     buildSettingsSearchEntries,
     normalizeSettingsSearchText,
@@ -49,38 +53,46 @@
   } from "$lib/admin/settingsSections";
   import { registerHeaderChanges } from "$lib/admin/sectionActions.svelte";
   import { screenState } from "$lib/admin/settingsStates";
+  import { settingsTips } from "$lib/admin/settingsTips";
   import { filterServerStatusSettings } from "$lib/admin/serverStatusSettings";
   import type { SettingsSavedPayload } from "$lib/admin/stores/settingsStore";
   import { createPreviewSize } from "$lib/builder/previewSize.svelte";
+  import { searchWithoutExtensionTab } from "$lib/extensions/composition";
   import { withRoutePrefix } from "$lib/webapp/routes.js";
   import type { Translate } from "$lib/webapp/types";
   import { Dialog } from "$components/ui/index.js";
-  import { ArrowLeft, Eye, Code } from "$components/ui/icons.js";
+  import { Eye, Code } from "$components/ui/icons.js";
   import { AdminButton } from "$components/patterns/admin/index.js";
-  import BuilderRail, { type BuilderRailItem } from "../builder/BuilderRail.svelte";
+  import type { SettingsMenuGroup, SettingsMenuItem } from "../settingsMenu";
   import PaymentEditor from "./settings/PaymentEditor.svelte";
   import SettingsChanges from "./settings/SettingsChanges.svelte";
   import SettingsIconPicker from "./settings/SettingsIconPicker.svelte";
+  import SettingsHome from "./settings/SettingsHome.svelte";
+  import SettingsList from "./settings/SettingsList.svelte";
   import SettingsLoadStatus from "./settings/SettingsLoadStatus.svelte";
   import SettingsPreview from "./settings/SettingsPreview.svelte";
   import SettingsProblems from "./settings/SettingsProblems.svelte";
   import SettingsScreen from "./settings/SettingsScreen.svelte";
   import SettingsScreenProblems from "./settings/SettingsScreenProblems.svelte";
   import SettingsSearch from "./settings/SettingsSearch.svelte";
-  import { SCREEN_ICONS } from "./settings/screenIcons";
   import { shownPayments, stepName } from "./settings/paymentWords";
   import { createSettingsPage, provideSettingsPage } from "./settings/settingsPage.svelte";
   import { createTelegramMenuSettingsAdapter } from "./settings/telegramMenuSettings";
   import { installBuilderStyles } from "../builder/builderStyles";
   import "./settings/settings.css";
 
-  // The settings by what the owner sets up: the screens with their state on the left, one
-  // screen in the middle, and what the customer will see beside it. A payment system opens in
-  // the editors' shell. Changes of every screen are saved together, by the page's one Save.
+  // The settings by what the owner sets up: the overview with what is worth doing and every
+  // screen, then one screen and, where the settings change what the customer sees, its preview
+  // beside it. The menu of the screens is the panel's sidebar. A payment system opens in the
+  // editors' shell.
+  // Changes of every screen are saved together, by the page's one Save.
   let {
     at,
+    t,
+    fmtDate,
     onSettingsSaved,
     currentLang = "ru",
+    settingsMenu = [],
     settingsPath = [],
     routePrefix = "",
     appRepositoryUrl = "https://minishop.minidoc.cc/",
@@ -88,8 +100,12 @@
     onNavigateSection = () => {},
   }: {
     at: Translate;
+    /** The words of the customer's app: the preview speaks them. */
+    t: Translate;
+    fmtDate: (value: unknown) => string;
     onSettingsSaved: (payload: SettingsSavedPayload) => void | Promise<void>;
     currentLang?: string;
+    settingsMenu?: SettingsMenuGroup[];
     settingsPath?: SettingsPath;
     routePrefix?: string;
     appRepositoryUrl?: string;
@@ -100,16 +116,15 @@
   installBuilderStyles();
 
   const KEYS_SHOWN = "minishop_admin_settings_keys";
-  const PREVIEWED = new Set<SettingsScreenId>([
-    "payments",
-    "login-methods",
-    "notifications",
-    "bot",
-    "menu-buttons",
-    "operation",
-  ]);
+  /** What the customer sees changes with these settings; the preview keeps its place on each tab. */
+  const PREVIEWED = new Set<SettingsScreenId>(["payments", "login-methods", "menu"]);
+  /** The archives are a page of their own: they open even when the settings failed to load. */
+  const WITHOUT_SETTINGS: SettingsScreenId = "data";
   /** Their editors save through contracts of their own: the draft lives while they are mounted. */
-  const KEPT: SettingsScreenId[] = ["programs", "menu-buttons"];
+  const KEPT: Partial<Record<SettingsScreenId, readonly string[]>> = {
+    programs: ["referral", "partner"],
+    menu: ["buttons"],
+  };
 
   const store = getSettingsStore();
   const translations = getTranslationsStore();
@@ -124,15 +139,20 @@
   let showKeys = $state(readKeysShown());
   /** Right after the press: what has appeared, for on a phone the settings are a screen away. */
   let keysExplained = $state(false);
-  let visited = $state<SettingsScreenId[]>([]);
+  /** The kept screens and tabs opened so far: `menu`, `menu/buttons`. */
+  let visited = $state<string[]>([]);
   let menuPreview = $state<{ tools: Snippet; view: Snippet } | null>(null);
   let previewOpen = $state(false);
   let appliedPath = "";
+  /** On a phone the way back from a screen leads to the same place of the overview. */
+  const phone = new MediaQuery("max-width: 1023px");
+  let overviewTop = 0;
   let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
   const sections = $derived(
     settingsEditorSections((store.settingsSections || []) as AdminSettingsSection[])
   );
+  const failed = $derived(!sections.length && Boolean(store.settingsLoadError));
   const shown = $derived(
     filterServerStatusSettings(sections, store.settingsDirty, revealedKey)
       .filter((section) => !SETTINGS_SECTION_IDS_HIDDEN_IN_GENERAL_SETTINGS.has(section.id))
@@ -146,12 +166,7 @@
   );
   const placed = $derived(placeSettings(shown));
   const providers = $derived(paymentProviderGroups(shown).map(describePaymentProvider));
-  const alerts = $derived(
-    health.alerts.filter(
-      (alert) =>
-        alert.sections.includes("settings") && !alert.message_key.startsWith("panel_api_version_")
-    )
-  );
+  const alerts = $derived(health.alerts.filter(concernsSettings));
   const screen = $derived<SettingsScreenId>(target?.screen ?? "general");
   const tab = $derived(target?.tab ?? SETTINGS_SCREEN_TABS[screen]?.[0]);
   const provider = $derived(providers.find((item) => item.id === target?.provider));
@@ -174,46 +189,29 @@
   const payments = $derived.by(() =>
     paymentsFor(screen === "payments" && tab === "order" ? page.wordsLanguage : currentLang)
   );
-  // The payments are the same on every tab, but beside the common rules there is nothing to see.
-  const previewed = $derived(
-    PREVIEWED.has(screen) &&
-      !(screen === "payments" && tab === "common") &&
-      !(screen === "menu-buttons" && !menuPreview)
+  /** The settings open with their overview; a screen takes its place. */
+  const overview = $derived(!target);
+  const previewed = $derived(PREVIEWED.has(screen) && !overview);
+  const ownButtons = $derived(screen === "menu" && tab === "buttons");
+  const menuWithoutSettings = $derived(
+    settingsMenu
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => item.section || item.screen === WITHOUT_SETTINGS),
+      }))
+      .filter((group) => group.items.length)
+  );
+  const tips = $derived(
+    settingsTips({
+      tools,
+      logins: methods.length,
+      payments: providers.filter((item) => providerEnabled(item, tools.value)).length,
+      reported: new Set(alerts.map((alert) => alert.message_key)),
+    })
   );
   const size = createPreviewSize(() => null, "min-width: 1280px");
 
-  const screenName = (id: SettingsScreenId) => at(`settings_screen_${id.replace(/-/g, "_")}`);
-  const changedScreens = $derived(
-    new Set(
-      placed
-        .filter(({ field }) => tools.dirty(field.key))
-        .map(({ place }): SettingsScreenId => place.screen)
-    )
-  );
-  const rail = $derived(
-    SETTINGS_SCREEN_GROUPS.map((group) => ({
-      heading: at(`settings_group_${group.id}`),
-      items: group.screens.map((id): BuilderRailItem => {
-        const state = screenState(id, { tools, placed, providers });
-        const problems = alerts.filter((alert) => problemScreen(alert) === id);
-        const problem = problems.find((alert) => alert.severity === "error") ?? problems[0];
-        const changed = changedScreens.has(id);
-        return {
-          id,
-          name: screenName(id),
-          icon: SCREEN_ICONS[id],
-          line: problem
-            ? at("settings_state_problem")
-            : changed && !state.tone
-              ? at("settings_state_changed")
-              : state.line,
-          tone: problem ? (problem.severity === "error" ? "error" : "warning") : state.tone,
-          changed: changed && !problem && !state.tone,
-        };
-      }),
-    }))
-  );
-
+  const screenName = (id: SettingsScreenId) => at(settingsScreenKey(id));
   function readKeysShown(): boolean {
     try {
       return window.localStorage.getItem(KEYS_SHOWN) === "1";
@@ -240,6 +238,7 @@
   function pathOf(key: string): string {
     const place = placeOf(key);
     if (!place) return "";
+    if (isLoginWide(key)) return `${screenName(place.screen)} / ${at("settings_login_wide")}`;
     const owner = providerOf(place.group);
     if (owner) {
       const step = providerStepOf(owner, key);
@@ -279,6 +278,7 @@
       searchText: searchText(label, description, at(`marketing_programs_${id}_keywords`), extra),
     };
   }
+  const accessPath = $derived(`${screenName("access")} / ${at("settings_tab_access")}`);
   const entries = $derived<SettingsSearchEntry[]>([
     ...buildSettingsSearchEntries(sections, {
       sectionTitle,
@@ -322,11 +322,11 @@
       subsectionId: "administrators",
       label: at("roles_title", {}, "Administrators"),
       description: at("roles_hint"),
-      pathLabel: screenName("access"),
+      pathLabel: accessPath,
       anchorKey: "",
       searchText: searchText(at("roles_title"), at("roles_hint"), "ADMINISTRATORS"),
     },
-    { ...apiTokensSettingsSearchEntry(at), pathLabel: screenName("access") },
+    { ...apiTokensSettingsSearchEntry(at), pathLabel: accessPath },
   ]);
 
   function choose(entry: SettingsSearchEntry): void {
@@ -338,7 +338,7 @@
       if (tools.field(entry.key)) void show(entry.key);
     } else if (entry.key === "ADMINISTRATORS" || entry.key === "API_TOKENS") {
       const group = entry.key === "API_TOKENS" ? API_TOKENS_SETTINGS_SUBSECTION : "administrators";
-      open({ screen: "access", group });
+      open({ screen: "access", tab: "access", group });
     } else {
       revealedKey = entry.key;
       jump(entry.key);
@@ -374,6 +374,7 @@
   async function show(key: string): Promise<void> {
     clearTimeout(highlightTimer);
     highlighted = key;
+    if (isLoginWide(key)) page.open(LOGIN_WIDE_FOLD);
     highlightTimer = setTimeout(() => (highlighted = ""), 2600);
     await tick();
     // An editor opens and a program loads its rows a moment later: wait for the row itself.
@@ -409,18 +410,23 @@
     arrive(next);
     writeRoute(settingsTargetRoute(next), replace);
   }
+  const scroller = () => document.querySelector(".admin-main");
   function arrive(next: SettingsTarget): void {
+    if (!target) overviewTop = phone.current ? (scroller()?.scrollTop ?? 0) : 0;
     const moved = next.screen !== target?.screen || next.tab !== target?.tab;
     target = next;
     previewOpen = false;
     keysExplained = false;
-    if (KEPT.includes(next.screen) && !visited.includes(next.screen))
-      visited = [...visited, next.screen];
+    if (KEPT[next.screen]) {
+      const open = `${next.screen}/${next.tab ?? SETTINGS_SCREEN_TABS[next.screen]?.[0]}`;
+      const fresh = [next.screen, open].filter((id) => !visited.includes(id));
+      if (fresh.length) visited = [...visited, ...fresh];
+    }
     if (next.group) {
       if (next.group.startsWith("method-")) page.open(next.group);
       void tick().then(() => reveal(`[data-settings-block="${CSS.escape(next.group!)}"]`));
     } else if (moved && !next.provider) {
-      document.querySelector(".admin-main")?.scrollTo({ top: 0 });
+      scroller()?.scrollTo({ top: 0 });
     }
   }
   function writeRoute(segments: SettingsPath, replace = false): void {
@@ -429,11 +435,9 @@
     const suffix = segments.length ? `/${segments.join("/")}` : "";
     const path = withRoutePrefix(`/admin/settings${suffix}`, routePrefix);
     if (window.location.pathname === path) return;
-    window.history[replace ? "replaceState" : "pushState"](
-      null,
-      "",
-      `${path}${window.location.search}`
-    );
+    // The tab of a plugin belongs to the screen it was opened on.
+    const search = replace ? window.location.search : searchWithoutExtensionTab();
+    window.history[replace ? "replaceState" : "pushState"](null, "", `${path}${search}`);
     onSettingsPathChange(segments);
   }
   /** The panel hands over at most what its route keeps; the address may know more. */
@@ -458,20 +462,27 @@
   }
   $effect(() => {
     const asked = normalizeSettingsPath(settingsPath);
-    if (!shown.length) return;
     const fromUrl = urlPath();
     const path = fromUrl.length > asked.length ? fromUrl : asked;
+    if (!shown.length && !(failed && path[0] === WITHOUT_SETTINGS)) {
+      target = null;
+      return;
+    }
     const key = settingsPathKey(path);
     if (key === appliedPath && (target || !key)) return;
     appliedPath = key;
     const next = resolveSettingsTarget(path, shown);
     if (next) arrive(next);
-    else target = null;
+    else if (target) {
+      target = null;
+      void tick().then(() => scroller()?.scrollTo({ top: overviewTop }));
+    }
   });
 
   const page = provideSettingsPage(
     createSettingsPage({
       tools,
+      t: () => t,
       language: () => currentLang,
       showKeys: () => showKeys,
       highlighted: () => highlighted,
@@ -484,6 +495,18 @@
         if (next) open(next);
       },
     })
+  );
+  function openItem(item: SettingsMenuItem): void {
+    if (item.screen) open({ screen: item.screen });
+    else if (item.section) onNavigateSection(item.section.id);
+  }
+  // The address takes the place of a former one, and the header and the menu follow it.
+  $effect(() => {
+    const route = target && settingsTargetRoute(target);
+    if (route) untrack(() => settingsPathKey(route) !== appliedPath && writeRoute(route, true));
+  });
+  $effect(() =>
+    publishSettingPlaces(new Map(placed.map(({ field, place }) => [field.key, place.screen])))
   );
   const save = () => void store.saveSettings(onSettingsSaved);
   const iconValue = (field: AdminSettingField | null) =>
@@ -505,11 +528,14 @@
   <SettingsScreen
     screen={id}
     tab={id === screen ? tab : undefined}
+    kept={KEPT[id] ?? []}
+    {visited}
     {placed}
     {providers}
     {alerts}
     languages={translations.translationLanguages || []}
     {telegramMenu}
+    {fmtDate}
     ontab={(next) => open({ screen: id, tab: next })}
     onprovider={(next) => open({ screen: "payments", tab: "providers", provider: next })}
     onmenupreview={(parts) => (menuPreview = parts)}
@@ -521,12 +547,11 @@
   <SettingsPreview
     {screen}
     {payments}
-    loginMethods={methods}
-    placeBeside={tab === "order" && size.beside && !previewOpen}
+    {ownButtons}
     bind:device={size.device}
     {large}
-    telegram={screen === "menu-buttons" ? menuPreview?.view : undefined}
-    telegramTools={screen === "menu-buttons" ? menuPreview?.tools : undefined}
+    telegram={ownButtons ? menuPreview?.view : undefined}
+    telegramTools={ownButtons ? menuPreview?.tools : undefined}
   />
 {/snippet}
 
@@ -536,10 +561,10 @@
 
 <SettingsLoadStatus {at} {currentLang} empty={!shown.length} />
 {#if shown.length}
-  <!-- On a phone a screen keeps the search; the rest of the bar is over the list of screens. -->
-  <div class={["settings-bar", { "is-list": !target }]}>
+  <!-- On a phone a screen keeps the search; the rest of the bar is on the overview. -->
+  <div class={["settings-bar", { "is-list": overview }]}>
     <SettingsSearch {at} {entries} current={highlighted} onchoose={choose} />
-    <SettingsProblems {alerts} onjump={jump} />
+    {#if !overview}<SettingsProblems {alerts} onjump={jump} />{/if}
     <AdminButton
       data-settings-keys
       aria-pressed={showKeys}
@@ -547,54 +572,45 @@
       onclick={toggleKeys}
       ><Code size={15} aria-hidden="true" />{at("settings_show_keys")}</AdminButton
     >
+    {#if previewed && !size.beside && !provider}
+      <AdminButton data-open-preview onclick={() => (previewOpen = true)}
+        ><Eye size={16} aria-hidden="true" /><span>{at("settings_preview")}</span></AdminButton
+      >
+    {/if}
     {#if keysExplained}
       <p class="settings-keys-note" role="status">{at("settings_show_keys_note")}</p>
     {/if}
   </div>
+  {#if overview}
+    <SettingsHome {tips} {alerts} onjump={jump} />
+    <SettingsList
+      menu={settingsMenu}
+      stateOf={(id) => screenState(id, { tools, placed, providers })}
+      {alerts}
+      onopen={openItem}
+    />
+  {/if}
+{:else if failed && overview}
+  <SettingsList
+    menu={menuWithoutSettings}
+    stateOf={() => ({ line: "" })}
+    {alerts}
+    onopen={openItem}
+  />
+{/if}
+{#if shown.length || target}
+  <!-- The overview hides the kept screens, not drops them: their drafts live on. -->
   <div
-    class={[
-      "settings-page",
-      { "is-list": !target, "has-preview": previewed, "is-wide": size.wide },
-    ]}
-    data-settings-screen={screen}
+    class={["settings-page", { "has-preview": previewed }]}
+    data-settings-screen={overview ? undefined : screen}
+    hidden={overview}
   >
-    <div class="settings-rail">
-      <BuilderRail
-        label={at("settings_screens")}
-        groups={rail}
-        current={screen}
-        compact={size.wide && previewed}
-        stacked
-        onselect={(id) => open({ screen: id as SettingsScreenId })}
-      />
-    </div>
     <div class="settings-main">
-      <header class="settings-screen-head">
-        <AdminButton
-          size="icon"
-          class="settings-to-list"
-          aria-label={at("settings_all_screens")}
-          title={at("settings_all_screens")}
-          onclick={() => {
-            target = null;
-            writeRoute([]);
-          }}><ArrowLeft size={18} /></AdminButton
-        >
-        <div class="settings-screen-name">
-          <h2>{screenName(screen)}</h2>
-          <p>{at(`settings_screen_${screen.replace(/-/g, "_")}_hint`)}</p>
-        </div>
-        {#if previewed && !size.beside && !provider}
-          <AdminButton data-open-preview onclick={() => (previewOpen = true)}
-            ><Eye size={16} aria-hidden="true" />{at("settings_preview")}</AdminButton
-          >
-        {/if}
-      </header>
       <SettingsScreenProblems {screen} {alerts} onjump={jump} />
-      {#each visited as id (id)}
-        <div hidden={id !== screen}>{@render screenBody(id)}</div>
+      {#each Object.keys(KEPT).filter((id) => visited.includes(id)) as id (id)}
+        <div hidden={id !== screen}>{@render screenBody(id as SettingsScreenId)}</div>
       {/each}
-      {#if !KEPT.includes(screen)}{#key screen}{@render screenBody(screen)}{/key}{/if}
+      {#if !KEPT[screen] && !overview}{#key screen}{@render screenBody(screen)}{/key}{/if}
     </div>
     {#if previewed && size.beside && !provider}
       <aside class="settings-aside" aria-label={at("settings_preview")}>

@@ -27,7 +27,12 @@ from bot.app.web.webapp.cache_helpers import refresh_webapp_runtime_after_settin
 from bot.services.entitlements import features as entitlement_features
 from bot.services.partner_withdrawal_service import PartnerWithdrawalService
 from bot.services.required_channel_diagnostics import check_required_channel
-from bot.services.settings_override_service import current_value, update_overrides
+from bot.services.settings_override_service import (
+    current_value,
+    environment_settings,
+    is_provider_setting,
+    update_overrides,
+)
 from bot.services.telegram_bot_commands import BOT_MENU_SETTING_KEY, sync_telegram_bot_commands
 from bot.services.telegram_chat_menu import sync_telegram_chat_menu
 from bot.utils.locale_defaults import localized_purchase_description
@@ -131,6 +136,28 @@ _PURCHASE_DESCRIPTION_LANGUAGES = {
 }
 
 
+def _shown_value(settings: Settings, key: str) -> Any:
+    value = current_value(settings, key)
+    if key == "SUBSCRIPTION_GRACE_DAYS" and value == 0:
+        return settings.subscription_grace_duration
+    if key in _PURCHASE_DESCRIPTION_LANGUAGES:
+        # The editor shows the text customers read, not the English placeholder.
+        return localized_purchase_description(
+            str(value or ""), _PURCHASE_DESCRIPTION_LANGUAGES[key]
+        )
+    return value
+
+
+def _inactive_settings(settings: Settings) -> set[str]:
+    """Switches the server does not follow, whatever the panel says."""
+    inactive = set()
+    if not settings.TELEGRAM_ENABLED:
+        inactive.add("TELEGRAM_LOGIN_ENABLED")
+    if not settings.qa_auth_allowed:
+        inactive.add("QA_AUTH_ENABLED")
+    return inactive
+
+
 async def admin_settings_get_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     settings: Settings = get_settings(request)
@@ -150,6 +177,8 @@ async def admin_settings_get_route(request: web.Request) -> web.Response:
         overrides = await app_settings_dal.get_overrides_with_meta(session)
 
     overrides_by_key = {entry["key"]: entry for entry in overrides}
+    environment = environment_settings() if overrides_by_key else None
+    inactive = _inactive_settings(settings)
 
     fields = manifest_payload()
     webhook_base_url = str(settings.WEBHOOK_BASE_URL or "").strip().rstrip("/")
@@ -164,14 +193,7 @@ async def admin_settings_get_route(request: web.Request) -> web.Response:
                 "fields": [],
             }
         override = overrides_by_key.get(key)
-        value = current_value(settings, key)
-        if key == "SUBSCRIPTION_GRACE_DAYS" and value == 0:
-            value = settings.subscription_grace_duration
-        if key in _PURCHASE_DESCRIPTION_LANGUAGES:
-            # The editor shows the text customers read, not the English placeholder.
-            value = localized_purchase_description(
-                str(value or ""), _PURCHASE_DESCRIPTION_LANGUAGES[key]
-            )
+        value = _shown_value(settings, key)
         is_secret = bool(field.get("secret"))
         stored_override = bool(override)
         overridden = stored_override
@@ -199,6 +221,16 @@ async def admin_settings_get_route(request: web.Request) -> web.Response:
             response_field["read_error"] = read_error
         if is_secret:
             response_field["has_value"] = bool(value)
+        # A provider's own settings and the guide read from files are left as they were.
+        own = key != "SUBSCRIPTION_PAGE_CONFIG_JSON" and not is_provider_setting(key)
+        if environment and stored_override and own:
+            env_value = _shown_value(environment, key)
+            if is_secret:
+                response_field["env_has_value"] = bool(env_value)
+            else:
+                response_field["env_value"] = env_value
+        if key in inactive:
+            response_field["inactive"] = True
         if key == "PAYMENT_METHODS_ORDER":
             response_field["payment_method_options"] = payment_method_order_options(settings)
         if field.get("money_minor"):

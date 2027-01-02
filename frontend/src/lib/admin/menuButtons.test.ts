@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cabinetMenuButtons,
   createMenuButtonDraft,
   parseMenuButtonDrafts,
   reorderMenuButtonDrafts,
@@ -102,5 +103,48 @@ describe("menu button drafts", () => {
       buttons: [button],
       invalid: false,
     });
+  });
+});
+
+describe("the cabinet's own buttons", () => {
+  const draft = (id: string, more: Record<string, unknown> = {}) => ({
+    ...createMenuButtonDraft(["ru", "en"]),
+    id,
+    target: "https://example.com",
+    labels: { ru: `${id} по-русски`, en: id },
+    ...more,
+  });
+  const shown = (buttons: unknown[], place: "telegram" | "browser", language = "en") =>
+    cabinetMenuButtons(JSON.stringify(buttons), place, language, "ru");
+
+  it("stand where their marks say", () => {
+    const buttons = [
+      draft("everywhere"),
+      draft("mini", { show_in_browser: false }),
+      draft("site", { show_in_telegram_webapp: false }),
+      draft("bot_only", { show_in_browser: false, show_in_telegram_webapp: false }),
+    ];
+    expect(shown(buttons, "telegram").map(({ id }) => id)).toEqual(["everywhere", "mini"]);
+    expect(shown(buttons, "browser").map(({ id }) => id)).toEqual(["everywhere", "site"]);
+  });
+
+  it("leave out a button that is not ready", () => {
+    const buttons = [
+      draft("no_target", { target: " " }),
+      draft("no_words", { labels: { ru: "", en: " " } }),
+      draft("no_scheme", { target: "example.com/news" }),
+      draft("no_path", { kind: "page", target: "help" }),
+      draft("ready"),
+    ];
+    expect(shown(buttons, "browser").map(({ id }) => id)).toEqual(["ready"]);
+    expect(cabinetMenuButtons("{oops", "browser", "ru", "ru")).toEqual([]);
+  });
+
+  it("speak the customer's language, then the shop's, then any", () => {
+    const words = (labels: Record<string, string>, language: string) =>
+      shown([draft("words", { labels })], "browser", language)[0]?.label;
+    expect(words({ ru: "Новости", en: "News" }, "en-US")).toBe("News");
+    expect(words({ ru: "Новости", de: "Neues" }, "en")).toBe("Новости");
+    expect(words({ de: "Neues" }, "en")).toBe("Neues");
   });
 });

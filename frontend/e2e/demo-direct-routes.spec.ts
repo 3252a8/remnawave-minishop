@@ -15,8 +15,10 @@ test("every admin demo section boots from its direct runtime URL", async ({ page
     route = id;
     const response = await page.goto(`/demo/runtime/admin/${id}`);
     expect(response?.status(), `HTTP status for ${id}`).toBe(200);
+    // The backups keep their address and open among the settings.
+    const section = id === "backups" ? "settings" : id;
     await expect(
-      page.locator(`.admin-section-stage[data-admin-active-section="${id}"]:not([inert])`),
+      page.locator(`.admin-section-stage[data-admin-active-section="${section}"]:not([inert])`),
       `active section for ${id}`
     ).toBeVisible();
     if (id === "plugins") {

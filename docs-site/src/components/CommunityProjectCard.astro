@@ -81,7 +81,7 @@ const forgeIcon = project.forge === 'GitHub' ? 'github' : 'gitlab';
       <ul class="community-features">{project.details.map((detail) => <li>{detail}</li>)}</ul>
       {project.install && (
         <div class="community-install">
-          <p>В админке откройте <strong>Внешний вид → Добавить темы</strong> и укажите Git-репозиторий:</p>
+          <p>В админке откройте <strong>Настройки → Внешний вид → Добавить темы</strong> и укажите Git-репозиторий:</p>
           <a href={project.install.repository} target="_blank" rel="noopener noreferrer">{project.install.repository}</a>
           <dl>
             <div><dt>Ветка</dt><dd><code>{project.install.branch}</code></dd></div>

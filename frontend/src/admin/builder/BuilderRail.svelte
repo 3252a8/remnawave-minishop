@@ -17,8 +17,6 @@
 </script>
 
 <script lang="ts">
-  import { ChevronRight } from "$components/ui/icons.js";
-
   // The steps of an editor, one group after another. On a narrow editor the list is a
   // line to scroll; beside a computer in the preview only the icons stay.
   let {
@@ -27,7 +25,6 @@
     current,
     errorId = null,
     compact = false,
-    stacked = false,
     onselect,
   }: {
     /** The name of the list for screen readers. */
@@ -37,8 +34,6 @@
     errorId?: string | null;
     /** Only the icons, to leave room for a wide preview; a name shows under the pointer. */
     compact?: boolean;
-    /** Stays a list on narrow screens too: the page opens a step in its place. */
-    stacked?: boolean;
     onselect: (id: string) => void;
   } = $props();
 
@@ -88,15 +83,11 @@
           "is-warning": item.tone === "warning",
         }}>{item.line}</small
       >{/if}
-    {#if stacked}<ChevronRight class="cb-rail-go" size={16} aria-hidden="true" />{/if}
   </button>
 {/snippet}
 
 <nav
-  class={[
-    "cb-rail",
-    { "is-compact": compact, "is-stacked": stacked, "has-before": before, "has-after": after },
-  ]}
+  class={["cb-rail", { "is-compact": compact, "has-before": before, "has-after": after }]}
   aria-label={label}
   {@attach keepVisible}
   {@attach watchEdges}
@@ -176,9 +167,6 @@
   .cb-rail-item small.is-warning {
     color: var(--warning-text);
   }
-  .cb-rail-item > :global(.cb-rail-go) {
-    display: none;
-  }
   @media (min-width: 1180px) {
     /* The words go out where they stand, and the icons do not move. A step clips its
        words, so a row sized by the grid in a rail taller than the window would shrink
@@ -225,7 +213,7 @@
     }
   }
   @media (max-width: 1179px) {
-    .cb-rail:not(.is-stacked) {
+    .cb-rail {
       position: relative;
       display: flex;
       gap: 6px;
@@ -248,10 +236,10 @@
     .cb-rail.has-after {
       --cb-fade-after: 56px;
     }
-    .cb-rail:not(.is-stacked) p {
+    .cb-rail p {
       display: none;
     }
-    .cb-rail:not(.is-stacked) .cb-rail-item {
+    .cb-rail .cb-rail-item {
       flex: none;
       min-height: 52px;
     }

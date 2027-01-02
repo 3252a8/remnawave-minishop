@@ -32,6 +32,20 @@ export function orderAuthProviders(providers: readonly string[]): string[] {
   return [...AUTH_PROVIDER_ORDER.filter((provider) => available.delete(provider)), ...available];
 }
 
+/** The sign-in buttons as the screen shows them: in the compact view each is a tile with a mark,
+ *  the wide ones stand first. The e-mail has a button only as a tile; otherwise its form is open. */
+export function authButtons(
+  providers: readonly string[],
+  options: { email: boolean; compact: boolean; wide: readonly string[] }
+): { ids: string[]; isTile: (provider: string) => boolean } {
+  const tiles = options.compact && providers.length > 1;
+  const isTile = (provider: string) => tiles && !options.wide.includes(provider);
+  const ids = orderAuthProviders([...providers, ...(options.email ? ["email"] : [])])
+    .filter((id) => (id === "email" ? options.email && isTile("email") : providers.includes(id)))
+    .sort((left, right) => Number(isTile(left)) - Number(isTile(right)));
+  return { ids, isTile };
+}
+
 export function authProviderName(provider: string, t: TranslateFn): string {
   if (provider === "email") return t("wa_security_email_source");
   if (provider === "passkey") return t("wa_security_passkey_default_name");

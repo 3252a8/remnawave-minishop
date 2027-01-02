@@ -1,22 +1,17 @@
 import {
-  Activity,
   CreditCard,
   Database,
   Handshake,
-  History,
   LifeBuoy,
+  List,
   LockKeyhole,
-  Mail,
   Megaphone,
-  Menu,
   Plug,
-  Send,
   Server,
   Shield,
   ShoppingCart,
-  Users,
 } from "$components/ui/icons.js";
-import type { SettingsScreenId } from "$lib/admin/settingsLayout";
+import type { SettingsScreenId } from "$lib/admin/settingsScreens";
 import type { BuilderRailIcon } from "../../builder/railIcon";
 
 export const SCREEN_ICONS: Record<SettingsScreenId, BuilderRailIcon> = {
@@ -27,13 +22,8 @@ export const SCREEN_ICONS: Record<SettingsScreenId, BuilderRailIcon> = {
   notifications: Megaphone,
   support: LifeBuoy,
   programs: Handshake,
-  bot: Send,
-  "menu-buttons": Menu,
-  journal: History,
+  menu: List,
   remnawave: Server,
-  email: Mail,
-  operation: Activity,
-  protection: Shield,
-  access: Users,
+  access: Shield,
   data: Database,
 };

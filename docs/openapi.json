@@ -6589,6 +6589,24 @@
             "default": null,
             "title": "Description"
           },
+          "env_has_value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The same for a secret: whether the environment has one.",
+            "title": "Env Has Value"
+          },
+          "env_value": {
+            "default": null,
+            "description": "What the reset of a value saved in the panel returns to.",
+            "title": "Env Value"
+          },
           "has_value": {
             "anyOf": [
               {
@@ -6648,6 +6666,19 @@
             ],
             "default": null,
             "title": "I18N Subsection Key"
+          },
+          "inactive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The server does not follow this switch: .env forbids it.",
+            "title": "Inactive"
           },
           "key": {
             "title": "Key",
@@ -21431,6 +21462,20 @@
             "minLength": 2,
             "title": "Language",
             "type": "string"
+          },
+          "menu_buttons_json": {
+            "anyOf": [
+              {
+                "maxLength": 200000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The shop's own buttons as they are being edited; the saved ones without it.",
+            "title": "Menu Buttons Json"
           },
           "scenario": {
             "default": "new",

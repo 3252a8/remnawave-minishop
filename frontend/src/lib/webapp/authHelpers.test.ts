@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   accountMergeErrorMessage,
+  authButtons,
   authProviderName,
   buildExternalOAuthStartUrl,
   buildPluginLoginStartUrl,
@@ -307,5 +308,36 @@ describe("auth referral helpers", () => {
     expect(emailError({ error: "registration_invite_required" }, "fallback", t)).toBe(
       "t:wa_auth_invite_required"
     );
+  });
+});
+
+describe("the sign-in buttons", () => {
+  const buttons = (
+    providers: string[],
+    options: { email?: boolean; compact?: boolean; wide?: string[] } = {}
+  ) => {
+    const shown = authButtons(providers, { email: false, compact: true, wide: [], ...options });
+    return shown.ids.map((id) => `${id}${shown.isTile(id) ? " tile" : ""}`);
+  };
+
+  it("makes tiles of several ways and keeps a single one wide", () => {
+    expect(buttons(["google", "telegram"])).toEqual(["telegram tile", "google tile"]);
+    expect(buttons(["telegram"])).toEqual(["telegram"]);
+    expect(buttons(["google", "telegram"], { compact: false })).toEqual(["telegram", "google"]);
+  });
+
+  it("shows the e-mail as a tile only: otherwise its form is open", () => {
+    expect(buttons(["telegram", "google"], { email: true })).toContain("email tile");
+    expect(buttons(["telegram", "google"], { email: true, wide: ["email"] })).not.toContain(
+      "email"
+    );
+    expect(buttons(["telegram"], { email: true })).toEqual(["telegram"]);
+  });
+
+  it("puts the wide ones first", () => {
+    expect(buttons(["telegram", "google"], { wide: ["google"] })).toEqual([
+      "google",
+      "telegram tile",
+    ]);
   });
 });

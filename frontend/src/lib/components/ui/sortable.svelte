@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { fromAction } from "svelte/attachments";
   import { draggable } from "@neodrag/svelte";
   import { flip } from "svelte/animate";
@@ -184,7 +185,16 @@
     const nextIndex = step
       ? step(index, direction)
       : Math.min(Math.max(0, index + direction), items.length - 1);
-    if (nextIndex !== null && nextIndex !== index) onReorder(index, nextIndex);
+    if (nextIndex === null || nextIndex === index) return;
+    onReorder(index, nextIndex);
+    void focusHandle(nextIndex);
+  }
+
+  /** The moved row may be drawn anew: the next press of an arrow still moves the same item. */
+  async function focusHandle(index: number): Promise<void> {
+    await tick();
+    const rows = containerEl?.querySelectorAll(":scope > .ui-sortable-item");
+    rows?.[index]?.querySelector<HTMLElement>(":scope > .ui-sortable-handle")?.focus();
   }
 
   function reset({ remount = false }: { remount?: boolean } = {}): void {

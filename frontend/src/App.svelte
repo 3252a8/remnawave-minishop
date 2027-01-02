@@ -69,7 +69,13 @@
     normalizeThemePreference,
     THEME_PREFERENCE_DEFAULT,
   } from "./lib/webapp/themePreference.js";
-  import { createBuilderPreview, previewCustomer } from "./lib/webapp/builderPreview.svelte";
+  import {
+    builderPreviewKind,
+    createBuilderPreview,
+    previewCustomer,
+    previewing,
+    withPreviewLogin,
+  } from "./lib/webapp/builderPreview.svelte";
   import { followShopLogo, shopLogo } from "./lib/webapp/shopLogo.svelte";
   import { watchAppearanceTime } from "./lib/webapp/appearanceSignals.svelte";
   import { startCustomerStartupPrefetch } from "./lib/webapp/startupPrefetch.js";
@@ -216,10 +222,13 @@
   const user: UserProfile = $derived(asWebappRecord(data?.user) as UserProfile);
   const isAdmin = $derived(Boolean(user?.is_admin));
   // The theme editor's live preview sends its draft (lib/webapp/builderPreview.svelte.ts).
-  const builderPreview = createBuilderPreview(query.get("preview") === "builder");
+  const previewKind = builderPreviewKind(query.get("preview"));
+  const builderPreview = createBuilderPreview(previewKind);
   // The logo set in the admin panel is drawn at once: CFG has the one the page began with.
   $effect(followShopLogo);
-  const shownCfg = $derived(shopLogo.url ? { ...CFG, logoUrl: shopLogo.url } : CFG);
+  const shownCfg = $derived(
+    withPreviewLogin(shopLogo.url ? { ...CFG, logoUrl: shopLogo.url } : CFG, builderPreview.login)
+  );
   const themePreviewKey = $derived(
     mode === "app" && isAdmin ? builderPreview.key || requestedThemePreviewKey : ""
   );
@@ -480,7 +489,7 @@
   const toastTheme = $derived(shellView.themeView.toastTheme);
   const appModeViewState = $derived({
     ...shellState,
-    cfg: CFG,
+    cfg: shownCfg,
     checkoutDeeplink: initialCheckoutDeeplink,
     checkoutEntryRequested: Boolean(initialCheckoutDeeplink),
     checkoutPlans: ((CFG.checkoutPlans?.length ? CFG.checkoutPlans : plans) || []) as PlanView[],
@@ -503,7 +512,7 @@
   // Lets the server render the next first frame in the scheme the customer
   // sees. Admin screens and theme previews do not show the customer's theme.
   $effect(() => {
-    if (screen === "admin" || previewThemeKey) return;
+    if (screen === "admin" || previewThemeKey || previewing.on) return;
     rememberRenderedThemeScheme(
       effectiveThemeEntry?.active_variant || effectiveThemeEntry?.tokens?.color_scheme
     );
@@ -526,7 +535,7 @@
     if (scheme) shellState.systemColorScheme = scheme;
     let disposed = false;
     void loadThemePreference(telegram).then((stored) => {
-      if (disposed || themePreferenceTouched || !stored) return;
+      if (disposed || themePreferenceTouched || previewing.on || !stored) return;
       shellState.themePreference = stored;
     });
     const stopWatching = watchTelegramColorScheme(telegram, (next) => {
@@ -703,7 +712,8 @@
   onMount(() => watchAppearanceTime());
 
   onMount(() => {
-    if (isPreviewBoard) return;
+    // The sign-in screen of the settings' preview is a guest's: no session, no data.
+    if (isPreviewBoard || previewKind === "login") return;
     if (isAppLaunchRoute) return;
     const onPopState = popstateLifecycle.handlePopstate;
     window.addEventListener("popstate", onPopState);

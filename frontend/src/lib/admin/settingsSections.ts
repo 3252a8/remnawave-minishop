@@ -1,7 +1,21 @@
 import type { SettingField, SettingsSection } from "./stores/settingsStore";
 import { paymentProviderDisplay } from "./paymentTable";
+import {
+  compactSettingsPathToken,
+  normalizeSettingsPath,
+  settingsPathMatches,
+  settingsPathToken,
+  type SettingsPath,
+} from "./settingsPath";
 
-export type SettingsPath = string[];
+export {
+  normalizeSettingsPath,
+  settingsPathKey,
+  settingsPathMatches,
+  settingsPathToken,
+  type SettingsPath,
+} from "./settingsPath";
+
 export type AdminSettingField = SettingField &
   Record<string, unknown> & {
     subsection?: string;
@@ -60,28 +74,31 @@ export function isSettingsLink(field: AdminSettingField): boolean {
   return !field.secret && (field.type === "url" || field.key === "REQUIRED_CHANNEL_LINK");
 }
 
-// These fields use the same editor as the Web App title. Theme and checkout
-// controls have dedicated editors. Keep the display groups and the index in sync.
-const GENERAL_WEBAPP_KEYS = new Set([
-  "SUBSCRIPTION_MINI_APP_URL",
-  "WEBAPP_ENABLED",
-  "WEBAPP_PRIMARY_COLOR",
-]);
+// Fields of the app's look that are set up with other things: the editors of themes and of the
+// checkout do not show them. Keep the display groups and the index in sync.
+const WEBAPP_KEY_SECTIONS: Record<string, string> = {
+  SUBSCRIPTION_MINI_APP_URL: "general",
+  WEBAPP_ENABLED: "general",
+  WEBAPP_PRIMARY_COLOR: "general",
+  WEBAPP_COMPACT_LOGIN_ENABLED: "login_methods",
+};
 
 export function settingsEditorSections(sections: AdminSettingsSection[]): AdminSettingsSection[] {
-  const general = sections.find((section) => section.id === "general");
-  const controls = sections
-    .find((section) => section.id === "appearance")
-    ?.fields.filter((field) => GENERAL_WEBAPP_KEYS.has(field.key));
+  const ids = new Set(sections.map((section) => section.id));
+  const moved = (field: AdminSettingField) => {
+    const home = WEBAPP_KEY_SECTIONS[field.key];
+    return home && ids.has(home) ? home : "";
+  };
+  const controls =
+    sections
+      .find((section) => section.id === "appearance")
+      ?.fields.filter((field) => moved(field)) ?? [];
   return sections.map((section) => {
-    if (general && controls?.length) {
-      if (section === general) return { ...section, fields: [...section.fields, ...controls] };
-      if (section.id === "appearance") {
-        return {
-          ...section,
-          fields: section.fields.filter((field) => !GENERAL_WEBAPP_KEYS.has(field.key)),
-        };
-      }
+    if (controls.length) {
+      if (section.id === "appearance")
+        return { ...section, fields: section.fields.filter((field) => !moved(field)) };
+      const own = controls.filter((field) => moved(field) === section.id);
+      if (own.length) return { ...section, fields: [...section.fields, ...own] };
     }
     if (section.id !== "notifications") return section;
     return {
@@ -176,11 +193,6 @@ const HOSTED_PROVIDER_COMMON_KEYS = new Set([
   "CISPAY_RETURN_URL",
   "CISPAY_ALLOW_SANDBOX_PAYMENTS",
 ]);
-const PAYMENT_SUBSECTION_ALIASES = new Map<string, [string, string]>([
-  ["cryptomus-recurring", ["cryptomus", "subscription"]],
-  ["cispay-card-recurring", ["cispay", "subscription-card"]],
-  ["cispay-sbp-recurring", ["cispay", "subscription-sbp"]],
-]);
 const SEMANTIC_FIELD_GROUP_ORDER: Record<string, number> = {
   yookassa_common: 1,
   yookassa_sbp: 2,
@@ -206,52 +218,6 @@ const SEMANTIC_FIELD_GROUP_ORDER: Record<string, number> = {
   cispay_subscription_card: 3,
   cispay_subscription_sbp: 4,
 };
-
-export function normalizeSettingsPath(path: unknown): SettingsPath {
-  const parts = Array.isArray(path) ? path : String(path || "").split("/");
-  const normalized = parts
-    .map((part) => String(part || "").trim())
-    .filter(Boolean)
-    .slice(0, 3);
-  if (settingsPathToken(normalized[0]) === "payments") {
-    const alias = PAYMENT_SUBSECTION_ALIASES.get(settingsPathToken(normalized[1]));
-    if (alias) return [normalized[0], ...alias];
-  }
-  return normalized;
-}
-
-export function settingsPathKey(path: unknown): string {
-  return normalizeSettingsPath(path)
-    .map((part) => settingsPathToken(part))
-    .join("/");
-}
-
-export function settingsPathToken(value: unknown): string {
-  return String(value || "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[_\s]+/g, "-")
-    .replace(/[^a-z0-9-]+/g, "")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
-export function compactSettingsPathToken(value: unknown): string {
-  return settingsPathToken(value).replace(/-/g, "");
-}
-
-export function settingsPathMatches(segment: unknown, value: unknown): boolean {
-  const segmentToken = settingsPathToken(segment);
-  const valueToken = settingsPathToken(value);
-  if (!segmentToken || !valueToken) return false;
-  return (
-    segmentToken === valueToken ||
-    compactSettingsPathToken(segment) === compactSettingsPathToken(value)
-  );
-}
 
 export function settingsRouteSegment(value: unknown): string {
   return encodeURIComponent(settingsPathToken(value) || String(value || "").trim());

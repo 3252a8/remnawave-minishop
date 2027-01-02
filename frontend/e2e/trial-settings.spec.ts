@@ -87,7 +87,7 @@ for (const width of [1280, 390]) {
     await expect(saveRow).toHaveCount(0);
     await expect(input).toHaveValue(title);
     await trigger.click();
-    await expect(content).toHaveCount(0);
+    await expect(content).toBeHidden();
     await trigger.click();
     await expect(input).toHaveValue(title);
     await expect(duration).toHaveValue(String(Number(originalDuration) + 1));
@@ -108,7 +108,7 @@ for (const width of [1280, 390]) {
     await save.click();
     await expect(saveRow).toHaveCount(0);
     await trigger.click();
-    await expect(content).toHaveCount(0);
+    await expect(content).toBeHidden();
     await trigger.click();
     await expect(input).toHaveValue("");
     await expect(duration).toHaveValue(originalDuration);
@@ -179,7 +179,7 @@ for (const width of [1280, 390]) {
       await expectNothingToSave(page);
       await expect(content).toBeVisible();
       await trigger.click();
-      await expect(content).toHaveCount(0);
+      await expect(content).toBeHidden();
       await page.locator('[data-settings-tab="referral"]').click();
       await expect(giftSwitch).not.toBeChecked();
       await expect(reset).toHaveCount(0);
@@ -210,7 +210,7 @@ for (const width of [1280, 390]) {
       await expectNothingToSave(page);
       await expect(content).toBeVisible();
       await trigger.click();
-      await expect(content).toHaveCount(0);
+      await expect(content).toBeHidden();
       await page.locator('[data-settings-tab="referral"]').click();
       await expect(giftSwitch).toBeChecked();
       expect(errors).toEqual([]);
@@ -276,7 +276,7 @@ for (const width of [1280, 390]) {
       await expectNothingToSave(page);
       await expect(content).toBeVisible();
       await trigger.click();
-      await expect(content).toHaveCount(0);
+      await expect(content).toBeHidden();
       await page.locator('[data-settings-tab="referral"]').click();
       await expect(trialSwitch).toBeChecked();
       await expect(reset).toHaveCount(0);
@@ -327,7 +327,7 @@ for (const width of [1280, 390]) {
         labels.set(key, await row.locator("strong").first().innerText());
       }
       await trigger.click();
-      await expect(content).toHaveCount(0);
+      await expect(content).toBeHidden();
 
       for (const key of REFERRAL_SETTING_KEYS) {
         const label = labels.get(key)!;
@@ -360,7 +360,7 @@ for (const width of [1280, 390]) {
             });
           }
           await trigger.click();
-          await expect(content).toHaveCount(0);
+          await expect(content).toBeHidden();
         }
       }
       expect(errors).toEqual([]);

@@ -268,8 +268,8 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
   },
   {
     id: "tariffs",
-    group: "system",
-    order: 10,
+    group: "operations",
+    order: 30,
     i18nKey: "nav_tariffs",
     fallbackLabel: "Tariffs",
     titleI18nKey: "section_tariffs_title",
@@ -282,6 +282,7 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
   {
     id: "appearance",
     group: "system",
+    settingsGroup: "look",
     order: 20,
     i18nKey: "nav_appearance",
     fallbackLabel: "Appearance",
@@ -295,6 +296,7 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
   {
     id: "translations",
     group: "system",
+    settingsGroup: "look",
     order: 30,
     i18nKey: "nav_translations",
     fallbackLabel: "Translations",
@@ -308,6 +310,7 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
   {
     id: "backups",
     group: "system",
+    settingsPath: ["data"],
     order: 40,
     i18nKey: "nav_backups",
     fallbackLabel: "Backups",
@@ -321,6 +324,7 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
   {
     id: "documents",
     group: "system",
+    settingsGroup: "look",
     order: 45,
     i18nKey: "nav_documents",
     fallbackLabel: "Documents",
@@ -334,6 +338,7 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
   {
     id: "plugins",
     group: "system",
+    settingsGroup: "server",
     order: 46,
     i18nKey: "nav_plugins",
     fallbackLabel: "Plugins",

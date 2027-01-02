@@ -1,6 +1,5 @@
 <script lang="ts">
   import { getBackupsStore } from "$lib/admin/context";
-  import { registerSectionCreate } from "$lib/admin/sectionActions.svelte";
   import { onMount, tick } from "svelte";
   import {
     AdminBadge,
@@ -17,6 +16,7 @@
     CheckCircle2,
     Database,
     Download,
+    Plus,
     RefreshCw,
     Server,
     TriangleAlert,
@@ -203,16 +203,6 @@
     }
   }
 
-  $effect(() =>
-    registerSectionCreate(
-      "backups",
-      backupsCreating
-        ? at("backups_creating", {}, "Creating...")
-        : at("backups_create", {}, "Create backup"),
-      () => void createManualBackup()
-    )
-  );
-
   async function createManualBackup(): Promise<void> {
     if (backupsCreating || backupsRestoring) return;
     const archive = await backupsStore.createBackup();
@@ -246,6 +236,17 @@
 <div class="backups-layout">
   <AdminListToolbar class="backups-list-toolbar">
     {#snippet actions()}
+      <AdminButton
+        variant="primary"
+        data-admin-action="create-backups"
+        onclick={() => void createManualBackup()}
+        disabled={backupsCreating || backupsRestoring}
+      >
+        <Plus size={14} />
+        {backupsCreating
+          ? at("backups_creating", {}, "Creating...")
+          : at("backups_create", {}, "Create backup")}
+      </AdminButton>
       <AdminButton onclick={() => backupsStore.loadArchives()} disabled={backupsLoading}>
         <RefreshCw size={14} />
         {at("btn_refresh", {}, "Refresh")}

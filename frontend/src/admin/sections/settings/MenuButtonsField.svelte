@@ -464,7 +464,7 @@
   }
 
   /* The editor may stand beside a preview: its own width decides, not the window's. */
-  @container menu-buttons (max-width: 1060px) {
+  @container menu-buttons (max-width: 519px) {
     :global(.menu-buttons-row) {
       grid-template-columns: 1fr;
     }
@@ -479,6 +479,34 @@
       overflow: visible;
       text-overflow: clip;
       white-space: normal;
+    }
+  }
+
+  /* Look and words, then where it leads, then where it is shown. */
+  @container menu-buttons (min-width: 520px) and (max-width: 1060px) {
+    .menu-buttons-editor :global(.menu-buttons-row) {
+      grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.2fr) 36px;
+      align-items: end;
+      gap: 10px;
+    }
+    .menu-buttons-editor :global(.menu-buttons-row + .menu-buttons-row) {
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--admin-border);
+    }
+    .menu-buttons-editor :global(.menu-buttons-row > :nth-child(4)) {
+      grid-column: 2;
+      align-self: start;
+    }
+    .menu-buttons-editor :global(.menu-buttons-row > .menu-buttons-visibility) {
+      display: flex;
+      flex-wrap: wrap;
+      grid-column: 2 / -1;
+      gap: 6px 18px;
+    }
+    .menu-buttons-editor :global(.menu-buttons-row > :last-child) {
+      grid-row: 1;
+      grid-column: 4;
     }
   }
 </style>

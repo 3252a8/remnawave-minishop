@@ -1,6 +1,7 @@
 /** One media library for the templates, «Tariffs» and the themes, without reloading the page. */
 import { test, expect } from "@playwright/test";
 
+import { openAdminSection } from "./adminNav";
 import {
   chooseMedia,
   closeMedia,
@@ -37,7 +38,7 @@ test("a picture uploaded in a template is in «Tariffs» and in a theme at once"
   await page.getByRole("button", { name: "Выйти без сохранения", exact: true }).click();
 
   // «Tariffs» offers it and keeps it: the tariff holds the picture.
-  await page.getByRole("button", { name: "Тарифы", exact: true }).click();
+  await openAdminSection(page, "tariffs");
   await page.getByRole("button", { name: "Настроить", exact: true }).first().click();
   const look = page.locator(".tariff-look-picture");
   await openMedia(look);
@@ -51,7 +52,7 @@ test("a picture uploaded in a template is in «Tariffs» and in a theme at once"
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // A theme sees it too, with the tariff that keeps it from being deleted.
-  await page.getByRole("button", { name: "Внешний вид", exact: true }).click();
+  await openAdminSection(page, "appearance");
   await page.getByRole("button", { name: "Настроить «По умолчанию»" }).click();
   await page.locator('.cb-rail-item[data-step="backdrop"]').click();
   await page.locator('[data-section="background"] .cb-option[data-value="media"]').click();

@@ -1,16 +1,8 @@
 <script lang="ts">
-  import {
-    ArrowLeft,
-    Check,
-    ChevronsUpDown,
-    Globe2,
-    Menu,
-    UserRound,
-    X,
-  } from "$components/ui/icons.js";
+  import { ArrowLeft, Check, ChevronsUpDown, Globe2, Menu, X } from "$components/ui/icons.js";
   import SectionSkeleton from "$components/patterns/SectionSkeleton.svelte";
   import { handleDialogFocusTrap } from "$lib/components/dialogFocusTrap.js";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import {
     provideAdminComposition,
     type AdminCompositionContext,
@@ -19,19 +11,19 @@
   import { prefersReducedMotion } from "svelte/motion";
   import { fade } from "svelte/transition";
   import { Select } from "$components/ui/primitives.js";
-  import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
+  import { ScrollArea } from "$components/ui/index.js";
+  import { AdminButton } from "$components/patterns/admin/index.js";
+  import { settingsScreenKey, settingsScreenOfPath } from "$lib/admin/settingsScreens";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import AdminHeaderActions from "./AdminHeaderActions.svelte";
   import AdminLazyModals from "./AdminLazyModals.svelte";
   import { getUsersStore } from "$lib/admin/context";
   import AdminSectionTabs from "./AdminSectionTabs.svelte";
+  import AdminSidebarNav from "./AdminSidebarNav.svelte";
   import ConfigAlertsBanner from "./ConfigAlertsBanner.svelte";
   import CoreUpdateBanner from "./CoreUpdateBanner.svelte";
-  import {
-    dynamicComponent,
-    loadDynamicComponent,
-    type DynamicComponent,
-  } from "./adminLazyComponents";
+  import { loadDynamicComponent, type DynamicComponent } from "./adminLazyComponents";
+  import { standsInSettings, type SettingsMenuGroup } from "./settingsMenu";
   import type { AdminSectionDescriptor } from "./sections/registry";
   import type UserDetailPage from "./sections/UserDetailPage.svelte";
   import { ADMIN_SECTIONS } from "./sections/registry";
@@ -129,6 +121,7 @@
     promosStore,
     resolvedAvatarUrl,
     routePrefix,
+    settingsMenu,
     settingsPath,
     settingsSaving,
     settingsStore,
@@ -208,6 +201,7 @@
     promosStore: PromosStoreBridge;
     resolvedAvatarUrl: (user: AdminUser | null | undefined) => string;
     routePrefix: string;
+    settingsMenu: SettingsMenuGroup[];
     settingsPath: SettingsPath;
     settingsSaving: boolean;
     settingsStore: SettingsStoreBridge;
@@ -312,7 +306,7 @@
 
   const drawer = new MediaQuery("max-width: 1023px", false);
   let sidebar: HTMLElement;
-  let menuButton: HTMLButtonElement;
+  let menuButton = $state<HTMLButtonElement>();
 
   $effect(() => {
     if (!sidebarOpen) return;
@@ -393,6 +387,36 @@
     return ADMIN_SECTIONS.find((section) => section.id === active);
   });
   const sectionKey = $derived(active + ":" + (currentSection?.runtimeEntry ?? ""));
+
+  // The settings take the whole panel: their menu stands in the sidebar and the page's header
+  // names the open screen. Where the sidebar is a drawer, each screen leads back to the
+  // overview, which lists them all.
+  const inSettings = $derived(active === "settings" || standsInSettings(currentSection));
+  async function backToOverview(): Promise<void> {
+    onOpenSettingsPath([]);
+    await tick();
+    menuButton?.focus({ preventScroll: true });
+  }
+  // Another section starts from its top, wherever the former one was left.
+  let main = $state<HTMLElement>();
+  $effect(() => {
+    void sectionKey;
+    main?.scrollTo({ top: 0 });
+  });
+  const settingsScreen = $derived(
+    active === "settings" ? settingsScreenOfPath(settingsPath) : undefined
+  );
+  const settingsBack = $derived(
+    drawer.current && inSettings && (active !== "settings" || settingsPath.length > 0)
+  );
+  const header = $derived<SectionMeta>(
+    settingsScreen
+      ? {
+          title: at(settingsScreenKey(settingsScreen)),
+          subtitle: at(`${settingsScreenKey(settingsScreen)}_hint`),
+        }
+      : meta
+  );
 </script>
 
 <div
@@ -430,138 +454,140 @@
     inert={drawer.current && !sidebarOpen}
     aria-label={at("sidebar_navigation", {}, "Admin navigation")}
   >
-    <div class="admin-sidebar-brand">
-      <BrandMark
-        class="admin-brand-mark"
-        {brand}
-        logoUrl={appFaviconUseCustom ? appFaviconUrl : ""}
-      />
-      <div>
-        <strong class="admin-brand-title">{brandTitle}</strong>
-        <small>{at("panel_title", {}, "Admin Panel")}</small>
-      </div>
-      {#if drawer.current}
-        <AdminButton
-          size="icon"
-          aria-label={at("close_menu")}
-          onclick={() => (sidebarOpen = false)}
-        >
-          <X size={18} />
-        </AdminButton>
-      {/if}
-    </div>
-    <button type="button" class="admin-nav-item" onclick={onClose}>
-      <UserRound size={16} />
-      <span>{at("user_cabinet")}</span>
-    </button>
-
-    {#each NAV_GROUPS as group (group.id)}
-      <div class="admin-sidebar-section-label">{group.label}</div>
-      <nav class="admin-nav" aria-label={group.label}>
-        {#each group.items as item (item.id)}
-          {const NavIcon = $derived(dynamicComponent(item.icon))}
-          <button
-            type="button"
-            class={["admin-nav-item", { active: active === item.id }]}
-            aria-current={active === item.id ? "page" : undefined}
-            data-admin-section={item.id}
-            onfocus={() => warmSectionComponent(item)}
-            onpointerenter={() => warmSectionComponent(item)}
-            onclick={() => onSetActive(item.id)}
-          >
-            <NavIcon size={16} />
-            <span>{item.label}</span>
-            <span class="admin-nav-badge">
-              {#if item.id === "support" && supportStore.stats?.total_unread_admin}
-                <AdminBadge variant="danger">
-                  <span class="numeric-badge-value">{supportStore.stats.total_unread_admin}</span>
-                </AdminBadge>
-              {:else if item.id === "partners" && partnerAttentionCount}
-                <AdminBadge variant="danger">
-                  <span class="numeric-badge-value">{partnerAttentionCount}</span>
-                </AdminBadge>
-              {/if}
-            </span>
-          </button>
-        {/each}
-      </nav>
-    {/each}
-
-    <div class="admin-sidebar-footer">
-      {#if languageOptions.length}
-        <div class="admin-language-switch">
-          <Globe2 size={16} />
-          <Select.Root
-            type="single"
-            bind:open={adminLanguageMenuOpen}
-            value={currentLang}
-            items={languageOptions}
-            disabled={languageBusy}
-            onOpenChange={setAdminLanguageMenuOpen}
-            onValueChange={changeLanguage}
-          >
-            <Select.Trigger
-              class="admin-language-trigger"
-              aria-label={t("wa_settings_language", {}, at("language", {}, "Language"))}
+    <ScrollArea class="admin-sidebar-scroll" maxHeight="none">
+      <div class="admin-sidebar-body">
+        <div class="admin-sidebar-brand">
+          <BrandMark
+            class="admin-brand-mark"
+            {brand}
+            logoUrl={appFaviconUseCustom ? appFaviconUrl : ""}
+          />
+          <div>
+            <strong class="admin-brand-title">{brandTitle}</strong>
+            <small>{at("panel_title", {}, "Admin Panel")}</small>
+          </div>
+          {#if drawer.current}
+            <AdminButton
+              size="icon"
+              aria-label={at("close_menu")}
+              onclick={() => (sidebarOpen = false)}
             >
-              <span>
-                <strong>{t("wa_settings_language", {}, at("language", {}, "Language"))}</strong>
-                <small>
-                  <span class="emoji-flag" aria-hidden="true"
-                    >{currentLanguageOption?.flag || "🏳️"}</span
-                  >
-                  {currentLanguageOption?.label || currentLang}
-                </small>
-              </span>
-              <ChevronsUpDown size={14} />
-            </Select.Trigger>
-            <Select.Content class="language-select-content" side="top" align="start" sideOffset={8}>
-              <Select.Viewport class="language-select-viewport">
-                {#each languageOptions as option (option.value)}
-                  <Select.Item
-                    value={option.value}
-                    label={option.label}
-                    class="language-select-item"
-                  >
-                    <span class="language-select-item-main">
-                      <span class="emoji-flag" aria-hidden="true">{option.flag}</span>
-                      <span>{option.label}</span>
-                    </span>
-                    <Check size={15} class="language-select-item-check" />
-                  </Select.Item>
-                {/each}
-              </Select.Viewport>
-            </Select.Content>
-          </Select.Root>
+              <X size={18} />
+            </AdminButton>
+          {/if}
         </div>
-      {/if}
-      <a
-        class="admin-version-link"
-        tabindex="0"
-        href={appRepositoryUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        title="Documentation"
-      >
-        <span>remnawave-minishop</span>
-        <span>{appVersion || "dev+local"}</span>
-      </a>
-    </div>
+        <AdminSidebarNav
+          {at}
+          {active}
+          inSettings={inSettings && !drawer.current}
+          {settingsPath}
+          groups={NAV_GROUPS}
+          menu={settingsMenu}
+          badges={{
+            support: supportStore.stats?.total_unread_admin,
+            partners: partnerAttentionCount,
+          }}
+          {onClose}
+          {onSetActive}
+          {onOpenSettingsPath}
+          {warmSectionComponent}
+        />
+
+        <div class="admin-sidebar-footer">
+          {#if languageOptions.length}
+            <div class="admin-language-switch">
+              <Globe2 size={16} />
+              <Select.Root
+                type="single"
+                bind:open={adminLanguageMenuOpen}
+                value={currentLang}
+                items={languageOptions}
+                disabled={languageBusy}
+                onOpenChange={setAdminLanguageMenuOpen}
+                onValueChange={changeLanguage}
+              >
+                <Select.Trigger
+                  class="admin-language-trigger"
+                  aria-label={t("wa_settings_language", {}, at("language", {}, "Language"))}
+                >
+                  <span>
+                    <strong>{t("wa_settings_language", {}, at("language", {}, "Language"))}</strong>
+                    <small>
+                      <span class="emoji-flag" aria-hidden="true"
+                        >{currentLanguageOption?.flag || "🏳️"}</span
+                      >
+                      {currentLanguageOption?.label || currentLang}
+                    </small>
+                  </span>
+                  <ChevronsUpDown size={14} />
+                </Select.Trigger>
+                <Select.Content
+                  class="language-select-content"
+                  side="top"
+                  align="start"
+                  sideOffset={8}
+                >
+                  <Select.Viewport class="language-select-viewport">
+                    {#each languageOptions as option (option.value)}
+                      <Select.Item
+                        value={option.value}
+                        label={option.label}
+                        class="language-select-item"
+                      >
+                        <span class="language-select-item-main">
+                          <span class="emoji-flag" aria-hidden="true">{option.flag}</span>
+                          <span>{option.label}</span>
+                        </span>
+                        <Check size={15} class="language-select-item-check" />
+                      </Select.Item>
+                    {/each}
+                  </Select.Viewport>
+                </Select.Content>
+              </Select.Root>
+            </div>
+          {/if}
+          <a
+            class="admin-version-link"
+            tabindex="0"
+            href={appRepositoryUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Documentation"
+          >
+            <span>remnawave-minishop</span>
+            <span>{appVersion || "dev+local"}</span>
+          </a>
+        </div>
+      </div>
+    </ScrollArea>
   </aside>
 
   <section class="admin-content" inert={drawer.current && sidebarOpen} data-scroll-container>
     <header class={["admin-header", { "is-user-detail": Boolean(usersStore.openedUser) }]}>
       <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-        <button
-          type="button"
-          bind:this={menuButton}
-          class="admin-mobile-toggle"
-          aria-expanded={sidebarOpen}
-          onclick={() => (sidebarOpen = !sidebarOpen)}
-          aria-label={at("menu", {}, "Menu")}
-        >
-          <Menu size={18} />
-        </button>
+        {#if settingsBack && !usersStore.openedUser}
+          <AdminButton
+            size="icon"
+            class="admin-header-back"
+            data-admin-action="back-to-settings"
+            aria-label={at("settings_all_screens")}
+            title={at("settings_all_screens")}
+            onclick={backToOverview}
+          >
+            <ArrowLeft size={18} />
+          </AdminButton>
+        {:else}
+          <button
+            type="button"
+            bind:this={menuButton}
+            class="admin-mobile-toggle"
+            aria-expanded={sidebarOpen}
+            onclick={() => (sidebarOpen = !sidebarOpen)}
+            aria-label={at("menu", {}, "Menu")}
+          >
+            <Menu size={18} />
+          </button>
+        {/if}
         {#if usersStore.openedUser}
           <AdminButton
             variant="ghost"
@@ -574,9 +600,9 @@
         {:else}
           <div class="admin-header-title">
             <div class="admin-header-title-line">
-              <h2>{meta.title}</h2>
+              <h2>{header.title}</h2>
             </div>
-            {#if meta.subtitle}<small>{meta.subtitle}</small>{/if}
+            {#if header.subtitle}<small>{header.subtitle}</small>{/if}
           </div>
         {/if}
       </div>
@@ -603,7 +629,7 @@
 
     <!-- The panel scrolls here, not on the document, so overlays freeze it by
          this marker (see lib/webapp/scrollLock.ts). -->
-    <main class="admin-main" data-scroll-container>
+    <main bind:this={main} class="admin-main" data-scroll-container>
       {#if usersStore.openedUser}
         {#if UserDetailPageComponent}
           <UserDetailPageComponent
@@ -661,6 +687,7 @@
           >
             <AdminSectionTabs
               sectionId={active}
+              place={settingsPath}
               {currentLang}
               {at}
               {availableFeatures}
@@ -691,6 +718,7 @@
                     {panelStatusBadge}
                     {resolvedAvatarUrl}
                     {routePrefix}
+                    {settingsMenu}
                     {settingsPath}
                     {userDisplayName}
                     {userInitials}

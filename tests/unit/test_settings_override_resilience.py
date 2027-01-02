@@ -457,6 +457,91 @@ def test_admin_can_save_and_read_separate_panel_urls(monkeypatch, _memory_overri
         assert fields[key]["value_source"] == "database_override"
 
 
+def _settings_answer(monkeypatch, settings: Settings, overridden: tuple[str, ...]) -> dict:
+    monkeypatch.setattr(settings_api, "_require_admin_user_id", lambda request: 42)
+    monkeypatch.setattr(settings_api, "get_settings", lambda request: settings)
+    monkeypatch.setattr(settings_api, "get_session_factory", lambda request: lambda: _FakeSession())
+    monkeypatch.setattr(
+        settings_api.app_settings_dal,
+        "get_overrides_with_meta",
+        AsyncMock(return_value=[{"key": key} for key in overridden]),
+    )
+    response = asyncio.run(
+        settings_api.admin_settings_get_route(make_mocked_request("GET", "/admin/settings"))
+    )
+    assert response.text is not None
+    return {
+        field["key"]: field
+        for section in json.loads(response.text)["sections"]
+        for field in section["fields"]
+    }
+
+
+def _settings(**values: Any) -> Settings:
+    return Settings(
+        **{
+            "_env_file": None,
+            "BOT_TOKEN": "token",
+            "POSTGRES_USER": "app_user",
+            "POSTGRES_PASSWORD": "app_password",
+            **values,
+        }
+    )
+
+
+def test_settings_answer_tells_what_a_reset_returns_to(monkeypatch) -> None:
+    environment = _settings(WEBAPP_TITLE="From env", SMTP_PASSWORD="env-secret")
+    monkeypatch.setattr(settings_api, "environment_settings", lambda: environment)
+    settings = _settings(WEBAPP_TITLE="From panel", SMTP_PASSWORD="panel-secret")
+
+    fields = _settings_answer(
+        monkeypatch, settings, ("WEBAPP_TITLE", "SMTP_PASSWORD", "HELEKET_ENABLED")
+    )
+
+    assert fields["WEBAPP_TITLE"]["value"] == "From panel"
+    assert fields["WEBAPP_TITLE"]["env_value"] == "From env"
+    # A secret stays in the environment: the panel learns only that there is one.
+    assert fields["SMTP_PASSWORD"]["env_has_value"] is True
+    assert "env_value" not in fields["SMTP_PASSWORD"]
+    assert "env-secret" not in json.dumps(fields)
+    for key in ("SMTP_HOST", "HELEKET_ENABLED"):
+        assert not {"env_value", "env_has_value"} & fields[key].keys()
+
+
+def test_settings_answer_without_a_readable_environment(monkeypatch) -> None:
+    def broken() -> Settings:
+        raise ValueError("broken .env")
+
+    monkeypatch.setattr(svc, "Settings", broken)
+    assert svc.environment_settings() is None
+    fields = _settings_answer(monkeypatch, _settings(WEBAPP_TITLE="Panel"), ("WEBAPP_TITLE",))
+    assert fields["WEBAPP_TITLE"]["value"] == "Panel"
+    assert "env_value" not in fields["WEBAPP_TITLE"]
+
+
+@pytest.mark.parametrize(
+    ("values", "inactive"),
+    [
+        ({"APP_RUNTIME_MODE": "production"}, {"QA_AUTH_ENABLED"}),
+        ({"APP_RUNTIME_MODE": "dev"}, set()),
+        (
+            {"APP_RUNTIME_MODE": "production", "TELEGRAM_ENABLED": False},
+            {"QA_AUTH_ENABLED", "TELEGRAM_LOGIN_ENABLED"},
+        ),
+    ],
+)
+def test_settings_answer_marks_switches_the_server_ignores(
+    monkeypatch, values: dict[str, Any], inactive: set[str]
+) -> None:
+    settings = _settings(**values, TELEGRAM_LOGIN_ENABLED=True, QA_AUTH_ENABLED=True)
+    fields = _settings_answer(monkeypatch, settings, ())
+    assert {key for key, field in fields.items() if field.get("inactive")} == inactive
+    # The same switches the sign-in screen is built from.
+    offered = settings.webapp_auth_providers
+    assert ("telegram" in offered) is ("TELEGRAM_LOGIN_ENABLED" not in inactive)
+    assert settings.qa_auth_enabled is ("QA_AUTH_ENABLED" not in inactive)
+
+
 @pytest.mark.parametrize(("configured", "expected"), [("usd", "USD"), ("", "RUB")])
 def test_link_balance_rewards_are_money_in_the_wallet_currency(
     monkeypatch, configured: str, expected: str

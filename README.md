@@ -118,7 +118,7 @@ docker compose logs -f backend worker frontend
 
 Мастер установки также предлагает необязательные Telegram ID и email владельца. Первый вход с совпавшей подтверждённой привязкой назначает `owner` один раз. Если оба поля пропущены, зарегистрируйте аккаунт доступным способом входа и выполните из каталога установки `docker compose exec backend python backend/scripts/bootstrap_owner.py --minishop-id ms_<id>`, подставив ID из профиля. Для команды привязанные Telegram/email не требуются; существующего владельца она не заменяет. Настройка SMTP тоже необязательна, но до регистрации нужен доступный способ входа. Подробности: [первый владелец](docs/features/telegram-optional.md#первый-владелец).
 
-В Remnawave Panel укажите `WEBHOOK_URL` как публичный адрес Minishop с путем `/webhook/panel`, например `https://app.example.com/webhook/panel`. Секрет вебхука задается в самой Remnawave Panel; это же значение вставьте в `PANEL_WEBHOOK_SECRET` в `.env` или в **Система -> Настройки -> Remnawave Panel** в админке.
+В Remnawave Panel укажите `WEBHOOK_URL` как публичный адрес Minishop с путем `/webhook/panel`, например `https://app.example.com/webhook/panel`. Секрет вебхука задается в самой Remnawave Panel; это же значение вставьте в `PANEL_WEBHOOK_SECRET` в `.env` или в **Система -> Настройки -> Remnawave и почта** в админке.
 
 После первого входа в админку настройте тарифы, платежные провайдеры, внешний вид, поддержку, уведомления и инструкции подключения через UI. Инструкции установки включены по умолчанию, читают Subscription Page config из Remnawave Panel и при проблемах с конфигом откатываются к обычной ссылке подключения. Полный справочник env-переменных: [docs/configuration/env-vars.md](docs/configuration/env-vars.md).
 

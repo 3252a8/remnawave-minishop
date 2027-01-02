@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openAdminSection } from "./adminNav";
 import { cabinet, open, PLUGIN_ITEM, type Looks } from "./theme-nav-cabinet";
 
 // The menu of the cabinet as a theme sets it (docs/features/theme-contract.md,
@@ -583,10 +584,10 @@ test.describe("the editor's «Navigation»", () => {
         .click();
       await expect(page.locator("html")).toHaveAttribute("data-nav-desktop", format);
       expect(await widths()).toEqual(before);
-      await column.getByRole("button", { name: "Пользователи" }).click();
+      await openAdminSection(page, "users");
       await expect(page).toHaveURL(/users/);
       // Back in the cabinet its page takes the room of the column again.
-      await column.locator(":scope > .admin-nav-item").click();
+      await column.getByRole("button", { name: "Кабинет пользователя", exact: true }).click();
       const screen = page.locator(".phone-screen");
       await expect(screen).toBeVisible();
       await expect(screen).toHaveCSS(

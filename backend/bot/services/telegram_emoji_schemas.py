@@ -67,6 +67,11 @@ class MenuPreviewBody(BaseModel):
     screen: Literal["main", "bot", "information"] = "main"
     language: str = Field(default="ru", min_length=2, max_length=24)
     scenario: Literal["new", "active", "trial_unavailable"] = "new"
+    menu_buttons_json: str | None = Field(
+        default=None,
+        max_length=200_000,
+        description="The shop's own buttons as they are being edited; the saved ones without it.",
+    )
 
 
 class PreviewButton(BaseModel):

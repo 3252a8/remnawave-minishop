@@ -24,16 +24,41 @@ const fields: AdminSettingField[] = [
   { key: "A_ENABLED", label: "A", type: "bool", value: false, mutually_exclusive_key: "A_ADMIN" },
   { key: "A_ADMIN", label: "A", type: "bool", value: true },
 ];
-function setup() {
+function setup(own = fields) {
   const store = createSettingsStore({
     api: (async () => ({ ok: false })) as never,
     onToast() {},
     at,
   });
-  store.settingsSections = [{ id: "general", fields }];
+  store.settingsSections = [{ id: "general", fields: own }];
   const tools = createSettingsFieldTools({ store, at: () => at, language: () => "ru" });
   return { store, tools, field: (key: string) => tools.field(key)! };
 }
+
+describe("the value of .env", () => {
+  const env: AdminSettingField[] = [
+    { key: "ON", label: "On", type: "bool", value: false, overridden: true, env_value: true },
+    { key: "KEY", label: "K", secret: true, has_value: true, overridden: true },
+    { key: "SPARE", label: "S", secret: true, has_value: true, overridden: true },
+    { key: "STOPPED", label: "S", type: "bool", value: true, inactive: true },
+  ];
+  env[1].env_has_value = false;
+  env[2].env_has_value = true;
+
+  it("is what a reset shows and what the previews take", () => {
+    const { tools, field } = setup(env);
+    expect([tools.value(field("ON")), tools.configured("ON")]).toEqual([false, false]);
+    for (const key of ["ON", "KEY", "SPARE"]) tools.reset(field(key));
+    expect([tools.value(field("ON")), tools.configured("ON")]).toEqual([true, true]);
+    expect([tools.configured("KEY"), tools.configured("SPARE")]).toEqual([false, true]);
+  });
+
+  it("stops a switch the server does not follow", () => {
+    const { tools, field } = setup(env);
+    expect(tools.value(field("STOPPED"))).toBe(true);
+    expect(tools.configured("STOPPED")).toBe(false);
+  });
+});
 
 describe("what a settings row does with its field", () => {
   it("names a setting shortly and remembers its former name", () => {
@@ -58,6 +83,8 @@ describe("what a settings row does with its field", () => {
     tools.reset(field("SHOP_URL"));
     expect(store.settingsDirty.SHOP_URL?.deleted).toBe(true);
     expect(tools.overridden(field("SHOP_URL"))).toBe(false);
+    // An older answer does not know the value of `.env`: the field is empty.
+    expect(tools.value(field("SHOP_URL"))).toBe("");
   });
 
   it("keeps one of two exclusive switches", () => {

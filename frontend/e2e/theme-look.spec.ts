@@ -91,7 +91,7 @@ test("«Logo» of the page opens the settings of the active theme", async ({ pag
 
   // The settings search leads to the same place, at the setting itself.
   await page.locator("[data-editor-back]").click();
-  await page.locator('[data-admin-section="settings"]').click();
+  await page.locator("[data-settings-overview]").click();
   await page.locator(".admin-settings-search-input").fill("WEBAPP_FAVICON_USE_CUSTOM");
   await page.getByRole("option").first().click();
   await expect(editor).toHaveAttribute("data-step", "logo");

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { AdminBadge, AdminButton, AdminField, AdminSelect } from "$components/patterns/admin";
-  import { Check, RotateCcw, Send, Sparkles } from "$components/ui/icons";
+  import { Check, RotateCcw, Send, Sliders, Sparkles } from "$components/ui/icons";
+  import { Popover } from "$components/ui/primitives.js";
   import EmojiGlyph from "$lib/telegramEmoji/EmojiGlyph.svelte";
   import EmojiPicker from "$lib/telegramEmoji/EmojiPicker.svelte";
   import EmojiLibraryManager from "$lib/telegramEmoji/EmojiLibraryManager.svelte";
@@ -37,24 +38,28 @@
   let {
     at,
     api = defaultTelegramEmojiApi,
-    onOpenCustomButtons = () => {},
+    ownButtons,
     onSaved = () => {},
     subscribeSettingsSaved,
+    subscribeOwnButtonsSaved,
     registerSaver,
     reportDirty,
     onpreview,
   }: {
     at: TranslateFn;
     api?: TelegramEmojiApi;
-    onOpenCustomButtons?: () => void;
+    /** The shop's own buttons (`MENU_BUTTONS_JSON`) while they wait for Save. */
+    ownButtons?: string;
     onSaved?: (appearance: MenuAppearance) => void;
     subscribeSettingsSaved?: (listener: () => void) => () => void;
+    subscribeOwnButtonsSaved?: (listener: () => void) => () => void;
     /** Joins the settings header Save: one Save for the whole screen. */
     registerSaver?: (saver: () => void | Promise<void>, discard?: () => void) => () => void;
     reportDirty?: (count: number) => void;
     /** Draws the preview somewhere else: the page gives it a place beside the settings. */
     onpreview?: (parts: { tools: Snippet; view: Snippet } | null) => void;
   } = $props();
+  const SAVE_FIRST = "telegram_menu_save_button_first";
   const defaults = (): MenuAppearance => ({ schema_version: 1, buttons: {} });
   const copy = (value: MenuAppearance): MenuAppearance => structuredClone($state.snapshot(value));
   let configuration = $state<MenuConfiguration | null>(null);
@@ -129,6 +134,23 @@
     }))
   );
 
+  /** What the message of the bot is drawn from, the changes that are not saved with it. */
+  const request = (): MenuPreviewRequest => ({
+    appearance: copy(draft),
+    screen,
+    language,
+    scenario,
+    ...(ownButtons === undefined ? {} : { menu_buttons_json: ownButtons }),
+  });
+  /** An own button has a look of its own once it is saved. */
+  function select(id: string) {
+    const known = buttons.some((button) => button.id === id);
+    notice = known ? "" : SAVE_FIRST;
+    if (!known) return;
+    selectedId = id;
+    selectedEmoji = null;
+  }
+
   function labelFor(id: string): string {
     const shown = preview?.rows.flat().find((button) => button.id === id);
     const hidden = preview?.hidden.find((button) => button.id === id);
@@ -165,6 +187,25 @@
         error = telegramEmojiErrorCode(failure, "telegram_menu_load_failed");
     } finally {
       if (alive && sequence === loadSequence) loading = false;
+    }
+  }
+  /** The own buttons were saved: the list takes them, the look being edited stays. */
+  async function refreshButtons() {
+    const sequence = loadSequence;
+    try {
+      const { buttons: listed } = await getMenuConfiguration(api);
+      if (!alive || sequence !== loadSequence || !configuration) return;
+      configuration = { ...configuration, buttons: listed };
+      const kept = (id: string) =>
+        !id.startsWith("custom:") || id in saved.buttons || listed.some((item) => item.id === id);
+      draft = {
+        schema_version: 1,
+        buttons: Object.fromEntries(Object.entries(draft.buttons).filter(([id]) => kept(id))),
+      };
+      if (notice === SAVE_FIRST) notice = "";
+      previewGeneration += 1;
+    } catch {
+      // The list stays as it was: the next opening of the page reads it anew.
     }
   }
   function update(patch: Partial<ButtonAppearance>) {
@@ -232,12 +273,7 @@
     error = "";
     notice = "";
     try {
-      const result = await sendMenuTest(api, {
-        appearance: copy(draft),
-        screen,
-        language,
-        scenario,
-      });
+      const result = await sendMenuTest(api, request());
       if (!alive) return;
       configuration = { ...configuration, capabilities: result.capabilities };
       notice = result.sent ? "telegram_menu_test_sent" : "telegram_menu_test_not_sent";
@@ -249,7 +285,7 @@
     }
   }
   $effect(() => {
-    const body: MenuPreviewRequest = { appearance: copy(draft), screen, language, scenario };
+    const body = request();
     const generation = previewGeneration;
     if (!configuration || loading || !language) return;
     const controller = new AbortController();
@@ -291,11 +327,13 @@
       clearMenuDraft(api, adminId);
       void load(true);
     });
+    const unsubscribeOwn = subscribeOwnButtonsSaved?.(() => void refreshButtons());
     void load();
     return () => {
       unregisterSaver?.();
       reportDirty?.(0);
       unsubscribe?.();
+      unsubscribeOwn?.();
       if (configuration && dirty && !discardDraftOnUnmount)
         cacheMenuDraft(api, adminId, {
           revision: configuration.revision,
@@ -310,55 +348,83 @@
 
 {#snippet previewTools()}
   {#if configuration}
-    <div class="preview-controls">
-      <AdminField label={at("telegram_menu_screen")}
-        ><AdminSelect
-          controlSize="md"
-          value={screen}
-          items={screens}
-          ariaLabel={at("telegram_menu_screen")}
-          onValueChange={(value) => {
-            screen = value as MenuScreen;
-          }}
-        /></AdminField
-      >
-      <AdminField label={at("telegram_menu_language")}
-        ><AdminSelect
-          controlSize="md"
-          value={language}
-          items={configuration.languages.map((item) => ({ value: item.code, label: item.name }))}
-          ariaLabel={at("telegram_menu_language")}
-          onValueChange={(value) => {
-            language = value;
-          }}
-        /></AdminField
-      >
-      <AdminField label={at("telegram_menu_scenario")}
-        ><AdminSelect
-          controlSize="md"
-          value={scenario}
-          items={scenarios}
-          ariaLabel={at("telegram_menu_scenario")}
-          onValueChange={(value) => {
-            scenario = value as MenuScenario;
-          }}
-        /></AdminField
-      >
-      <AdminField label={at("telegram_menu_theme")}
-        ><AdminSelect
-          controlSize="md"
-          value={theme}
-          items={[
-            { value: "dark", label: at("telegram_menu_theme_dark") },
-            { value: "light", label: at("telegram_menu_theme_light") },
-          ]}
-          ariaLabel={at("telegram_menu_theme")}
-          onValueChange={(value) => {
-            theme = value as "light" | "dark";
-          }}
-        /></AdminField
-      >
-    </div>
+    <Popover.Root>
+      <Popover.Trigger>
+        {#snippet child({ props })}
+          <AdminButton
+            {...props}
+            controlSize="md"
+            class="menu-preview-trigger"
+            aria-label={onpreview ? at("telegram_menu_preview_options") : undefined}
+            title={onpreview ? at("telegram_menu_preview_options") : undefined}
+            ><Sliders size={15} aria-hidden="true" />{#if !onpreview}<span
+                >{at("telegram_menu_preview_options")}</span
+              >{/if}</AdminButton
+          >
+        {/snippet}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          class="settings-popover menu-preview-options"
+          side="bottom"
+          align="start"
+          sideOffset={8}
+          collisionPadding={12}
+          aria-label={at("telegram_menu_preview_options")}
+        >
+          <AdminField label={at("telegram_menu_screen")}
+            ><AdminSelect
+              controlSize="md"
+              value={screen}
+              items={screens}
+              ariaLabel={at("telegram_menu_screen")}
+              onValueChange={(value) => {
+                screen = value as MenuScreen;
+              }}
+            /></AdminField
+          >
+          <AdminField label={at("telegram_menu_language")}
+            ><AdminSelect
+              controlSize="md"
+              value={language}
+              items={configuration.languages.map((item) => ({
+                value: item.code,
+                label: item.name,
+              }))}
+              ariaLabel={at("telegram_menu_language")}
+              onValueChange={(value) => {
+                language = value;
+              }}
+            /></AdminField
+          >
+          <AdminField label={at("telegram_menu_scenario")}
+            ><AdminSelect
+              controlSize="md"
+              value={scenario}
+              items={scenarios}
+              ariaLabel={at("telegram_menu_scenario")}
+              onValueChange={(value) => {
+                scenario = value as MenuScenario;
+              }}
+            /></AdminField
+          >
+          <AdminField label={at("telegram_menu_theme")}
+            ><AdminSelect
+              controlSize="md"
+              value={theme}
+              items={[
+                { value: "dark", label: at("telegram_menu_theme_dark") },
+                { value: "light", label: at("telegram_menu_theme_light") },
+              ]}
+              ariaLabel={at("telegram_menu_theme")}
+              onValueChange={(value) => {
+                theme = value as "light" | "dark";
+              }}
+            /></AdminField
+          >
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   {/if}
 {/snippet}
 
@@ -371,12 +437,13 @@
       error={previewError}
       {theme}
       selectedId={selectedButton?.id || ""}
-      onSelect={(id) => {
-        selectedId = id;
-        selectedEmoji = null;
-      }}
+      framed={Boolean(onpreview)}
+      onSelect={select}
     />
-    <p class="muted approximate-note">{at("telegram_menu_approximate")}</p>
+    {#if onpreview && notice === SAVE_FIRST}<p class="menu-notice is-over" role="status">
+        {at(notice)}
+      </p>{/if}
+    {#if !onpreview}<p class="muted approximate-note">{at("telegram_menu_approximate")}</p>{/if}
     {#if previewError}<AdminButton
         size="sm"
         controlSize="md"
@@ -406,7 +473,9 @@
           }}>{at("telegram_menu_reload")}</AdminButton
         >{/if}
     </div>{/if}
-  {#if notice}<p class="menu-notice" role="status">{at(notice)}</p>{/if}
+  {#if notice && !(onpreview && notice === SAVE_FIRST)}<p class="menu-notice" role="status">
+      {at(notice)}
+    </p>{/if}
   {#if loading}<p class="muted" role="status">{at("loading")}</p>
   {:else if configuration}
     {#if !onpreview}{@render previewTools()}{/if}
@@ -509,12 +578,6 @@
             </li>{/each}
         </ul>
       </details>{/if}
-    <div class="custom-buttons-note">
-      <p>{at("telegram_menu_custom_buttons_hint")}</p>
-      <AdminButton size="sm" controlSize="md" variant="ghost" onclick={onOpenCustomButtons}
-        >{at("telegram_menu_custom_buttons_link")}</AdminButton
-      >
-    </div>
     <div class="menu-savebar">
       <span class="draft-state" aria-live="polite"
         >{dirty ? at("telegram_menu_unsaved") : at("telegram_menu_saved_state")}</span
@@ -618,11 +681,11 @@
     font-size: 12px;
     line-height: 1.5;
   }
-  .preview-controls {
+  :global(.menu-preview-options) {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
-    align-items: end;
+    width: min(300px, calc(100vw - 24px));
+    padding: 14px;
   }
   .menu-workspace {
     display: grid;
@@ -720,16 +783,6 @@
     display: flex;
     justify-content: flex-start;
   }
-  .custom-buttons-note {
-    display: grid;
-    justify-items: start;
-    gap: 5px;
-  }
-  .custom-buttons-note p {
-    color: var(--admin-muted);
-    font-size: 12px;
-    line-height: 1.5;
-  }
   .preview-column {
     min-width: 0;
     display: grid;
@@ -825,16 +878,18 @@
     font-size: 13px;
     line-height: 1.5;
   }
+  /* Over the phone's menu: in sight next to whichever button was pressed. */
+  .menu-notice.is-over {
+    position: sticky;
+    bottom: 16px;
+    margin: 0 14px 16px;
+    border: 1px solid var(--admin-border);
+  }
   .menu-notice.error {
     color: var(--danger);
     display: grid;
     gap: 10px;
     justify-items: start;
-  }
-  @media (max-width: 1000px) {
-    .preview-controls {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
   @media (max-width: 680px) {
     .menu-workspace {
@@ -865,9 +920,6 @@
     }
   }
   @media (max-width: 380px) {
-    .preview-controls {
-      grid-template-columns: minmax(0, 1fr);
-    }
     .chosen-emoji {
       flex-wrap: wrap;
     }

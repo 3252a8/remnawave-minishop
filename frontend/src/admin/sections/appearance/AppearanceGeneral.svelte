@@ -31,11 +31,6 @@
       fallback: true,
     },
     {
-      key: "WEBAPP_COMPACT_LOGIN_ENABLED",
-      text: "webapp_compact_login_enabled",
-      fallback: true,
-    },
-    {
       key: "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",
       text: "webapp_admin_theme_effects_enabled",
       fallback: false,

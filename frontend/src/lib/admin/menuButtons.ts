@@ -1,3 +1,6 @@
+import type { MenuButtonView } from "$lib/webapp/types";
+import { normalizeMessageButtonLink } from "./messageButtonTargets";
+
 export const MAX_MENU_BUTTONS = 20;
 export const DEFAULT_MENU_WEBAPP_ICON = "ExternalLink";
 export const DEFAULT_MENU_TELEGRAM_EMOJI = "🔗";
@@ -153,4 +156,46 @@ export function reorderMenuButtonDrafts(
   if (!moved) return buttons;
   next.splice(to, 0, moved);
   return next;
+}
+
+/** Where an own button may be shown: the choices of its «Show in». */
+export type MenuButtonPlace = "bot" | "telegram" | "browser";
+
+/** The button's words as the server picks them for a customer (`config/menu_buttons.py`). */
+function shownLabel(button: MenuButtonDraft, language: string, fallback: string): string {
+  const wanted = [language, fallback]
+    .map((code) => code.trim().toLowerCase().replaceAll("_", "-"))
+    .flatMap((code) => [code, code.split("-", 1)[0]]);
+  const own = [...wanted, "en", "ru"].map((code) => button.labels[code]?.trim()).find(Boolean);
+  return own || Object.values(button.labels).find((label) => label.trim()) || "";
+}
+
+/** Enough to show the button: the server leaves out of a draft what it would not save. */
+export function menuButtonReady({ kind, target, labels }: MenuButtonDraft): boolean {
+  if (!Object.values(labels).some((label) => label.trim())) return false;
+  if (kind === "webapp") return Boolean(target.trim());
+  return kind === "page"
+    ? target.trim().startsWith("/")
+    : Boolean(normalizeMessageButtonLink(target));
+}
+
+/** The own buttons as the cabinet gets them, without those that are not ready yet. */
+export function cabinetMenuButtons(
+  value: unknown,
+  place: Exclude<MenuButtonPlace, "bot">,
+  language: string,
+  fallback: string
+): MenuButtonView[] {
+  const shown = place === "telegram" ? "show_in_telegram_webapp" : "show_in_browser";
+  return parseMenuButtonDrafts(value)
+    .buttons.filter((button) => button[shown] && menuButtonReady(button))
+    .map((button) => ({
+      id: button.id,
+      kind: button.kind,
+      target: button.target,
+      icon: button.webapp_icon,
+      show_in_telegram_webapp: button.show_in_telegram_webapp,
+      show_in_browser: button.show_in_browser,
+      label: shownLabel(button, language, fallback),
+    }));
 }

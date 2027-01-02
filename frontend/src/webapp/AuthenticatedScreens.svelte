@@ -19,7 +19,7 @@
 
   import { lazyScreen, whenIdle, type LazyScreen } from "../lib/webapp/lazyScreen.svelte.js";
   import { createScreenHold } from "../lib/webapp/screenHold.svelte.js";
-  import { visibleMenuButtons } from "../lib/webapp/menuButtons.js";
+  import { shownMenuButtons } from "../lib/webapp/menuButtons.js";
   import { installTargetSearch } from "$lib/webapp/installTargets.js";
   import { miniAppPathFromStartParam } from "$lib/webapp/miniAppStartRoute.js";
   import { withRoutePrefix } from "../lib/webapp/routes.js";
@@ -463,14 +463,7 @@
         Boolean(giftState.token || giftState.pending),
     })
   );
-  const menuButtons = $derived(
-    visibleMenuButtons(
-      Array.isArray(appSettings?.menu_buttons)
-        ? (appSettings.menu_buttons as MenuButtonView[])
-        : [],
-      telegramMiniAppContext
-    )
-  );
+  const menuButtons = $derived(shownMenuButtons(appSettings?.menu_buttons, telegramMiniAppContext));
   let balanceTopupOpen = $state(false);
   let loginMethodBusy = $state(false);
   let loginMethodStatus = $state("");

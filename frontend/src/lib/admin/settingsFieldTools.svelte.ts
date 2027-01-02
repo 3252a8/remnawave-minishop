@@ -58,8 +58,7 @@ export function createSettingsFieldTools({ store, at, language }: Options) {
 
   function value(field: AdminSettingField): unknown {
     const change = dirty(field.key);
-    if (change?.deleted) return field.key === LINK_MODE ? false : "";
-    const current = change ? change.value : field.value;
+    const current = change?.deleted ? field.env_value : change ? change.value : field.value;
     return field.key === LINK_MODE ? current === "minishop" : (current ?? "");
   }
 
@@ -71,13 +70,14 @@ export function createSettingsFieldTools({ store, at, language }: Options) {
     return current === "" ? (field.default ?? "") : current;
   }
 
-  /** A secret is only known to be set. */
+  /** A secret is only known to be set; a switch the server does not follow is off. */
   function configured(key: string): boolean {
     const field = fields.get(key);
-    if (!field) return false;
+    if (!field || field.inactive) return false;
     const change = dirty(key);
-    if (change) return !change.deleted && Boolean(change.value);
-    return field.secret ? Boolean(field.has_value) : Boolean(effective(key));
+    if (!field.secret) return Boolean(effective(key));
+    if (change?.deleted) return Boolean(field.env_has_value);
+    return Boolean(change ? change.value : field.has_value);
   }
 
   /** The former name: the search still finds a setting by it. */
@@ -128,6 +128,9 @@ export function createSettingsFieldTools({ store, at, language }: Options) {
     if (field.has_value) return at()("settings_secret_configured", {}, "Secret is set");
     return placeholder(field) || at()("settings_secret_empty", {}, "Not set");
   }
+
+  const overridden = (field: AdminSettingField) =>
+    Boolean(field.overridden) && !dirty(field.key)?.deleted;
 
   function set(field: AdminSettingField, next: unknown): void {
     store.markDirty(field.key, next);
@@ -186,8 +189,14 @@ export function createSettingsFieldTools({ store, at, language }: Options) {
     setBool,
     input,
     readJson,
-    overridden: (field: AdminSettingField) =>
-      Boolean(field.overridden) && !dirty(field.key)?.deleted,
+    overridden,
+    /** Where the value shown is from, in the words of «Variables .env». */
+    source(field: AdminSettingField): string {
+      const change = dirty(field.key);
+      return change?.deleted || !(change || overridden(field))
+        ? at()("settings_source_short_env", {}, "from .env")
+        : at()("settings_source_short_panel", {}, "set in the panel");
+    },
     /** Back to what is saved: the change is dropped. */
     undo: (field: AdminSettingField) => store.clearDirty(field.key),
     /** Back to `.env`: the value saved in the panel is dropped on save. */

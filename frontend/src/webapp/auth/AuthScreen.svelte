@@ -19,13 +19,14 @@
   import Spinner from "$components/ui/spinner.svelte";
   import { StatusMessage } from "$components/patterns/webapp/index.js";
   import {
+    authButtons,
     authProviderName,
     buildExternalOAuthStartUrl,
     buildPluginLoginStartUrl,
-    orderAuthProviders,
     pluginLoginCabinetPath,
     shouldShowInviteOnlyHint,
   } from "$lib/webapp/authHelpers.js";
+  import { previewing } from "$lib/webapp/builderPreview.svelte";
   import { loginWithPasskey, passkeysSupported } from "$lib/webapp/passkeys.js";
   import ProviderLogo from "./ProviderLogo.svelte";
   import QrLoginDialog from "./QrLoginDialog.svelte";
@@ -153,20 +154,17 @@
   const authProviders = $derived(
     Array.isArray(CFG.authProviders) ? CFG.authProviders : ["telegram"]
   );
-  const compactLoginEnabled = $derived(
-    CFG.compactLoginEnabled === true && authProviders.length > 1
+  const loginButtons = $derived(
+    authButtons(authProviders, {
+      email: emailAuthEnabled,
+      compact: CFG.compactLoginEnabled === true,
+      wide: Array.isArray(CFG.wideAuthProviders) ? CFG.wideAuthProviders : [],
+    })
   );
-  const wideAuthProviders = $derived(
-    Array.isArray(CFG.wideAuthProviders) ? CFG.wideAuthProviders : []
-  );
+  const isCompact = $derived(loginButtons.isTile);
   const compactEmail = $derived(isCompact("email"));
   const orderedProviders = $derived(
-    orderAuthProviders([...authProviders, ...(emailAuthEnabled ? ["email"] : [])])
-      .filter((provider) =>
-        provider === "email" ? emailAuthEnabled && compactEmail : authProviders.includes(provider)
-      )
-      .filter((provider) => !externalOAuthNeedsBrowser(provider))
-      .sort((left, right) => Number(isCompact(left)) - Number(isCompact(right)))
+    loginButtons.ids.filter((provider) => !externalOAuthNeedsBrowser(provider))
   );
   const showEmailForm = $derived(emailAuthEnabled && (!compactEmail || emailFormOpen));
   const pluginLoginProviders = $derived(CFG.pluginLoginProviders ?? []);
@@ -180,12 +178,11 @@
   const passwordModeActive = $derived(Boolean(passwordLoginMode && emailAuthEnabled));
   const authCardHeight = $derived(authPanelHeight ? `${authPanelHeight}px` : undefined);
   const showLanguageSelect = $derived(languageOptions.length > 1);
-  const showInviteOnlyHint = $derived(shouldShowInviteOnlyHint(CFG));
+  // The admin's browser may remember an invitation; the preview shows a guest without one.
+  const showInviteOnlyHint = $derived(
+    previewing.on ? Boolean(CFG.registrationInviteOnlyEnabled) : shouldShowInviteOnlyHint(CFG)
+  );
   const languageSelectContentProps = { trapFocus: false } as Record<string, unknown>;
-
-  function isCompact(provider: string): boolean {
-    return compactLoginEnabled && !wideAuthProviders.includes(provider);
-  }
 
   function closeLanguageFromGuard(event: Event) {
     event.preventDefault();

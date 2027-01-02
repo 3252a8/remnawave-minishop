@@ -1,6 +1,7 @@
 <script lang="ts">
   import { AdminButton } from "$components/patterns/admin/index.js";
   import { FileText } from "$components/ui/icons.js";
+  import { SMTP_KEYS } from "$lib/admin/settingsLogin";
   import type { TranslateFn } from "$components/patterns/admin/types";
   let {
     at,
@@ -12,10 +13,7 @@
     onOpenSettingsPath: (path: string[]) => void;
   } = $props();
   const emailReady = $derived(
-    configuredValue("QA_AUTH_ENABLED") ||
-      ["SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM_EMAIL"].every(
-        configuredValue
-      )
+    configuredValue("QA_AUTH_ENABLED") || SMTP_KEYS.every(configuredValue)
   );
   const telegramReady = $derived(configuredValue("TELEGRAM_OAUTH_CLIENT_ID"));
 </script>

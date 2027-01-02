@@ -5,9 +5,8 @@ import {
   SETTINGS_SCREEN_GROUPS,
   SETTINGS_SCREEN_IDS,
   SETTINGS_SCREEN_TABS,
-  paymentProviderGroups,
-  placeSettings,
-} from "./settingsLayout";
+} from "./settingsScreens";
+import { paymentProviderGroups, placeSettings } from "./settingsLayout";
 import { buttonStep, describePaymentProvider } from "./settingsPayments";
 import { DURATION_UNITS } from "./settingsDuration";
 import {
@@ -41,9 +40,7 @@ describe("words of the settings page", () => {
       ),
       ...placeSettings(sections)
         .map(({ place }) => place.group)
-        .filter(
-          (group) => !own.test(group) && !["channels", "rewards", "menu-buttons"].includes(group)
-        )
+        .filter((group) => !own.test(group) && !["rewards", "menu-buttons"].includes(group))
         .map((group) => `settings_block_${word(group)}`),
       ...paymentProviderGroups(sections)
         .map(describePaymentProvider)

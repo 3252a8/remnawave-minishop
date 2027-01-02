@@ -29,42 +29,34 @@
 
 .admin-sidebar {
   flex: 0 0 var(--admin-sidebar-w);
+  box-sizing: border-box;
   min-height: 0;
   height: 100%;
+  border-right: 1px solid var(--admin-border);
+  background: var(--rail-bg);
+  overflow: hidden;
+}
+
+.admin-sidebar-scroll {
+  height: 100%;
+}
+
+/* The menu is as wide as the column: a long name is cut, the column does not scroll aside. */
+.admin-sidebar-scroll [data-scroll-area-content] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0 !important;
+}
+
+.admin-sidebar-body {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
   padding: 22px 14px;
-  border-right: 1px solid var(--admin-border);
-  background: var(--rail-bg);
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--admin-muted) 34%, var(--admin-border)) transparent;
 }
 
-.admin-sidebar::-webkit-scrollbar {
-  width: 8px;
-}
-
-.admin-sidebar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.admin-sidebar::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--admin-muted) 34%, var(--admin-border));
-  background-clip: padding-box;
-}
-
-.admin-sidebar::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--admin-muted) 48%, var(--admin-border));
-  background-clip: padding-box;
-}
-
-.admin-sidebar > *:not(.admin-sidebar-footer) {
+.admin-sidebar-body > *:not(.admin-sidebar-footer) {
   flex-shrink: 0;
 }
 
@@ -115,6 +107,12 @@
   padding: 10px 10px 5px;
 }
 
+.admin-nav-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
 .admin-nav {
   display: grid;
   gap: 2px;
@@ -154,6 +152,23 @@
   min-width: 0;
   align-items: center;
   justify-content: flex-end;
+  gap: 8px;
+}
+
+.admin-nav-problem {
+  display: grid;
+  color: var(--warning-text);
+}
+
+.admin-nav-problem.is-error {
+  color: var(--danger-text, var(--danger));
+}
+
+.admin-nav-changed {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .admin-nav-item .admin-badge.admin-badge-danger {
@@ -4641,6 +4656,12 @@ button.admin-config-alert-row {
     display: inline-flex;
   }
 
+  .admin-btn.admin-header-back {
+    flex: none;
+    width: 36px;
+    height: 36px;
+  }
+
   /* Section actions stay on the title row instead of taking a row of their own. */
   .admin-header {
     padding: 8px 16px;
@@ -4707,6 +4728,13 @@ button.admin-config-alert-row {
      word take the place of the title, so the header keeps its height. */
   .admin-header-save.is-idle {
     display: none;
+  }
+
+  /* The hint of a settings screen takes one line: the header is as high with it and without. */
+  .admin-header-back + .admin-header-title small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .admin-header:has(.admin-header-changes) .admin-header-title {

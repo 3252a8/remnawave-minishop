@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
+import { openAdminSection } from "./adminNav";
 
 import {
   BACK,
@@ -1585,7 +1586,7 @@ test("tariff looks follow a renamed tariff and include one sold by link", async 
   });
   await changeTariff("premium", () => enabled.click());
 
-  await page.locator('[data-admin-section="appearance"]').click();
+  await openAdminSection(page, "appearance");
   const editor = await editTemplate(page, "Моя витрина");
   const plus = editor.locator('.cb-look[data-tariff="plus-2"]');
   await plus.locator(".cb-look-head").click();
@@ -1629,8 +1630,8 @@ test("payment settings open the editor of the template customers see", async ({ 
   await expect(page.locator("[data-checkout-layouts]")).toBeInViewport();
 
   // Once: coming back to the section later opens nothing.
-  await page.getByRole("button", { name: "Дашборд" }).click();
-  await page.getByRole("button", { name: "Внешний вид" }).click();
+  await openAdminSection(page, "stats");
+  await openAdminSection(page, "appearance");
   await expect(page.locator("[data-checkout-layouts] .cb-card")).toHaveCount(7);
   await expect(editor).toHaveCount(0);
 });

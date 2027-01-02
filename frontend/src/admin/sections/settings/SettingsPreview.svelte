@@ -1,34 +1,28 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { AdminSelect } from "$components/patterns/admin/index.js";
+  import { Gift, Home, LifeBuoy, Settings, Smartphone, Wallet } from "$components/ui/icons.js";
+  import { cabinetMenuButtons, type MenuButtonPlace } from "$lib/admin/menuButtons";
+  import { loginPreview } from "$lib/admin/settingsLogin";
+  import type { SettingsScreenId } from "$lib/admin/settingsScreens";
+  import { builderPreviewUrl } from "$lib/admin/themeEditor";
+  import type { BuilderPreviewMessage } from "$lib/webapp/builderPreview.svelte";
   import { paymentSettingImage } from "$lib/webapp/paymentIconImage";
-  import {
-    Activity,
-    Fingerprint,
-    Gift,
-    Home,
-    LifeBuoy,
-    Mail,
-    Settings,
-    Smartphone,
-    TriangleAlert,
-    Wallet,
-  } from "$components/ui/icons.js";
-  import type { SettingsScreenId } from "$lib/admin/settingsLayout";
-  import ProviderLogo from "../../../webapp/auth/ProviderLogo.svelte";
   import BuilderPreviewPane from "../../builder/BuilderPreviewPane.svelte";
   import BuilderSegmented from "../../builder/BuilderSegmented.svelte";
+  import MiniAppFrame from "../../builder/MiniAppFrame.svelte";
   import type { ShownPayment } from "./paymentWords";
   import { getSettingsPage } from "./settingsPage.svelte";
 
-  // What the customer meets because of the settings on the screen: the ways to pay and to
-  // sign in, a message of the bot, the closed shop. A drawing with the shop's own words, not
-  // its theme: the look belongs to «Appearance» and has a preview of its own there.
+  // What the customer meets because of the settings on the screen. The sign-in screen and the
+  // own buttons of the cabinet are the shop's real app in a frame, with the changes that are
+  // not saved yet. The ways to pay and a message of the bot are a drawing with the shop's own
+  // words, not its theme: the look of the payment window has a preview in «Appearance».
   let {
     screen: view,
     payments = [],
     selected = "",
-    loginMethods = [],
-    placeBeside = false,
+    ownButtons = false,
     device = $bindable<"phone" | "desktop">("phone"),
     large,
     telegram,
@@ -38,10 +32,8 @@
     payments?: readonly ShownPayment[];
     /** The button being edited. */
     selected?: string;
-    /** The ways to sign in that are on. */
-    loginMethods?: readonly string[];
-    /** The setting beside the preview already chooses between the cabinet and Telegram. */
-    placeBeside?: boolean;
+    /** The shop's own menu buttons are being edited: they stand in the bot and the cabinet. */
+    ownButtons?: boolean;
     device?: "phone" | "desktop";
     large?: { on: boolean; toggle: () => void };
     /** The bot's menu as the server drew it, with what it is drawn for. */
@@ -54,7 +46,6 @@
   const at = $derived(tools.at);
   const DESKTOP_WIDTH = 1080;
 
-  let channel = $state("telegram");
   let screenNode = $state<HTMLElement | null>(null);
   let scale = $state(1);
   $effect(() => {
@@ -67,31 +58,55 @@
 
   const on = (key: string) => Boolean(tools.effective(key));
   const title = $derived(String(tools.effective("WEBAPP_TITLE") || "Minishop"));
-  const closed = $derived(on("MAINTENANCE_MODE_ENABLED"));
-  const days = $derived(Number(tools.effective("SUBSCRIPTION_NOTIFY_DAYS_BEFORE")) || 0);
+  const login = $derived(view === "login-methods" ? loginPreview(tools) : null);
+  const PHONE_WIDTH = 390;
+  type Message = Omit<BuilderPreviewMessage, "type" | "logo">;
+  type Shown = { kind: "builder" | "login"; message: Message };
+  /** The shop's theme as it opens for a customer: the draft names none of its own. */
+  const THEME: Pick<Message, "key" | "catalog" | "css" | "variant"> = {
+    key: "",
+    catalog: { default_theme: "", themes: [] },
+    css: "",
+    variant: "",
+  };
+  const app = $derived.by((): Shown | null => {
+    if (login) return { kind: "login", message: { ...THEME, screen: "home", login } };
+    if (!ownButtons || page.menuPlace === "bot") return null;
+    const buttons = cabinetMenuButtons(
+      tools.effective("MENU_BUTTONS_JSON"),
+      page.menuPlace,
+      page.language,
+      String(tools.effective("DEFAULT_LANGUAGE") || "ru")
+    );
+    return {
+      kind: "builder",
+      message: {
+        ...THEME,
+        screen: "settings",
+        menu_buttons: buttons,
+        block: buttons.length ? { type: "menu", names: {} } : null,
+      },
+    };
+  });
   const menuMode = $derived(String(tools.effective("TELEGRAM_CHAT_MENU_MODE") || ""));
   const menuText = $derived(String(tools.effective("TELEGRAM_CHAT_MENU_TEXT") || ""));
-  const external = $derived(loginMethods.filter((id) => id !== "email"));
-  const reminder = $derived(at("settings_preview_expires", { days }));
   const kind = $derived(
-    view === "bot" || view === "menu-buttons"
-      ? "telegram"
-      : view === "payments"
-        ? page.wordsPlace === "telegram"
-          ? "telegram"
-          : "cabinet"
-        : view === "notifications"
-          ? channel
-          : view === "login-methods" || closed
-            ? "page"
-            : "cabinet"
+    view === "payments" && page.wordsPlace === "webapp" ? "cabinet" : "telegram"
   );
   const NAV = [Home, Gift, Smartphone, LifeBuoy, Settings] as const;
+  const note = $derived.by(() => {
+    if (login)
+      return login.authProviders.length
+        ? "settings_preview_login_note"
+        : "settings_preview_no_login";
+    if (app) return "settings_preview_cabinet_note";
+    return telegram ? "telegram_menu_approximate" : "settings_preview_note";
+  });
   const labels = $derived({
     device: at("theme_builder_preview_device"),
     phone: at("theme_builder_preview_phone"),
     desktop: at("theme_builder_preview_desktop"),
-    note: at("settings_preview_note"),
+    note: at(note),
     large: at("theme_builder_preview_large"),
     back: at("theme_builder_preview_back"),
   });
@@ -126,10 +141,6 @@
           text: [item.emoji, item.telegramLabel].filter(Boolean).join(" "),
         }))
       )}
-    {:else if view === "notifications"}
-      {#if on("SUBSCRIPTION_NOTIFICATIONS_ENABLED")}
-        {@render message(reminder, [{ id: "renew", text: at("settings_preview_renew") }])}
-      {:else}<p class="sp-none">{at("settings_preview_no_messages")}</p>{/if}
     {:else}
       <p class="sp-message is-own">/start</p>
       {#if String(tools.effective("REQUIRED_CHANNEL_ID") || "0") !== "0"}
@@ -170,63 +181,17 @@
 {/snippet}
 
 {#snippet cabinet()}
-  {#if view === "payments"}
-    <div class="sp-card">
-      <strong>{at("settings_preview_payment_method")}</strong>
-      <div class="sp-methods">
-        {#each payments as payment (payment.id)}
-          <span class={["sp-method", { "is-selected": payment.id === selected }]}
-            >{@render paymentMark(payment)}{payment.label}</span
-          >
-        {:else}<p class="sp-none">{at("health_no_payment_methods")}</p>{/each}
-      </div>
-      <span class="sp-button">{at("settings_preview_pay")}</span>
-    </div>
-  {:else if view === "login-methods"}
-    <div class="sp-card">
-      {#if loginMethods.includes("email")}
-        <span class="sp-field">{at("settings_preview_email")}</span>
-        <span class="sp-button"><Mail size={16} />{at("settings_preview_send_code")}</span>
-      {/if}
-      {#if loginMethods.includes("email") && external.length}
-        <p class="sp-none">{at("settings_preview_or")}</p>
-      {/if}
-      {#each external as id (id)}
-        <span class="sp-method is-center"
-          >{#if id === "passkey"}<Fingerprint size={18} />{:else}<ProviderLogo
-              provider={id}
-              size={18}
-            />{/if}{at(`settings_subsection_${id}`, {}, id)}</span
+  <div class="sp-card">
+    <strong>{at("settings_preview_payment_method")}</strong>
+    <div class="sp-methods">
+      {#each payments as payment (payment.id)}
+        <span class={["sp-method", { "is-selected": payment.id === selected }]}
+          >{@render paymentMark(payment)}{payment.label}</span
         >
-      {/each}
-      {#if !loginMethods.length}<p class="sp-none">{at("settings_preview_no_login")}</p>{/if}
+      {:else}<p class="sp-none">{at("health_no_payment_methods")}</p>{/each}
     </div>
-    {#if on("REGISTRATION_INVITE_ONLY_ENABLED")}
-      <p class="sp-none">{at("settings_preview_invite_only")}</p>
-    {/if}
-  {:else if view === "notifications"}
-    {#if on("SUBSCRIPTION_EMAIL_NOTIFICATIONS_ENABLED")}
-      <div class="sp-card">
-        <strong>{reminder}</strong>
-        <span class="sp-button">{at("settings_preview_renew")}</span>
-        {#if on("USER_NOTIFICATION_PREFERENCES_ENABLED")}
-          <p class="sp-none"><u>{at("settings_preview_manage")}</u></p>
-        {/if}
-      </div>
-    {:else}<p class="sp-none">{at("settings_preview_no_letters")}</p>{/if}
-  {:else if closed}
-    <div class="sp-card is-center">
-      <TriangleAlert size={28} />
-      <strong>{at("settings_preview_closed")}</strong>
-    </div>
-  {:else}
-    <div class="sp-card"><strong>{at("settings_preview_active")}</strong></div>
-    {#if on("SERVER_STATUS_ENABLED") && on("SERVER_STATUS_SHOW_ON_HOME")}
-      <span class="sp-method"><Activity size={17} />{at("telegram_menu_button_server_status")}</span
-      >
-    {/if}
-    <span class="sp-button">{at("settings_preview_renew")}</span>
-  {/if}
+    <span class="sp-button">{at("settings_preview_pay")}</span>
+  </div>
 {/snippet}
 
 <BuilderPreviewPane
@@ -235,12 +200,23 @@
   bind:screenNode
   fill
   {large}
-  top={telegramTools ||
-    ((view === "payments" && !placeBeside) || view === "notifications" ? choice : undefined)}
+  tools={ownButtons ? places : view === "payments" ? choice : undefined}
   attributes={{ "data-settings-preview": view }}
 >
   {#snippet screen(shown)}
-    {#if shown === "phone"}
+    {#if app}
+      {#key app.kind}
+        <MiniAppFrame
+          title={at("settings_preview")}
+          src={builderPreviewUrl(window.location, app.kind)}
+          message={app.message}
+          device={shown}
+          {screenNode}
+          frameClass="settings-preview-frame"
+          phoneWidth={PHONE_WIDTH}
+        />
+      {/key}
+    {:else if shown === "phone"}
       <div class="sp" data-kind={kind}>
         {#if telegram}<div class="sp-server">{@render telegram()}</div>
         {:else if kind === "telegram"}{@render telegramWindow()}
@@ -262,46 +238,61 @@
           {#if telegram}<div class="sp-server">{@render telegram()}</div>
           {:else}{@render telegramWindow()}{/if}
         {:else}
-          {#if kind === "cabinet" && view !== "notifications"}
-            <aside class="sp-nav" aria-hidden="true">
-              <strong class="sp-brand">{title}</strong>
-              {#each NAV as Icon, index (index)}
-                <span class={{ "is-open": !index }}><Icon size={20} /><s></s></span>
-              {/each}
-            </aside>
-          {/if}
-          <div class={["sp-page", { "is-window": view === "payments" }]}>
-            {#if view !== "payments"}<strong class="sp-brand">{title}</strong>{/if}
-            {@render cabinet()}
-          </div>
+          <aside class="sp-nav" aria-hidden="true">
+            <strong class="sp-brand">{title}</strong>
+            {#each NAV as Icon, index (index)}
+              <span class={{ "is-open": !index }}><Icon size={20} /><s></s></span>
+            {/each}
+          </aside>
+          <div class="sp-page">{@render cabinet()}</div>
         {/if}
       </div>
     {/if}
   {/snippet}
 </BuilderPreviewPane>
 
+{#snippet places()}
+  <div class="sp-places">
+    <AdminSelect
+      controlSize="md"
+      value={page.menuPlace}
+      items={[
+        { value: "bot", label: at("menu_buttons_visible_in_bot") },
+        { value: "telegram", label: at("menu_buttons_visible_in_telegram_webapp") },
+        { value: "browser", label: at("menu_buttons_visible_in_browser") },
+      ]}
+      ariaLabel={at("settings_preview_place")}
+      onValueChange={(value) => (page.menuPlace = value as MenuButtonPlace)}
+    />
+    {#if page.menuPlace === "bot"}{@render telegramTools?.()}{/if}
+  </div>
+{/snippet}
+
 {#snippet choice()}
   <BuilderSegmented
     label={at("settings_preview")}
     labelHidden
-    value={view === "payments" ? page.wordsPlace : channel}
-    items={view === "payments"
-      ? [
-          { value: "webapp", label: at("settings_preview_cabinet") },
-          { value: "telegram", label: "Telegram" },
-        ]
-      : [
-          { value: "telegram", label: "Telegram" },
-          { value: "cabinet", label: at("settings_preview_letter") },
-        ]}
-    onchange={(value) => {
-      if (view !== "payments") channel = value;
-      else page.wordsPlace = value === "telegram" ? "telegram" : "webapp";
-    }}
+    value={page.wordsPlace}
+    items={[
+      { value: "webapp", label: at("settings_preview_cabinet") },
+      { value: "telegram", label: "Telegram" },
+    ]}
+    onchange={(value) => (page.wordsPlace = value === "telegram" ? "telegram" : "webapp")}
   />
 {/snippet}
 
 <style>
+  .sp-places {
+    display: flex;
+    grid-row: 1;
+    grid-column: 1;
+    gap: 8px;
+    min-width: 0;
+  }
+  .sp-places > :global(:first-child) {
+    flex: 1;
+    min-width: 0;
+  }
   .sp {
     display: flex;
     height: 100%;
@@ -330,18 +321,13 @@
     align-items: center;
     justify-content: center;
     padding: 24px;
-  }
-  .is-desktop .sp-page > :global(*) {
-    width: min(100%, 440px);
-  }
-  .is-desktop .sp-page.is-window {
     background: rgb(0 0 0 / 45%);
   }
-  .is-desktop .sp-page.is-window .sp-card {
-    width: 620px;
+  .is-desktop .sp-page > .sp-card {
+    width: min(100%, 620px);
     padding: 24px;
   }
-  .is-desktop .is-window .sp-methods {
+  .is-desktop .sp-methods {
     grid-template-columns: 1fr 1fr;
   }
   .sp-brand {
@@ -360,18 +346,12 @@
     border-radius: 14px;
     background: var(--admin-surface);
   }
-  .sp-card.is-center {
-    justify-items: center;
-    padding-block: 28px;
-    text-align: center;
-  }
   .sp-methods {
     display: grid;
     gap: 8px;
   }
   .sp-method,
-  .sp-button,
-  .sp-field {
+  .sp-button {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -384,7 +364,6 @@
     font-weight: 600;
     overflow-wrap: anywhere;
   }
-  .sp-method.is-center,
   .sp-button {
     justify-content: center;
     text-align: center;
@@ -395,13 +374,8 @@
     border-radius: 5px;
     object-fit: contain;
   }
-  .sp-method :global(svg),
-  .sp-button :global(svg) {
+  .sp-method :global(svg) {
     flex: none;
-  }
-  .sp-field {
-    color: var(--admin-muted);
-    font-weight: 400;
   }
   .sp-button {
     border-color: transparent;
@@ -457,10 +431,8 @@
     scrollbar-width: none;
     background: #0e1621;
   }
-  .sp-server :global(.telegram-preview) {
+  .sp-server > :global(.preview-column) {
     min-height: 100%;
-    border: 0;
-    border-radius: 0;
   }
   .is-desktop .sp-server :global(.telegram-keyboard),
   .is-desktop .sp-server :global(.telegram-message) {

@@ -193,10 +193,16 @@ async function discoverAdminSections(browser, origin) {
   const context = await newContext(browser, "desktop", "dark");
   const page = await context.newPage();
   try {
-    await openScreen(page, origin, { url: "/admin/stats" }, "dark");
-    const ids = await page.$$eval("[data-admin-section]", (items) =>
-      items.map((item) => item.getAttribute("data-admin-section"))
-    );
+    const ids = [];
+    // The sidebar lists the sections, and inside the settings those that stand in their menu.
+    for (const url of ["/admin/stats", "/admin/settings"]) {
+      await openScreen(page, origin, { url }, "dark");
+      ids.push(
+        ...(await page.$$eval("[data-admin-section]", (items) =>
+          items.map((item) => item.getAttribute("data-admin-section"))
+        ))
+      );
+    }
     return ids.length ? [...new Set(ids)] : demoAdminRoutes;
   } catch (error) {
     console.warn(`admin discovery failed, using demo route list: ${error.message}`);

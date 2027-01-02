@@ -1,6 +1,6 @@
-import { settingsPathMatches, settingsPathToken } from "./settingsSections";
+import { settingsPathMatches, settingsPathToken } from "./settingsPath";
 import type { PaymentProvider } from "./settingsPayments";
-import type { SettingsScreenId } from "./settingsLayout";
+import type { SettingsScreenId } from "./settingsScreens";
 import type { HealthAlert } from "./stores/healthStore";
 
 /**
@@ -13,11 +13,21 @@ const PLACES: Record<string, { screen: SettingsScreenId; setting?: string }> = {
   no_payment_methods: { screen: "payments" },
   mini_app_url_missing: { screen: "general", setting: "SUBSCRIPTION_MINI_APP_URL" },
   mini_app_url_not_https: { screen: "general", setting: "SUBSCRIPTION_MINI_APP_URL" },
-  smtp_incomplete: { screen: "email", setting: "SMTP_HOST" },
+  smtp_incomplete: { screen: "remnawave", setting: "SMTP_HOST" },
   panel_api_not_configured: { screen: "remnawave", setting: "PANEL_API_URL" },
   panel_api_unreachable: { screen: "remnawave", setting: "PANEL_API_URL" },
   subscription_page_config_invalid: { screen: "connection" },
+  backups_dir_not_writable: { screen: "data" },
+  data_dir_not_writable: { screen: "data" },
 };
+
+/** What the settings report: their own problems and those of the backups kept among them. */
+export function concernsSettings(alert: HealthAlert): boolean {
+  return (
+    alert.sections.some((section) => section === "settings" || section === "backups") &&
+    !alert.message_key.startsWith("panel_api_version_")
+  );
+}
 
 /** The spec the alert is about: `provider_not_configured:platega_sbp`. */
 function specOf(alert: HealthAlert): string {

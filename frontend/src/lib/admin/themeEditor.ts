@@ -395,10 +395,16 @@ function homeAddress(location: Location): URL {
   return url;
 }
 
-/** The address of the Mini App inside the editor: the same origin, the preview mode. */
-export function builderPreviewUrl(location: Location): string {
+/**
+ * The address of the Mini App inside the editor: the same origin, the preview mode. «login»
+ * is the sign-in screen as a guest meets it.
+ */
+export function builderPreviewUrl(
+  location: Location,
+  kind: "builder" | "login" = "builder"
+): string {
   const url = homeAddress(location);
-  url.searchParams.set("preview", "builder");
+  url.searchParams.set("preview", kind);
   return url.toString();
 }
 

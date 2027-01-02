@@ -11,6 +11,8 @@
 
   type Props = {
     sectionId: string;
+    /** The open place inside the section: with another one the address is read again. */
+    place?: readonly string[];
     currentLang: string;
     at: TranslateFn;
     availableFeatures: readonly string[];
@@ -23,6 +25,7 @@
 
   let {
     sectionId,
+    place,
     currentLang,
     at,
     availableFeatures,
@@ -54,6 +57,11 @@
     window.history.pushState(null, "", url);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }
+  // An effect, not a value worked out of `place`: a section that fades away keeps its tab.
+  $effect(() => {
+    void place;
+    search = window.location.search;
+  });
   onMount(() => {
     const update = () => {
       search = window.location.search;

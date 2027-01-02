@@ -1,14 +1,18 @@
 import { createContext } from "svelte";
 import { iconByName } from "$components/ui/iconSet";
 import { isOwnPaymentIcon } from "$lib/webapp/paymentIconImage";
+import type { MenuButtonPlace } from "$lib/admin/menuButtons";
 import type { PaymentButtonPlace } from "$lib/admin/settingsPayments";
 import type { AdminSettingField } from "$lib/admin/settingsSections";
 import type { TranslationLanguage } from "$lib/admin/stores/translationsStore";
 import type { SettingsFieldTools } from "$lib/admin/settingsFieldTools.svelte";
+import type { Translate } from "$lib/webapp/types";
 import type { PaymentPlace } from "./paymentWords";
 
 type Options = {
   tools: SettingsFieldTools;
+  /** The words of the customer's app: the preview speaks them. */
+  t: () => Translate;
   language: () => string;
   showKeys: () => boolean;
   /** The setting the search led to. */
@@ -30,6 +34,7 @@ export function createSettingsPage(options: Options) {
   let iconField = $state<AdminSettingField | null>(null);
   let wordsLanguage = $state("");
   let wordsPlace = $state<PaymentPlace>("webapp");
+  let menuPlace = $state<MenuButtonPlace>("bot");
 
   function iconLabel(field: AdminSettingField): string {
     const { at } = tools;
@@ -43,6 +48,9 @@ export function createSettingsPage(options: Options) {
 
   return {
     tools,
+    get t() {
+      return options.t();
+    },
     get language() {
       return options.language();
     },
@@ -62,6 +70,13 @@ export function createSettingsPage(options: Options) {
     },
     set wordsPlace(place: PaymentPlace) {
       wordsPlace = place;
+    },
+    /** Where the preview shows the shop's own buttons. */
+    get menuPlace(): MenuButtonPlace {
+      return menuPlace;
+    },
+    set menuPlace(place: MenuButtonPlace) {
+      menuPlace = place;
     },
     get showKeys() {
       return options.showKeys();

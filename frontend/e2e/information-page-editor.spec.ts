@@ -1,5 +1,7 @@
 import { expect, test, type ConsoleMessage, type Locator, type Page } from "@playwright/test";
 
+import { openAdminSection } from "./adminNav";
+
 const ADMIN_URL = "/demo/runtime/admin/stats?theme_preview=dark&mock=checkout-addons";
 
 for (const platform of ["ios", "android"] as const) {
@@ -263,9 +265,8 @@ function trackErrors(page: Page): string[] {
   return errors;
 }
 
-async function openDocuments(page: Page, device: "desktop" | "mobile"): Promise<Locator> {
-  if (device === "mobile") await page.locator(".admin-mobile-toggle").click();
-  await page.locator('[data-admin-section="documents"]').click();
+async function openDocuments(page: Page): Promise<Locator> {
+  await openAdminSection(page, "documents");
   await expect(page).toHaveURL(/\/demo\/runtime\/admin\/documents/);
   const documents = page.locator(
     '.admin-section-stage[data-admin-active-section="documents"]:not([inert])'
@@ -317,7 +318,7 @@ for (const [scenario, device, viewport, telegram] of [
       })
     );
     await page.goto(ADMIN_URL);
-    const documents = await openDocuments(page, device);
+    const documents = await openDocuments(page);
 
     await expect(page.locator(".admin-header h2", { hasText: "Документы" })).toHaveCount(1);
     await expect(
@@ -452,7 +453,7 @@ for (const [scenario, device, viewport, telegram] of [
     expect(publicPageGeometry.layoutTop - publicPageGeometry.topbarBottom).toBeLessThanOrEqual(32);
 
     await page.goto(ADMIN_URL);
-    const reopenedDocuments = await openDocuments(page, device);
+    const reopenedDocuments = await openDocuments(page);
     const reopenedCard = reopenedDocuments
       .locator(".document-card")
       .filter({ hasText: `Документ ${device}` });
