@@ -1139,7 +1139,7 @@ test("the order of a wide window shares its free space, and after a row the tota
       };
     });
 
-  for (const screen of ["gift", "purchase", "change", "addon"]) {
+  for (const screen of ["purchase", "change", "addon"]) {
     const window = await open(page, screen);
     await expect.poll(async () => (await look(window)).air, { message: screen }).toBeGreaterThan(0);
     const { air, hole, long } = await look(window);
@@ -1150,11 +1150,19 @@ test("the order of a wide window shares its free space, and after a row the tota
 
   const gift = await open(page, "gift");
   await expect.poll(async () => (await look(gift)).line).toBe("rgba(0, 0, 0, 0)");
-  expect((await look(gift)).row).not.toBe("rgba(0, 0, 0, 0)");
+  const full = await look(gift);
+  expect(full.row).not.toBe("rgba(0, 0, 0, 0)");
+  // The choice to tell the name fills this window, and nothing in it scrolls.
+  await expect(gift.getByText("Показать получателю моё имя")).toBeVisible();
+  expect(full.long).toBe(false);
+  expect(full.hole).toBeLessThan(60);
+
   // A row that opens takes the space back before anything has to scroll.
-  const before = await look(gift);
-  await gift.locator('[data-block="promo"] .co-row-button').click();
-  await expect.poll(async () => (await look(gift)).air).toBeLessThan(before.air);
+  const purchase = await open(page, "purchase");
+  await expect.poll(async () => (await look(purchase)).air).toBeGreaterThan(0);
+  const before = await look(purchase);
+  await purchase.locator('[data-block="promo"] .co-row-button').click();
+  await expect.poll(async () => (await look(purchase)).air).toBeLessThan(before.air);
 
   // Under tiles there is no line yet, so the total keeps its own.
   const change = await open(page, "change");

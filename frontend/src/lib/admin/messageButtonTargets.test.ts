@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import en from "../../../../locales/en.json";
+import ru from "../../../../locales/ru.json";
+import { miniAppPathFromStartParam } from "../webapp/miniAppStartRoute.js";
+import { isCustomerSectionPath } from "../webapp/routes.js";
 import {
   CUSTOMER_WEBAPP_SECTIONS,
   isTelegramMessageButtonLink,
@@ -47,6 +51,20 @@ describe("message button targets", () => {
     expect(CUSTOMER_WEBAPP_SECTIONS).toContain("plans");
     expect(CUSTOMER_WEBAPP_SECTIONS).toContain("notifications");
     expect(CUSTOMER_WEBAPP_SECTIONS).toContain("payment-history");
+    expect(CUSTOMER_WEBAPP_SECTIONS).toContain("family");
     expect(CUSTOMER_WEBAPP_SECTIONS).not.toContain("promo" as never);
+  });
+
+  it.each(CUSTOMER_WEBAPP_SECTIONS)("names and opens the screen %s", (section) => {
+    // The editors show the key itself when a caption is missing, and a menu button of the
+    // cabinet goes home when its target has no path.
+    for (const locale of [ru, en] as Record<string, string>[])
+      for (const key of [
+        `admin_broadcast_button_section_${section}`,
+        `admin_menu_buttons_section_${section}`,
+        `message_button_${section}`,
+      ])
+        expect(locale[key], key).toBeTruthy();
+    expect(isCustomerSectionPath(miniAppPathFromStartParam(`page_${section}`) ?? "")).toBe(true);
   });
 });

@@ -1,8 +1,9 @@
 """Preserve subscription rows when an existing panel account changes its reference."""
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db.family_models import FamilyMember
 from db.models import Subscription
 
 
@@ -52,6 +53,17 @@ async def relink_panel_subscriptions(
         .values(panel_user_uuid=new_panel_user_uuid)
         .execution_options(synchronize_session="fetch")
     )
+    # Shared access remembers which profile its traffic was counted on.
+    for profile in (FamilyMember.premium_profile, FamilyMember.traffic_profile):
+        await session.execute(
+            update(FamilyMember)
+            .where(
+                or_(FamilyMember.owner_id == user_id, FamilyMember.member_id == user_id),
+                profile == old_panel_user_uuid,
+            )
+            .values({profile.key: new_panel_user_uuid})
+            .execution_options(synchronize_session="fetch")
+        )
     if panel_subscription_uuid and current_subscription is None:
         # Only the current row adopts the new link. Older rows keep their
         # subscription links, dates, consent, payments and notification markers.

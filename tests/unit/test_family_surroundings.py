@@ -1,5 +1,6 @@
 """What the rest of the shop says and allows to a person who uses somebody else's subscription."""
 
+from datetime import date
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
@@ -7,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 from bot.app.web.webapp import billing_tariff_access
 from bot.app.web.webapp.serializers_subscription import serialize_inactive_subscription
 from bot.handlers.user.subscription import core_common
+from bot.services import tariff_worker_premium_usage as premium_usage
 from bot.services.family_notifications import FamilyNotifications
 from bot.services.subscription_gifts import activation_conflict
 
@@ -73,3 +75,21 @@ class FamilySurroundingsTests(IsolatedAsyncioTestCase):
         self.assertEqual(
             serialize_inactive_subscription(ended, remaining_text="")["provider"], "family"
         )
+
+    async def test_a_deleted_profile_does_not_stop_the_owners_premium_count(self) -> None:
+        totals = {"by_uuid": {}, "by_username": {"mom": 7}, "by_uuid_username": {}}
+        day = date(2026, 1, 1)
+        for lookup, expected in (
+            ({"ok": False, "not_found": True}, (0, True)),
+            # A failed request says nothing about the traffic.
+            ({"ok": False, "not_found": False}, None),
+        ):
+            worker = premium_usage.TariffWorkerPremiumUsageMixin()
+            worker.panel_service = AsyncMock()
+            worker.panel_service.get_user_by_uuid.return_value = None
+            worker.panel_service.get_user_by_uuid_lookup.return_value = lookup
+            snapshot = AsyncMock(return_value=SimpleNamespace(totals=totals, complete=True))
+            with patch.object(worker, "_premium_usage_snapshot_for_nodes", snapshot):
+                self.assertEqual(
+                    await worker._shared_profile_usage(["node"], "gone", day, day), expected
+                )

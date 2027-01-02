@@ -101,6 +101,7 @@ class SettleRegularTopupTests(unittest.IsolatedAsyncioTestCase):
         history: dict[str, Any] | None = None,
         strategy: str = "MONTH",
         manual_reset: bool = False,
+        people_used: int = 0,
     ) -> tuple[int, AsyncMock]:
         summary = AsyncMock(
             side_effect=lambda _session, **kw: {
@@ -142,6 +143,7 @@ class SettleRegularTopupTests(unittest.IsolatedAsyncioTestCase):
                 traffic_strategy=strategy,
                 now=current + timedelta(minutes=5),
                 manual_reset=manual_reset,
+                people_used_bytes=people_used,
                 usage_source=SimpleNamespace(
                     get_user_bandwidth_stats=AsyncMock(return_value=history)
                 ),
@@ -160,6 +162,27 @@ class SettleRegularTopupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(consumed, 23 * GB)
         self.assertEqual(sub.topup_balance_bytes, 27 * GB)
         self.assertEqual(sub.traffic_period_lifetime_start_bytes, 553 * GB)
+
+    async def test_people_with_shared_access_spend_the_same_quota_and_pack(self) -> None:
+        # The owner alone stays within 50 GB: 30 of their own and 35 of the people.
+        sub = self._sub()
+        consumed, _ = await self._settle(sub, used=30 * GB, lifetime=510 * GB, people_used=35 * GB)
+        state = regular_topup_period(sub)
+        assert state is not None
+        self.assertEqual((consumed, state.observed_overflow_bytes), (0, 15 * GB))
+
+        consumed, _ = await self._settle(sub, used=0, lifetime=520 * GB, people_used=35 * GB)
+        self.assertEqual((consumed, sub.topup_balance_bytes), (25 * GB, 25 * GB))
+
+        # Only people used the next period, so the owner's own counter did not move.
+        consumed, _ = await self._settle(
+            sub,
+            used=0,
+            lifetime=520 * GB,
+            people_used=60 * GB,
+            current=datetime(2026, 11, 1, tzinfo=UTC),
+        )
+        self.assertEqual((consumed, sub.topup_balance_bytes), (10 * GB, 15 * GB))
 
     async def test_reset_charges_the_pack_beyond_base_and_device_bonus(self) -> None:
         # Allowance is 50 GB base plus 15 GB device bonus; the period used 80 GB.

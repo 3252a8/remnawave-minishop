@@ -15,6 +15,7 @@ export const CUSTOMER_WEBAPP_SECTIONS = [
   "partner-commissions",
   "partner-withdrawals",
   "devices",
+  "family",
   "support",
   "support-new",
   "status",

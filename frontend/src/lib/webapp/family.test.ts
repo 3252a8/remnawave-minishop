@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   canGiveDevice,
+  connectedDevices,
   familyAvailable,
+  familyDevices,
   familyErrorKey,
+  familyPlaces,
   familyShares,
   familyState,
+  inviteStop,
   loadFamily,
   maxDevicesFor,
   ownDevices,
   planForDevice,
   resetFamily,
+  sentence,
   type FamilyMember,
   type FamilyPlan,
 } from "./family.svelte.js";
@@ -30,12 +35,11 @@ const plan: FamilyPlan = {
   tariff_title: "Basic",
   seats: 2,
   capacity: 5,
+  person_limit: 0,
+  shares_traffic: false,
   occupied: 2,
   devices_left: 1,
   premium_title: null,
-  bigger_tariff_title: null,
-  bigger_tariff_seats: null,
-  bigger_tariff_devices: null,
 };
 const member = (id: number, devices: number): FamilyMember => ({
   id,
@@ -47,14 +51,23 @@ const member = (id: number, devices: number): FamilyMember => ({
   invite_expires_at: null,
   url: null,
   telegram_url: null,
-  choose_until: null,
+  closes_at: null,
   old_device: null,
 });
 const shared = { provider: "family", active: true, end_date: "2027-01-03T00:00:00Z" };
 
 describe("shared access", () => {
   beforeEach(() => {
-    Object.assign(familyState, { enabled: true, plan, members: [], loaded: false, access: null });
+    Object.assign(familyState, {
+      enabled: true,
+      active: true,
+      plan,
+      offer: null,
+      excess: null,
+      members: [],
+      loaded: false,
+      access: null,
+    });
   });
 
   it("divides the devices between the owner and the people", () => {
@@ -65,15 +78,30 @@ describe("shared access", () => {
   });
 
   it("frees the place of a device that moves to the person, but never the last one", () => {
-    expect(planForDevice(plan, { token: "a" }).devices_left).toBe(2);
-    expect(planForDevice({ ...plan, occupied: 1 }, { token: "a" }).devices_left).toBe(1);
-    expect(planForDevice(plan, null)).toBe(plan);
+    const given = [member(1, 2)];
+    expect(planForDevice(plan, given, { token: "a" }).devices_left).toBe(2);
+    expect(planForDevice({ ...plan, occupied: 1 }, given, { token: "a" }).devices_left).toBe(1);
+    expect(planForDevice(plan, given, null)).toBe(plan);
+    const free = { ...plan, capacity: 0, devices_left: 1000 };
+    expect(planForDevice(free, given, { token: "a" }).devices_left).toBe(1000);
+  });
+
+  it("does not offer a device whose place is taken again by another one", () => {
+    // Four of the three devices left to the owner are connected: one less frees nothing.
+    const crowded = { ...plan, occupied: 4, devices_left: 0 };
+    expect(planForDevice(crowded, [member(1, 2)], { token: "a" }).devices_left).toBe(0);
+    familyState.plan = crowded;
+    familyState.members = [member(1, 2)];
+    expect(canGiveDevice()).toBe(false);
   });
 
   it("offers to give a device only while there is a place for a person", () => {
     expect(canGiveDevice()).toBe(true);
-    familyState.plan = { ...plan, devices_left: 0 };
+    familyState.plan = { ...plan, occupied: 5, devices_left: 0 };
     expect(canGiveDevice()).toBe(true);
+    familyState.excess = { people: 0, devices: 1, until: null };
+    expect(canGiveDevice()).toBe(false);
+    familyState.excess = null;
     familyState.members = [member(1, 1), member(2, 1)];
     expect(canGiveDevice()).toBe(false);
   });
@@ -93,16 +121,58 @@ describe("shared access", () => {
   });
 
   it("has one ceiling for everybody on a plan without a limit", () => {
-    const free = { ...plan, capacity: 0, devices_left: 10 };
-    expect(maxDevicesFor(free, member(1, 4))).toBe(10);
+    const free = { ...plan, capacity: 0, devices_left: 1000 };
+    expect(maxDevicesFor(free, member(1, 4))).toBe(1000);
+    expect(maxDevicesFor(free, member(1, 0))).toBe(1000);
+    // The tariff may set a smaller one for every person.
+    expect(maxDevicesFor({ ...free, person_limit: 3, devices_left: 3 }, member(1, 2))).toBe(3);
+  });
+
+  it("says why nobody can be invited now", () => {
+    expect(inviteStop()).toBe("");
+    familyState.plan = { ...plan, devices_left: 0 };
+    expect(inviteStop()).toBe("devices");
+    familyState.plan = { ...plan, devices_left: 0, occupied: null };
+    expect(inviteStop()).toBe("answer");
+    // The last device is the owner's: disconnecting one would not help.
+    familyState.plan = { ...plan, devices_left: 0 };
+    familyState.members = [member(1, 4)];
+    expect(inviteStop()).toBe("last");
+    familyState.members = [member(1, 1), member(2, 1)];
+    expect(inviteStop()).toBe("places");
+    familyState.excess = { people: 1, devices: 0, until: null };
+    expect(inviteStop()).toBe("excess");
+    familyState.enabled = false;
+    expect(inviteStop()).toBe("disabled");
+  });
+
+  it("leads to a tariff with places when this one has none, and nowhere without such a tariff", () => {
+    familyState.plan = { ...plan, seats: 0 };
+    expect(familyAvailable()).toBe(false);
+    familyState.offer = { tariff_title: "Plus", seats: 2, devices: 0, person_limit: 3 };
+    expect(familyAvailable()).toBe(true);
+    // Before the first purchase the devices screen has nothing to divide yet.
+    familyState.plan = null;
+    expect(familyAvailable()).toBe(false);
+  });
+
+  it("names devices, and their absence of a limit, in words", () => {
+    const t = (key: string, params: Record<string, unknown> = {}) =>
+      `${key}:${JSON.stringify(params)}`;
+    expect(familyDevices(t, "ru", 2)).toBe('wa_family_devices_count_few:{"count":2}');
+    expect(familyDevices(t, "ru", 0)).toBe("wa_family_devices_unlimited:{}");
+    expect(connectedDevices(t, "ru", 0)).toBe("wa_family_connected_none:{}");
+    expect(familyPlaces(t, "en", 1)).toBe('wa_family_places_count_one:{"count":1}');
+    expect(sentence("без лимита")).toBe("Без лимита");
   });
 
   it("offers nothing that may be in use while the panel does not answer", () => {
-    expect(planForDevice({ ...plan, occupied: null, devices_left: 0 }, {}).devices_left).toBe(0);
+    const unknown = { ...plan, occupied: null, devices_left: 0 };
+    expect(planForDevice(unknown, [], {}).devices_left).toBe(0);
   });
 
   it("forgets the previous account but not the invitation", () => {
-    Object.assign(familyState, { token: "T", view: "list", members: [member(1, 1)], visits: 2 });
+    Object.assign(familyState, { token: "T", view: "link", members: [member(1, 1)], visits: 2 });
     resetFamily();
     expect([familyState.token, familyState.view, familyState.visits]).toEqual(["T", "", 0]);
     expect([familyState.members, familyState.plan]).toEqual([[], null]);
@@ -195,5 +265,6 @@ describe("a subscription of somebody else", () => {
 
   it("does not take the link for an invitation of the referral program", () => {
     expect(referralStartParam(`family_${"F".repeat(43)}`)).toBe("");
+    expect(referralStartParam("family_sale")).toBe("family_sale");
   });
 });

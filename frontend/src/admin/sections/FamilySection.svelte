@@ -21,12 +21,10 @@
   let {
     api,
     at = (key) => key,
-    fmtDate = (value) => String(value || "—"),
     onOpenUserCard = () => {},
   }: {
     api: ApiClient["api"];
     at?: (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-    fmtDate?: (value: unknown) => string;
     onOpenUserCard?: (id: number) => void;
   } = $props();
 
@@ -50,6 +48,12 @@
         await api(`/admin/family?page=${currentPage}&q=${encodeURIComponent(currentQuery)}`)
       );
       if (current !== request) return;
+      const last = Math.max(0, Math.ceil(result.total / result.page_size) - 1);
+      // The people of this page have left since: the list goes on from the last one there is.
+      if (currentPage > last) {
+        page = last;
+        return;
+      }
       families = result.families;
       total = result.total;
       pageSize = result.page_size;
@@ -74,7 +78,14 @@
         ]
       : []
   );
-  const given = (family: Family) => family.members.reduce((sum, item) => sum + item.devices, 0);
+  function ownerNote(family: Family): string {
+    if (!family.tariff_title) return at("family_no_subscription");
+    const given = family.members.reduce((sum, item) => sum + item.devices, 0);
+    const devices = family.capacity
+      ? at("family_given", { given, total: family.capacity })
+      : at("family_no_device_limit");
+    return `${family.tariff_title} · ${devices}`;
+  }
 </script>
 
 <div class="family-admin">
@@ -87,7 +98,7 @@
   {/if}
   <AdminListToolbar
     {total}
-    totalLabel={at("total")}
+    totalLabel={at("family_owners")}
     onsubmit={(event: SubmitEvent) => {
       event.preventDefault();
       page = 0;
@@ -135,16 +146,7 @@
                       title={at("payments_open_user", {}, "Open user card")}
                       onopen={() => onOpenUserCard(family.owner.user_id)}
                     />
-                    <small class="admin-muted">
-                      {[
-                        family.tariff_title || at("family_no_subscription"),
-                        family.capacity
-                          ? at("family_given", { given: given(family), total: family.capacity })
-                          : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
+                    <small class="admin-muted">{ownerNote(family)}</small>
                   </td>
                 {:else}
                   <!-- A phone draws every row as a card: each one says whose devices these are. -->
@@ -152,7 +154,7 @@
                     {userDisplayName(family.owner)}
                   </td>
                 {/if}
-                <FamilyMemberCells {member} {at} {fmtDate} {onOpenUserCard} />
+                <FamilyMemberCells {member} {at} {onOpenUserCard} />
               </tr>
             {/each}
           {/each}
@@ -177,7 +179,11 @@
   {:else if busy}
     <p class="admin-muted" role="status">{at("loading", {}, "Loading…")}</p>
   {:else if !failed}
-    <AdminEmptyState tone="card" title={at(applied ? "family_not_found" : "family_empty")}>
+    <AdminEmptyState
+      tone="card"
+      title={at(applied ? "family_not_found" : "family_empty")}
+      description={applied ? "" : at("family_empty_hint")}
+    >
       {#snippet icon()}<UsersRound size={22} />{/snippet}
     </AdminEmptyState>
   {/if}
@@ -191,7 +197,7 @@
   }
   .family-figures {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
     gap: 10px;
   }
   td[rowspan] {

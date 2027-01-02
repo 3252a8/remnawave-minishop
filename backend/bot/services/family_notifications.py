@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra import events
 from bot.plugins import PluginContext
+from bot.services.family_access import owner_plan
 from bot.services.message_audit import log_user_message_delivery
 from bot.services.telegram_notifications import (
     mark_telegram_notifications_status,
@@ -26,6 +27,7 @@ from bot.services.user_notification_policy import (
 )
 from bot.utils.display_datetime import display_expiry
 from bot.utils.mini_app_url import subscription_mini_app_path_url
+from bot.utils.text_sanitizer import name_for_others
 from db.dal import user_dal
 from db.family_models import FamilyMember
 
@@ -54,7 +56,7 @@ class FamilyNotifications:
         await self._notify(
             int(payload["owner_id"]),
             "family_member_joined",
-            "devices",
+            "family",
             membership_id=int(payload["membership_id"]),
         )
 
@@ -67,7 +69,7 @@ class FamilyNotifications:
             await self._notify(
                 int(payload["owner_id"]),
                 key,
-                "devices",
+                "family",
                 membership_id=int(payload["membership_id"]),
             )
 
@@ -75,7 +77,7 @@ class FamilyNotifications:
         await self._notify(
             int(payload["owner_id"]),
             "family_choice_required",
-            "devices",
+            "family",
             until=datetime.fromisoformat(str(payload["choose_until"])),
         )
 
@@ -103,20 +105,25 @@ class FamilyNotifications:
                     values["name"] = hd.quote(member.name) if member else ""
                 if owner_id is not None:
                     owner = await user_dal.get_user_by_id(session, owner_id)
-                    name = str(
-                        getattr(owner, "first_name", "") or getattr(owner, "username", "") or ""
-                    )
+                    name = name_for_others(owner.first_name, owner.username) if owner else ""
                     values["name"] = hd.quote(name)
                     if not name:
                         key = f"{key}_unnamed"
                 if until is not None:
                     values["date"] = display_expiry(until, self.ctx.settings, language)
                 text = self.ctx.i18n.gettext(language, key, **values)
+                if key in _OWNER_TEXTS.values() and await self._returns_devices(session, user_id):
+                    text += "\n" + self.ctx.i18n.gettext(language, "family_devices_returned")
                 url = subscription_mini_app_path_url(self.ctx.settings, path)
                 await self._deliver(session, user, language, key, text, url)
                 await session.commit()
         except Exception:
             logger.exception("Shared access notice %s was not sent to user %s", key, user_id)
+
+    async def _returns_devices(self, session: AsyncSession, owner_id: int) -> bool:
+        """Without a device limit nothing was taken from the owner, so nothing comes back."""
+        service = self.ctx.subscription_service
+        return service is not None and bool((await owner_plan(session, service, owner_id)).capacity)
 
     async def _deliver(
         self,

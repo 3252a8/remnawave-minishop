@@ -1,5 +1,6 @@
 <script lang="ts">
   import { AdminBadge, AdminPersonCell } from "$components/patterns/admin/index.js";
+  import { fmtDateShort } from "$lib/admin/format.js";
   import type { components } from "$lib/api/openapi.generated.js";
 
   // The cells of one person who has devices of somebody's subscription, for the list of the
@@ -8,12 +9,10 @@
   let {
     member,
     at,
-    fmtDate,
     onOpenUserCard,
   }: {
     member: Member;
     at: (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-    fmtDate: (value: unknown) => string;
     onOpenUserCard: (id: number) => void;
   } = $props();
 
@@ -22,20 +21,20 @@
       return {
         variant: "muted" as const,
         label: at("family_status_invited"),
-        note: at("family_until", { date: fmtDate(member.invite_expires_at) }),
+        note: at("family_until", { date: fmtDateShort(member.invite_expires_at) }),
       };
     if (member.paused)
       return { variant: "warning" as const, label: at("family_status_paused"), note: "" };
-    if (member.choose_until)
+    if (member.closes_at)
       return {
         variant: "warning" as const,
-        label: at("family_status_choose"),
-        note: at("family_until", { date: fmtDate(member.choose_until) }),
+        label: at("family_status_closing", { date: fmtDateShort(member.closes_at) }),
+        note: at("family_no_room"),
       };
     return {
       variant: "success" as const,
       label: at("family_status_active"),
-      note: member.joined_at ? at("family_since", { date: fmtDate(member.joined_at) }) : "",
+      note: member.joined_at ? at("family_since", { date: fmtDateShort(member.joined_at) }) : "",
     };
   });
 </script>
@@ -50,11 +49,13 @@
     />
     <small class="admin-muted">{at("family_named", { name: member.name })}</small>
   {:else}
-    <AdminPersonCell fallbackName={member.name} vacant />
+    <!-- Invited: the owner's word for the person is all there is until they sign in. -->
+    <AdminPersonCell fallbackName={member.name} />
+    <small class="admin-muted">{at("family_not_joined")}</small>
   {/if}
 </td>
 <td data-label={at("family_devices")}>
-  {member.devices}
+  {member.devices || at("user_hwid_limit_unlimited")}
   {#if member.share_premium}<small class="admin-muted">{at("family_premium")}</small>{/if}
 </td>
 <td data-label={at("status")}>

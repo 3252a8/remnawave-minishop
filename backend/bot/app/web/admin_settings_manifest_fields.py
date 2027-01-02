@@ -60,9 +60,10 @@ SETTINGS_MANIFEST: list[SettingField] = [
         "FAMILY_ACCESS_ENABLED",
         "bool",
         "general",
-        "Shared access",
-        "A customer gives part of their devices to another person. "
-        "The number of people is set in the plan.",
+        "Customers can share their devices",
+        "The person gets an account of their own. On a plan with a device limit the customer "
+        "gives them some of their own devices. On a plan without a limit the person has no limit "
+        "either. The number of people is set in the plan.",
         optional=False,
         i18n_label_key="admin_family_access_enabled",
         i18n_description_key="admin_family_access_enabled_hint",
@@ -93,8 +94,9 @@ SETTINGS_MANIFEST: list[SettingField] = [
         "FAMILY_ACCESS_CHOICE_DAYS",
         "int",
         "general",
-        "Days to choose who stays",
-        "When a new plan has fewer places. After that the people invited first stay.",
+        "Days to free places",
+        "When a customer moves to a smaller plan and not everybody fits. After that the access of "
+        "those who do not fit is closed, starting with the people invited last.",
         optional=False,
         min=1,
         max=30,

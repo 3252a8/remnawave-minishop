@@ -176,6 +176,18 @@ describe("auth referral helpers", () => {
     expect(storage.has(REFERRAL_STORAGE_KEY)).toBe(false);
   });
 
+  it("lets a person register by shared access, whichever way its link was opened", () => {
+    const token = "F".repeat(43);
+    for (const search of [
+      `?family=${token}`,
+      `?startapp=family_${token}`,
+      `?ref=family_${token}`,
+    ]) {
+      installBrowser(search);
+      expect(readRegistrationInviteParam()).toBe(`family_${token}`);
+    }
+  });
+
   it("keeps the invite hint for malformed gift tokens", () => {
     installBrowser("?gift=invalid");
     expect(readRegistrationInviteParam()).toBe("");

@@ -2360,6 +2360,10 @@
           "summary": "Devices."
         },
         {
+          "name": "family",
+          "summary": "People who share the subscription."
+        },
+        {
           "name": "invite",
           "summary": "Bonuses: friends, gifts and codes."
         },

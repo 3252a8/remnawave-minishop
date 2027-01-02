@@ -3810,7 +3810,7 @@
       },
       "AdminFamilyMemberOut": {
         "properties": {
-          "choose_until": {
+          "closes_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -3821,7 +3821,7 @@
               }
             ],
             "default": null,
-            "title": "Choose Until"
+            "title": "Closes At"
           },
           "devices": {
             "title": "Devices",
@@ -3876,6 +3876,10 @@
             ],
             "default": null
           },
+          "returns_devices": {
+            "title": "Returns Devices",
+            "type": "boolean"
+          },
           "share_premium": {
             "title": "Share Premium",
             "type": "boolean"
@@ -3895,6 +3899,7 @@
           "status",
           "paused",
           "devices",
+          "returns_devices",
           "share_premium"
         ],
         "title": "AdminFamilyMemberOut",
@@ -4356,6 +4361,18 @@
             "default": null,
             "title": "Regular Limit Gb"
           },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sender Name"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -4386,11 +4403,11 @@
           }
         },
         "required": [
-          "gift_id",
-          "payment_id",
           "status",
           "tariff_title",
           "duration_days",
+          "gift_id",
+          "payment_id",
           "purchaser_id",
           "purchaser_label",
           "recipient_id",
@@ -10435,7 +10452,8 @@
           "kind": {
             "enum": [
               "referral",
-              "partner"
+              "partner",
+              "family"
             ],
             "title": "Kind",
             "type": "string"
@@ -20258,12 +20276,29 @@
             "default": null,
             "title": "Occupied"
           },
+          "owner_avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owner Avatar Url"
+          },
           "owner_name": {
             "title": "Owner Name",
             "type": "string"
           },
           "share_premium": {
             "title": "Share Premium",
+            "type": "boolean"
+          },
+          "shares_traffic": {
+            "default": false,
+            "title": "Shares Traffic",
             "type": "boolean"
           }
         },
@@ -20322,6 +20357,38 @@
         "title": "FamilyDeviceView",
         "type": "object"
       },
+      "FamilyExcessView": {
+        "description": "What has to be freed after the owner moved to a smaller tariff.",
+        "properties": {
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Until"
+          }
+        },
+        "required": [
+          "people",
+          "devices"
+        ],
+        "title": "FamilyExcessView",
+        "type": "object"
+      },
       "FamilyInvitationView": {
         "properties": {
           "conflict": {
@@ -20346,12 +20413,29 @@
             "default": null,
             "title": "Own Subscription Ends At"
           },
+          "owner_avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owner Avatar Url"
+          },
           "owner_name": {
             "title": "Owner Name",
             "type": "string"
           },
           "share_premium": {
             "title": "Share Premium",
+            "type": "boolean"
+          },
+          "shares_traffic": {
+            "default": false,
+            "title": "Shares Traffic",
             "type": "boolean"
           }
         },
@@ -20380,7 +20464,7 @@
           },
           "devices": {
             "maximum": 1000,
-            "minimum": 1,
+            "minimum": 0,
             "title": "Devices",
             "type": "integer"
           },
@@ -20403,28 +20487,11 @@
         "title": "FamilyInviteBody",
         "type": "object"
       },
-      "FamilyKeepBody": {
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "integer"
-            },
-            "maxItems": 50,
-            "title": "Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "ids"
-        ],
-        "title": "FamilyKeepBody",
-        "type": "object"
-      },
       "FamilyMemberBody": {
         "properties": {
           "devices": {
             "maximum": 1000,
-            "minimum": 1,
+            "minimum": 0,
             "title": "Devices",
             "type": "integer"
           },
@@ -20454,7 +20521,7 @@
       },
       "FamilyMemberView": {
         "properties": {
-          "choose_until": {
+          "closes_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -20465,7 +20532,7 @@
               }
             ],
             "default": null,
-            "title": "Choose Until"
+            "title": "Closes At"
           },
           "devices": {
             "title": "Devices",
@@ -20562,44 +20629,37 @@
         "title": "FamilyMemberView",
         "type": "object"
       },
+      "FamilyOfferView": {
+        "description": "The smallest tariff that lets this customer share with more people than now.",
+        "properties": {
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "person_limit": {
+            "default": 0,
+            "title": "Person Limit",
+            "type": "integer"
+          },
+          "seats": {
+            "title": "Seats",
+            "type": "integer"
+          },
+          "tariff_title": {
+            "title": "Tariff Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tariff_title",
+          "seats",
+          "devices"
+        ],
+        "title": "FamilyOfferView",
+        "type": "object"
+      },
       "FamilyPlanView": {
         "properties": {
-          "bigger_tariff_devices": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Bigger Tariff Devices"
-          },
-          "bigger_tariff_seats": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Bigger Tariff Seats"
-          },
-          "bigger_tariff_title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Bigger Tariff Title"
-          },
           "capacity": {
             "title": "Capacity",
             "type": "integer"
@@ -20620,6 +20680,11 @@
             "default": null,
             "title": "Occupied"
           },
+          "person_limit": {
+            "default": 0,
+            "title": "Person Limit",
+            "type": "integer"
+          },
           "premium_title": {
             "anyOf": [
               {
@@ -20635,6 +20700,11 @@
           "seats": {
             "title": "Seats",
             "type": "integer"
+          },
+          "shares_traffic": {
+            "default": false,
+            "title": "Shares Traffic",
+            "type": "boolean"
           },
           "tariff_title": {
             "title": "Tariff Title",
@@ -20703,6 +20773,175 @@
         "title": "FlexibleTrafficLimitConfig",
         "type": "object"
       },
+      "GiftPreviewBody": {
+        "properties": {
+          "language": {
+            "default": "",
+            "maxLength": 16,
+            "title": "Language",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "GiftPreviewBody",
+        "type": "object"
+      },
+      "GiftPreviewView": {
+        "description": "What the holder of a link sees, also before signing in.",
+        "properties": {
+          "bonus_days": {
+            "default": 0,
+            "title": "Bonus Days",
+            "type": "integer"
+          },
+          "claimed_by_me": {
+            "default": false,
+            "title": "Claimed By Me",
+            "type": "boolean"
+          },
+          "conflict": {
+            "default": "",
+            "title": "Conflict",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created At"
+          },
+          "devices": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Devices"
+          },
+          "duration_days": {
+            "title": "Duration Days",
+            "type": "integer"
+          },
+          "extends_subscription": {
+            "default": false,
+            "title": "Extends Subscription",
+            "type": "boolean"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Link"
+          },
+          "owned": {
+            "default": false,
+            "title": "Owned",
+            "type": "boolean"
+          },
+          "premium_bonus_gb": {
+            "default": 0,
+            "title": "Premium Bonus Gb",
+            "type": "number"
+          },
+          "premium_limit_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Premium Limit Gb"
+          },
+          "premium_unlimited": {
+            "default": false,
+            "title": "Premium Unlimited",
+            "type": "boolean"
+          },
+          "regular_bonus_gb": {
+            "default": 0,
+            "title": "Regular Bonus Gb",
+            "type": "number"
+          },
+          "regular_limit_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Regular Limit Gb"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sender Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tariff_title": {
+            "title": "Tariff Title",
+            "type": "string"
+          },
+          "telegram_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Telegram Link"
+          }
+        },
+        "required": [
+          "status",
+          "tariff_title",
+          "duration_days"
+        ],
+        "title": "GiftPreviewView",
+        "type": "object"
+      },
       "GiftTokenBody": {
         "properties": {
           "token": {
@@ -20718,6 +20957,7 @@
         "type": "object"
       },
       "GiftView": {
+        "description": "A gift in the list of the person who bought it.",
         "properties": {
           "activated_at": {
             "anyOf": [
@@ -20895,6 +21135,18 @@
             "default": null,
             "title": "Regular Limit Gb"
           },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sender Name"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -20917,11 +21169,11 @@
           }
         },
         "required": [
-          "gift_id",
-          "payment_id",
           "status",
           "tariff_title",
-          "duration_days"
+          "duration_days",
+          "gift_id",
+          "payment_id"
         ],
         "title": "GiftView",
         "type": "object"
@@ -29505,6 +29757,20 @@
             "default": null,
             "title": "External Squad Uuid"
           },
+          "family_member_devices": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Family Member Devices"
+          },
           "family_members": {
             "default": 0,
             "maximum": 50,
@@ -33851,6 +34117,11 @@
             "default": null,
             "title": "Gift Recipient Email"
           },
+          "gift_show_sender": {
+            "default": false,
+            "title": "Gift Show Sender",
+            "type": "boolean"
+          },
           "method": {
             "default": "",
             "title": "Method",
@@ -34129,6 +34400,11 @@
             ],
             "default": null,
             "title": "Gift Recipient Email"
+          },
+          "gift_show_sender": {
+            "default": false,
+            "title": "Gift Show Sender",
+            "type": "boolean"
           },
           "method": {
             "default": "",
@@ -34430,6 +34706,11 @@
             ],
             "default": null,
             "title": "Gift Recipient Email"
+          },
+          "gift_show_sender": {
+            "default": false,
+            "title": "Gift Show Sender",
+            "type": "boolean"
           },
           "method": {
             "default": "",
@@ -55626,14 +55907,37 @@
                         }
                       ]
                     },
+                    "active": {
+                      "type": "boolean"
+                    },
                     "enabled": {
                       "type": "boolean"
+                    },
+                    "excess": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/FamilyExcessView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "members": {
                       "items": {
                         "$ref": "#/components/schemas/FamilyMemberView"
                       },
                       "type": "array"
+                    },
+                    "offer": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/FamilyOfferView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "ok": {
                       "const": true,
@@ -55653,7 +55957,10 @@
                   "required": [
                     "ok",
                     "enabled",
+                    "active",
                     "plan",
+                    "offer",
+                    "excess",
                     "members",
                     "access"
                   ],
@@ -55722,6 +56029,36 @@
           }
         ],
         "summary": "Family Accept",
+        "tags": [
+          "family"
+        ]
+      }
+    },
+    "/api/family/avatar": {
+      "get": {
+        "operationId": "get_family_avatar_route",
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family Avatar",
         "tags": [
           "family"
         ]
@@ -55815,14 +56152,6 @@
             "description": "JSON response"
           }
         },
-        "security": [
-          {
-            "UserSession": []
-          },
-          {
-            "UserBearer": []
-          }
-        ],
         "summary": "Family Invitation",
         "tags": [
           "family"
@@ -55873,55 +56202,6 @@
           }
         ],
         "summary": "Family Invite",
-        "tags": [
-          "family"
-        ]
-      }
-    },
-    "/api/family/keep": {
-      "post": {
-        "operationId": "post_family_keep_route",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FamilyKeepBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "ok": {
-                      "const": true,
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "JSON response"
-          }
-        },
-        "security": [
-          {
-            "UserSession": []
-          },
-          {
-            "UserBearer": []
-          }
-        ],
-        "summary": "Family Keep",
         "tags": [
           "family"
         ]
@@ -56499,13 +56779,20 @@
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "sender_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "ok",
                     "plans",
                     "email_available",
-                    "enabled"
+                    "enabled",
+                    "sender_name"
                   ],
                   "type": "object"
                 }
@@ -56535,7 +56822,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GiftTokenBody"
+                "$ref": "#/components/schemas/GiftPreviewBody"
               }
             }
           },
@@ -56549,7 +56836,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "gift": {
-                      "$ref": "#/components/schemas/GiftView"
+                      "$ref": "#/components/schemas/GiftPreviewView"
                     },
                     "ok": {
                       "const": true,
@@ -56567,14 +56854,6 @@
             "description": "JSON response"
           }
         },
-        "security": [
-          {
-            "UserSession": []
-          },
-          {
-            "UserBearer": []
-          }
-        ],
         "summary": "Gift Preview",
         "tags": [
           "gifts"
@@ -58252,6 +58531,12 @@
                       "anyOf": [
                         {
                           "properties": {
+                            "owner_avatar_url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "owner_name": {
                               "type": "string"
                             },
@@ -58261,6 +58546,7 @@
                           },
                           "required": [
                             "owner_name",
+                            "owner_avatar_url",
                             "paused"
                           ],
                           "type": "object"

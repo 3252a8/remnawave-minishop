@@ -268,6 +268,8 @@ def get_bot_app_sections_keyboard(
     ]
     if settings.GIFTS_ENABLED:
         sections.append(("menu_account_gifts_button", "invite/gifts"))
+    if settings.FAMILY_ACCESS_ENABLED and not settings.FAMILY_ACCESS_ADMIN_ONLY:
+        sections.append(("menu_account_family_button", "family"))
     if settings.PARTNER_PROGRAM_ENABLED:
         sections.append(("menu_account_partner_button", "partner"))
     for label, path in sections:

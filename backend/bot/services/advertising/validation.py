@@ -7,15 +7,24 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
 RESERVED = re.compile(
-    r"^(?:ref_|p_|promo_|plan_|gift_|admin_|ticket_|webapp_auth_|page_)|^notifications$",
+    r"^(?:ref_|p_|promo_|plan_|gift_|family_|admin_|ticket_|webapp_auth_|page_)|^notifications$",
     re.I,
 )
+# Shared access took the prefix later and claims only whole tokens: older codes keep working.
+_OLDER_THAN_SHARING = re.compile(r"^family_(?![a-z0-9_-]{43}$)", re.I)
 UTM_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")
 
 
-def start_code(value: str) -> str:
+def is_reserved(code: str) -> bool:
+    """Whether a link with this code opens something else, not an advertisement."""
+    return bool(RESERVED.search(code)) and not _OLDER_THAN_SHARING.search(code)
+
+
+def start_code(value: str, *, published: bool = False) -> str:
+    """``published`` allows a code that works but can no longer be taken."""
     value = value.strip()
-    if not re.fullmatch(r"[A-Za-z0-9_-]{2,64}", value) or RESERVED.search(value):
+    reserved = is_reserved(value) if published else RESERVED.search(value)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{2,64}", value) or reserved:
         raise ValueError("invalid_ad_start_param")
     return value
 

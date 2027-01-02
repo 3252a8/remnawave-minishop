@@ -22,6 +22,7 @@ from bot.services.broadcast_personalization import (
 from bot.services.panel_api_service import PanelApiService
 from bot.services.referral_service import ReferralService
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.services.telegram_account import require_telegram_account_id
 from bot.states.admin_states import AdminStates
 from bot.utils import MessageContent, get_message_content, send_direct_message
@@ -660,6 +661,9 @@ async def process_premium_override_bonus_handler(
             await message.answer(_("admin_premium_override_no_subscription"))
             await state.clear()
             return
+        if subscription_is_shared(active_sub):
+            await message.answer(_("admin_error_shared_access"))
+            return
 
         active_sub.premium_unlimited_override = False
         active_sub.premium_bonus_bytes = max(0, bonus_bytes)
@@ -780,6 +784,9 @@ async def process_hwid_device_limit_handler(
             await message.answer(_("admin_hwid_limit_no_subscription"))
             await state.clear()
             return
+        if subscription_is_shared(active_sub):
+            await message.answer(_("admin_error_shared_access"))
+            return
 
         active_sub.hwid_device_limit = hwid_device_limit
         active_sub.hwid_device_limit_is_override = True
@@ -895,6 +902,13 @@ async def process_traffic_grant_gb_handler(
         return
 
     try:
+        active_sub = await subscription_dal.get_active_subscription_by_user_id(
+            session, target_user_id
+        )
+        if subscription_is_shared(active_sub):
+            await message.answer(_("admin_error_shared_access"))
+            await state.clear()
+            return
         if kind == "premium":
             result = await subscription_service.admin_grant_premium_topup(
                 session, target_user_id, gb_value

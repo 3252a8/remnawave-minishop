@@ -1,34 +1,23 @@
 <script lang="ts">
   import { ArrowRight } from "$components/ui/icons.js";
-  import { familyState } from "$lib/webapp/family.svelte";
   import type { SharedAccessState, Translate } from "$lib/webapp/types.js";
   import FamilyFace from "./FamilyFace.svelte";
 
-  // Above the subscription of a person who uses somebody else's: whose it is, and why it
-  // stopped. The card below stays the core's own.
-  let { access, t }: { access: SharedAccessState; t: Translate } = $props();
+  // Above the subscription of a person who uses somebody else's: whose it is, and when it
+  // comes back after a stop. The card below stays the core's own and offers a plan.
+  let { access, onopen, t }: { access: SharedAccessState; onopen: () => void; t: Translate } =
+    $props();
   const name = $derived(access.owner_name);
 </script>
 
-{#if access.paused}
-  <button type="button" class="shared-access" onclick={() => (familyState.view = "access")}>
-    <FamilyFace name={name || "?"} index={0} size={32} />
-    <span>
-      <strong>{name ? t("wa_family_paused", { name }) : t("wa_family_paused_unnamed")}</strong>
-      <small>{t("wa_family_paused_hint")}</small>
-    </span>
-    <ArrowRight size={17} aria-hidden="true" />
-  </button>
-{:else}
-  <button type="button" class="shared-access" onclick={() => (familyState.view = "access")}>
-    <FamilyFace name={name || "?"} index={0} size={32} />
-    <span>
-      <strong>{name ? t("wa_family_access_from", { name }) : t("wa_family_access")}</strong>
-      <small>{t("wa_family_renews_itself")}</small>
-    </span>
-    <ArrowRight size={17} aria-hidden="true" />
-  </button>
-{/if}
+<button type="button" class="shared-access" onclick={onopen}>
+  <FamilyFace name={name || "?"} avatar={access.owner_avatar_url ?? ""} index={0} size={32} />
+  <span>
+    <strong>{name ? t("wa_family_access_from", { name }) : t("wa_family_access")}</strong>
+    <small>{t(access.paused ? "wa_family_paused_hint" : "wa_family_renews_itself")}</small>
+  </span>
+  <ArrowRight size={17} aria-hidden="true" />
+</button>
 
 <style>
   .shared-access {

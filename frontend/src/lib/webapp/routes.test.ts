@@ -5,6 +5,7 @@ import {
   adminPartnersDeepLinkFromPath,
   adminSectionFromPath,
   adminUserIdFromPath,
+  isCustomerSectionPath,
   isSupportCreatePath,
   normalizeAdminSection,
   sectionFromPath,
@@ -41,6 +42,19 @@ describe("sectionFromPath", () => {
     expect(sectionFromPath("/demo/runtime/settings/notifications", "/demo/runtime")).toBe(
       "notifications"
     );
+  });
+});
+
+describe("shared access route", () => {
+  it("opens its own section and nothing below it", () => {
+    expect(sectionFromPath("/family")).toBe("family");
+    expect(sectionFromPath("/demo/runtime/Family/", "/demo/runtime")).toBe("family");
+    expect(sectionFromPath("/family/members")).toBe("home");
+    expect(isCustomerSectionPath("/family")).toBe(true);
+  });
+  it("keeps the admin list apart", () => {
+    expect(sectionFromPath("/admin/family")).toBe("admin");
+    expect(adminSectionFromPath("/admin/family")).toBe("family");
   });
 });
 

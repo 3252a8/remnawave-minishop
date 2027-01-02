@@ -287,6 +287,8 @@ export function createAppActionRuntime({
     ...accountUiActions,
     ...connectActions,
     ...createClipboardActions({ showToast, t }),
+    /** The account changed on the server: the open screen stays and shows the new state. */
+    refreshAccount: () => loadData({ fresh: true, preserveView: true }),
     ...createPromoTrialActions({
       actionsStore,
       getAppSettings,

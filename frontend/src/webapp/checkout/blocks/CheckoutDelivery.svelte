@@ -6,16 +6,20 @@
   import type { Translate } from "$lib/webapp/types.js";
   import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
   import CheckoutStrip from "../../parts/CheckoutStrip.svelte";
+  import GiftSenderOption from "../../gifts/GiftSenderOption.svelte";
   import CheckoutPaymentNote from "./CheckoutPaymentNote.svelte";
 
   // How a gift reaches its receiver: by the link the buyer gets, or by a letter
-  // too. A store that sends no letters has no choice, only the note.
+  // too. A store that sends no letters has no choice, only the note. Whether the
+  // receiver learns who gave it is asked in every view.
   let {
     view = "row",
     emailAvailable = false,
     byEmail = $bindable(false),
     email = $bindable(""),
     emailId = "gift-recipient-email",
+    showSender = $bindable(false),
+    senderName = "",
     note = "",
     label = "",
     t,
@@ -25,6 +29,9 @@
     byEmail?: boolean;
     email?: string;
     emailId?: string;
+    showSender?: boolean;
+    /** The buyer's name as the receiver would see it; without one there is nothing to allow. */
+    senderName?: string;
     /** What the buyer gets after paying. */
     note?: string;
     /** The block's own caption, instead of the built-in one. */
@@ -67,6 +74,10 @@
   />
 {/snippet}
 
+{#snippet sender()}
+  {#if senderName}<GiftSenderOption bind:checked={showSender} name={senderName} {t} />{/if}
+{/snippet}
+
 {#if view === "strip" && emailAvailable}
   <CheckoutStrip
     cells={options.map((option) => ({
@@ -79,6 +90,7 @@
     onSelect={(key) => choose(key === "mail")}
   />
   {#if byEmail}{@render address()}{/if}
+  {@render sender()}
   <p class="co-text">{t("wa_co_delivery_note")}</p>
 {:else if view === "tiles" && emailAvailable}
   <span class="checkout-block-caption">{caption}</span>
@@ -106,6 +118,7 @@
     {/each}
   </div>
   {#if byEmail}{@render address()}{/if}
+  {@render sender()}
   <p class="co-text">{t("wa_co_delivery_note")}</p>
 {:else}
   {#if label}<span class="checkout-block-caption">{label}</span>{/if}
@@ -117,5 +130,6 @@
       </label>
       {#if byEmail}{@render address()}{/if}
     {/if}
+    {@render sender()}
   </CheckoutPaymentNote>
 {/if}

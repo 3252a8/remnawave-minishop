@@ -443,7 +443,7 @@
   {#snippet actions()}
     <div class="admin-users-graph-actions">
       <AdminButton data-admin-action="open-relationships-graph" onclick={onOpenGraph}>
-        <UsersRound size={15} />{at("relationships_open", {}, "Referral graph")}
+        <UsersRound size={15} />{at("relationships_open", {}, "Connections graph")}
       </AdminButton>
       {#if blacklistFilter}
         {@render renderExtensionSelect(blacklistFilter, true)}

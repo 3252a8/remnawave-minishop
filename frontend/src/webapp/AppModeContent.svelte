@@ -51,6 +51,10 @@
   import PaymentCheckoutDialog from "./payment-dialogs/PaymentCheckoutDialog.svelte";
   import GiftFeature from "./gifts/GiftFeature.svelte";
   import FamilyFeature from "./family/FamilyFeature.svelte";
+  import ArrivalFeature from "./arrival/ArrivalFeature.svelte";
+  import ArrivalScreen from "./arrival/ArrivalScreen.svelte";
+  import ArrivalTold from "./arrival/ArrivalTold.svelte";
+  import { arrivalShown, arrivalState } from "$lib/webapp/arrival.svelte";
   import type { CheckoutDeeplink } from "$lib/webapp/deeplinks.js";
   import {
     type BooleanAction,
@@ -397,6 +401,7 @@
   const closeSubscriptionReissueDialog = $derived(appActions.closeSubscriptionReissueDialog);
   const confirmSubscriptionReissue = $derived(appActions.confirmSubscriptionReissue);
   const goDevices = $derived(appActions.goDevices);
+  const goFamily = $derived(appActions.goFamily);
   const goHome = $derived(appActions.goHome);
   const goInstall = $derived(appActions.goInstall);
   const goInvite = $derived(appActions.goInvite);
@@ -409,6 +414,17 @@
   const goStatus = $derived(appActions.goStatus);
   const goSupport = $derived(appActions.goSupport);
 
+  const refreshAccount = () =>
+    Promise.all([
+      appActions.refreshAccount(),
+      devicesLoaded ? devicesStore.loadDevices(devicesEnabled, true) : null,
+    ]);
+  /** A prepared purchase, the admin panel and the theme editor are not interrupted. */
+  const arrivalReady = $derived(
+    !previewing.on &&
+      ((mode === "login" && !checkoutEntryRequested) ||
+        (mode === "app" && screen !== "admin" && !billingStore.paymentModalOpen))
+  );
   $effect(() => {
     if (screen === "notifications" && !notificationPreferencesEnabled) {
       goSettings();
@@ -467,10 +483,7 @@
     <GiftFeature
       api={stores.api}
       billing={stores.giftBillingStore}
-      userId={String(user?.id ?? "")}
-      userLabel={String(user?.email || user?.username || user?.id || "")}
       loggedIn={mode === "app"}
-      guestPromptBlocked={checkoutEntryRequested || previewing.on}
       enabled={typeof appSettings.gifts_enabled === "boolean"
         ? appSettings.gifts_enabled
         : undefined}
@@ -482,28 +495,24 @@
       {checkoutAddonEditorExpandedByDefault}
       {t}
       {termUnitLabel}
-      onactivated={async () => {
-        await stores.dataClient.loadData({ fresh: true });
-        goHome();
-      }}
     />
     <FamilyFeature
       api={stores.api}
       loggedIn={mode === "app"}
       account={String(user?.id ?? "")}
       access={appDataView.sharedAccess}
-      {canChangeTariff}
+      term={[subscription?.tariff_key, subscription?.end_date, subscription?.max_devices].join()}
       language={currentLang}
       openLink={openExternalLink}
-      onchangetariff={openTariffChangeModal}
-      onbuy={openPaymentModal}
-      oninstall={openInstallOrConnect}
-      onchanged={() =>
-        Promise.all([
-          stores.dataClient.loadData({ fresh: true }),
-          devicesLoaded ? devicesStore.loadDevices(devicesEnabled, true) : null,
-        ])}
+      onleft={goHome}
+      onchanged={refreshAccount}
       {t}
+    />
+    <ArrivalFeature
+      api={stores.api}
+      ready={arrivalReady}
+      account={mode === "app" ? String(user?.id ?? "") : ""}
+      language={currentLang}
     />
   {/if}
   {#if mode === "maintenance"}
@@ -629,6 +638,7 @@
         loginEmailTooltipOpen = false;
       }}
       setPasswordLoginMode={(enabled: boolean) => setPasswordLoginMode(enabled)}
+      intro={arrivalState.current && !previewing.on ? arrivalIntro : undefined}
     />
   {:else if checkoutEntryRequested && billingStore.paymentModalOpen}
     <CheckoutEntryScreen
@@ -728,6 +738,22 @@
       onmerged={accountStore.completeTelegramMerge}
       {t}
     />
+  {:else if arrivalReady && arrivalShown(screen === "home")}
+    <ArrivalScreen
+      api={stores.api}
+      {brand}
+      {brandTitle}
+      account={String(user?.email || telegramProfileName || user?.username || user?.id || "")}
+      avatar={profileAvatarUrl}
+      avatarFallback={profileAvatarFallbackUrl}
+      language={currentLang}
+      onaccepted={refreshAccount}
+      oninstall={openInstallOrConnect}
+      onhome={goHome}
+      onfamily={goFamily}
+      onsignout={telegramMiniAppContext ? undefined : accountStore.logout}
+      {t}
+    />
   {:else if screen === "admin" && isAdmin}
     {#if adminBundleApi}
       <div class="admin-mount" bind:this={adminMountTarget}></div>
@@ -785,6 +811,7 @@
       {emailAuthEnabled}
       {notificationPreferencesEnabled}
       {goDevices}
+      {goFamily}
       {goHome}
       {goInstall}
       {goInvite}
@@ -885,7 +912,7 @@
     <AuthenticatedDialogs
       api={stores.api}
       {balance}
-      loadData={() => stores.dataClient.loadData({ fresh: true })}
+      loadData={appActions.refreshAccount}
       {accountStore}
       {actionsStore}
       {activationSuccessDialogOpen}
@@ -933,3 +960,7 @@
     />
   {/if}
 </div>
+
+{#snippet arrivalIntro()}
+  <ArrivalTold guest language={currentLang} {t} />
+{/snippet}

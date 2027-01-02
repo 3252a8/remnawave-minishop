@@ -56,6 +56,10 @@ const appScreens = [
     `/partner/${tab}?partner_scenario=active_populated`,
   ]),
   ["app.devices", "/devices?mock=devices"],
+  ...["people", "empty", "unlimited", "excess", "member"].map((state) => [
+    `app.family.${state}`,
+    `/family?family_demo=${state}`,
+  ]),
   ["app.support", "/support", { discover: "tabs" }],
   ["app.support.new", "/support/new"],
   ["app.support.topic", "/support/topics/connect"],

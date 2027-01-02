@@ -8,6 +8,7 @@ export type WebappSection =
   | "install"
   | "trial"
   | "devices"
+  | "family"
   | "support"
   | "settings"
   | "payment-history"
@@ -30,6 +31,7 @@ export function normalizeSection(value: unknown): WebappSection {
     section === "install" ||
     section === "trial" ||
     section === "devices" ||
+    section === "family" ||
     section === "support" ||
     section === "settings" ||
     section === "payment-history" ||

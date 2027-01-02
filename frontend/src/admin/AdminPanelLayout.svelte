@@ -387,6 +387,8 @@
     return ADMIN_SECTIONS.find((section) => section.id === active);
   });
   const sectionKey = $derived(active + ":" + (currentSection?.runtimeEntry ?? ""));
+  // The tabs of one section stay in place while the page under them changes.
+  const stageKey = $derived(currentSection?.tabOf ? `${currentSection.tabOf}:` : sectionKey);
 
   // The settings take the whole panel: their menu stands in the sidebar and the page's header
   // names the open screen. Where the sidebar is a drawer, each screen leads back to the
@@ -478,7 +480,7 @@
         </div>
         <AdminSidebarNav
           {at}
-          {active}
+          active={currentSection?.tabOf ?? active}
           inSettings={inSettings && !drawer.current}
           {settingsPath}
           groups={NAV_GROUPS}
@@ -678,7 +680,7 @@
             onNavigate={onSetActive}
           />
         {/if}
-        {#key sectionKey}
+        {#key stageKey}
           <div
             class="admin-section-stage"
             data-admin-active-section={active}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { components } from "$lib/api/openapi.generated";
   import type { LanguageOption } from "$lib/webapp/languageView.js";
   import {
@@ -14,6 +15,7 @@
 
   import Button from "$components/ui/button.svelte";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
+  import ArrivalBrand from "../arrival/ArrivalBrand.svelte";
   import EmailCodeScreen from "./EmailCodeScreen.svelte";
   import Input from "$components/ui/input.svelte";
   import Spinner from "$components/ui/spinner.svelte";
@@ -54,6 +56,8 @@
   ] as const;
 
   type Props = {
+    /** What the person came for, in place of the large name of the shop. */
+    intro?: Snippet;
     authBusy?: boolean;
     authIsError?: boolean;
     authResendCooldown?: number;
@@ -98,6 +102,7 @@
   };
 
   let {
+    intro,
     screen = "login",
     CFG,
     brand = {},
@@ -237,10 +242,15 @@
 {:else}
   <div class="phone-screen auth-screen">
     <div class="auth-card-wrap">
-      <div class="login-brand login-brand-auth">
-        <BrandMark {brand} size="xl" />
-        <h1>{brandTitle}</h1>
-      </div>
+      {#if intro}
+        <ArrivalBrand {brand} {brandTitle} />
+        {@render intro()}
+      {:else}
+        <div class="login-brand login-brand-auth">
+          <BrandMark {brand} size="xl" />
+          <h1>{brandTitle}</h1>
+        </div>
+      {/if}
       {#if CFG.maintenanceModeEnabled === true}
         <StatusMessage class="auth-maintenance-note" role="status">
           <strong>{t("wa_maintenance_title")}</strong>

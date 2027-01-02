@@ -49,6 +49,41 @@ export function adminSectionTabsFor(
   );
 }
 
+/** Sections of the core that stand as tabs of this one, with the open one always among them. */
+export function siblingSectionsFor(
+  hostId: string,
+  activeId: string,
+  availableFeatures: ReadonlySet<string>,
+  sections: readonly AdminSectionDescriptor[] = ADMIN_SECTIONS
+): AdminSectionDescriptor[] {
+  return sections
+    .filter(
+      (section) =>
+        section.tabOf === hostId &&
+        (section.id === activeId || isAdminSectionVisible(section, availableFeatures))
+    )
+    .sort((a, b) => a.order - b.order);
+}
+
+/** The page title and the line under it for every section. A tab keeps the title of its host. */
+export function sectionHeadings(
+  at: (key: string, params?: Record<string, unknown>, fallback?: string) => string,
+  sections: readonly AdminSectionDescriptor[] = ADMIN_SECTIONS
+): Record<string, { title: string; subtitle: string }> {
+  return Object.fromEntries(
+    sections.map((section) => {
+      const titled = sections.find(({ id }) => id === section.tabOf) ?? section;
+      return [
+        section.id,
+        {
+          title: at(titled.titleI18nKey, {}, titled.fallbackTitle),
+          subtitle: at(section.subtitleI18nKey, {}, section.fallbackSubtitle),
+        },
+      ];
+    })
+  );
+}
+
 export function requiredFeatureForAdminSection(section: AdminSectionDescriptor): string {
   return requiredFeatureForDescriptor(section);
 }
@@ -186,6 +221,9 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
     subtitleI18nKey: "section_family_subtitle",
     fallbackSubtitle: "Who shares a subscription with whom",
     icon: UsersRound,
+    tabOf: "users",
+    // Named by the server for a shop that shares or still has people with access.
+    requiredFeature: "shared_access",
     loadComponent: () => import("./FamilySection.svelte").then((module) => module.default),
   },
   {

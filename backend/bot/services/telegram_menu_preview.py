@@ -26,8 +26,8 @@ from bot.services.telegram_emoji_storage import read_item
 from bot.utils.custom_emoji import split_decorative_emoji
 from config.menu_buttons import (
     configured_menu_buttons,
-    draft_menu_buttons,
     telegram_menu_button_text,
+    valid_menu_buttons,
 )
 from config.settings import Settings
 from config.telegram_menu import MENU_APPEARANCE_ENTRIES, ButtonStyle
@@ -75,7 +75,7 @@ def preview_menu(
     candidate.TELEGRAM_MENU_APPEARANCE_JSON = body.appearance.model_dump_json()
     if body.menu_buttons_json is not None:
         candidate.MENU_BUTTONS_JSON = json.dumps(
-            [button.model_dump() for button in draft_menu_buttons(body.menu_buttons_json)],
+            [button.model_dump() for button in valid_menu_buttons(body.menu_buttons_json)],
             ensure_ascii=False,
         )
     ids: list[list[str]] = []

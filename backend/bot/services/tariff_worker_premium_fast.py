@@ -19,6 +19,7 @@ from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.performance import performance_phase
+from bot.services.family_premium_pool import READ_ONLY_PASS
 from bot.services.panel_api_service import PanelApiService
 from bot.services.panel_user_snapshot import panel_user_count_hint
 from bot.services.subscription_service_impl.core import SubscriptionService
@@ -229,7 +230,9 @@ class TariffWorkerPremiumFastMixin:
                 [data for _, _, data in ready],
                 now,
                 tariffs,
+                session,
             )
+            session.info[READ_ONLY_PASS] = True
         self._begin_premium_panel_batch()
         synced = 0
         for chunk in batched(ready, TARIFF_WORKER_BATCH_SIZE):

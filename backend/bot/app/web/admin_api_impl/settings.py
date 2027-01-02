@@ -3,6 +3,7 @@ import logging
 from typing import Any
 
 from aiohttp import web
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.admin_payment_method_order import payment_method_order_options
@@ -43,7 +44,7 @@ from config.subscription_guides_config import (
     SubscriptionGuidesConfigError,
     subscription_guides_admin_config_json,
 )
-from db.dal import app_settings_dal
+from db.dal import app_settings_dal, family_dal
 
 from .auth import (
     _require_admin_user_id,
@@ -158,23 +159,32 @@ def _inactive_settings(settings: Settings) -> set[str]:
     return inactive
 
 
+async def _features(settings: Settings, session: AsyncSession) -> list[str]:
+    """Switching sharing off does not hide the people who still have access."""
+    shares = settings.FAMILY_ACCESS_ENABLED or await family_dal.anybody_shares(session)
+    return sorted(entitlement_features() | ({"shared_access"} if shares else set()))
+
+
 async def admin_settings_get_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     settings: Settings = get_settings(request)
+    async_session_factory: sessionmaker = get_session_factory(request)
     if getattr(request, "query", {}).get("features_only") == "1":
+        async with async_session_factory() as session:
+            features = await _features(settings, session)
         return _ok(
             {
                 "sections": [],
-                "features": sorted(entitlement_features()),
+                "features": features,
                 "partner_encryption_available": PartnerWithdrawalService(
                     settings
                 ).encryption_available(),
             }
         )
-    async_session_factory: sessionmaker = get_session_factory(request)
 
     async with async_session_factory() as session:
         overrides = await app_settings_dal.get_overrides_with_meta(session)
+        features = await _features(settings, session)
 
     overrides_by_key = {entry["key"]: entry for entry in overrides}
     environment = environment_settings() if overrides_by_key else None
@@ -254,7 +264,7 @@ async def admin_settings_get_route(request: web.Request) -> web.Response:
         {
             "sections": ordered_sections,
             "required_channel_diagnostics": diagnostic.payload(),
-            "features": sorted(entitlement_features()),
+            "features": features,
             "partner_encryption_available": PartnerWithdrawalService(
                 settings
             ).encryption_available(),

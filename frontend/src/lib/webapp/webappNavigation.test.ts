@@ -51,6 +51,17 @@ describe("createWebappNavigation", () => {
     expect(deps.syncSectionPath).toHaveBeenCalledWith("trial");
   });
 
+  it("opens shared access next to the devices, also without their section", () => {
+    const { deps, navigation, state } = makeNavigation({ devicesEnabled: () => false });
+
+    expect(navigation.goFamily()).toBe(true);
+
+    expect(state).toEqual({ activeTab: "devices", screen: "family" });
+    expect(deps.closePaymentModal).toHaveBeenCalledOnce();
+    expect(deps.syncSectionPath).toHaveBeenCalledWith("family");
+    expect(deps.loadDevices).not.toHaveBeenCalled();
+  });
+
   it("opens status as a native child of Settings by default", () => {
     const { deps, navigation, state } = makeNavigation();
 

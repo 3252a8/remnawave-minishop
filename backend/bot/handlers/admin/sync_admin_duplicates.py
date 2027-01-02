@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.services.panel_activity import panel_status_means_active
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_order_terms import gift_tariff
+from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.hwid_limits import family_devices_of
 from bot.services.subscription_service_impl.squad_overrides import (
     normalize_panel_internal_squad_uuids,
 )
@@ -113,7 +115,9 @@ async def _local_replacement_limits(
                 session, subscription_id=target.subscription_id, include_future=False
             )
             extra = max(0, int(summary["active_devices"]))
-        payload["hwidDeviceLimit"] = base + extra if base else 0
+        payload["hwidDeviceLimit"] = SubscriptionService._effective_hwid_limit(
+            base, extra, family_devices_of(target)
+        )
     tariff = gift_tariff(target)
     config = settings.tariffs_config
     if tariff is None and isinstance(config, TariffsConfig) and getattr(target, "tariff_key", None):

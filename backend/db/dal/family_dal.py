@@ -1,6 +1,6 @@
 """Queries for people who share a customer's subscription."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import String, and_, cast, exists, func, or_, select, update
@@ -40,6 +40,30 @@ async def open_for_owner(
     return (await session.scalars(statement)).all()
 
 
+async def given_devices(session: AsyncSession, owner_id: int) -> int:
+    """Devices of this customer that are promised to others, accepted or not."""
+    statement = select(func.coalesce(func.sum(FamilyMember.devices), 0)).where(
+        FamilyMember.owner_id == owner_id, FamilyMember.status.in_(OPEN)
+    )
+    return int(await session.scalar(statement) or 0)
+
+
+async def last_limits(session: AsyncSession, member_ids: Collection[int]) -> dict[int, int]:
+    """Device limits of these people on the access they have now or had last."""
+    rows = await session.execute(
+        select(Subscription.user_id, Subscription.hwid_device_limit)
+        .where(Subscription.user_id.in_(member_ids), Subscription.provider == PROVIDER)
+        # The last row of a person is the one that stays.
+        .order_by(Subscription.is_active, Subscription.end_date, Subscription.subscription_id)
+    )
+    return {int(user_id): int(limit or 0) for user_id, limit in rows}
+
+
+async def anybody_shares(session: AsyncSession) -> bool:
+    """Whether the shop has an open invitation or access, also with sharing switched off."""
+    return bool(await session.scalar(select(exists().where(FamilyMember.status.in_(OPEN)))))
+
+
 async def active_for_member(session: AsyncSession, member_id: int) -> FamilyMember | None:
     return await session.scalar(
         select(FamilyMember).where(
@@ -66,39 +90,100 @@ async def holds_access(session: AsyncSession, user_id: int) -> bool:
     )
 
 
-async def premium_sharing_owners(session: AsyncSession) -> set[int]:
-    """Owners whose premium traffic somebody else has ever spent."""
-    return set(
-        (
-            await session.scalars(
-                select(FamilyMember.owner_id)
-                .where(FamilyMember.premium_since.is_not(None))
-                .distinct()
-            )
-        ).all()
+async def premium_sharing_people(session: AsyncSession) -> set[int]:
+    """Everybody who has ever given premium traffic away or spent somebody else's."""
+    rows = await session.execute(
+        select(FamilyMember.owner_id, FamilyMember.member_id).where(
+            FamilyMember.premium_since.is_not(None)
+        )
     )
+    return {int(user_id) for row in rows for user_id in row if user_id is not None}
 
 
-async def premium_sharers(
-    session: AsyncSession, owner_id: int, since: datetime
-) -> Sequence[tuple[str, datetime, datetime | None]]:
-    """Panel profiles that spent the owner's premium traffic after ``since``, with their days.
+async def premium_members(
+    session: AsyncSession, owner_id: int
+) -> Sequence[tuple[FamilyMember, str | None]]:
+    """People who spent the owner's premium traffic, with their panel profiles of today.
 
-    People who left stay here until the period ends: inviting somebody else must not give
-    the allowance back.
+    Those who left stay here: inviting somebody else must not give the allowance back.
     """
     rows = await session.execute(
-        select(User.panel_user_uuid, FamilyMember.premium_since, FamilyMember.premium_until)
-        .join(FamilyMember, FamilyMember.member_id == User.user_id)
-        .where(
-            FamilyMember.owner_id == owner_id,
-            FamilyMember.premium_since.is_not(None),
-            or_(FamilyMember.premium_until.is_(None), FamilyMember.premium_until >= since),
-            User.panel_user_uuid.is_not(None),
-        )
+        select(FamilyMember, User.panel_user_uuid)
+        .outerjoin(User, FamilyMember.member_id == User.user_id)
+        .where(FamilyMember.owner_id == owner_id, FamilyMember.premium_since.is_not(None))
         .order_by(FamilyMember.id)
+        .execution_options(populate_existing=True)
     )
-    return [(str(uuid), start, end) for uuid, start, end in rows]
+    return [(member, str(uuid) if uuid else None) for member, uuid in rows]
+
+
+async def premium_days(
+    session: AsyncSession, owner_ids: Collection[int]
+) -> Sequence[tuple[int, datetime]]:
+    """Owners and the days since which each of their people spends premium traffic."""
+    rows = await session.execute(
+        select(FamilyMember.owner_id, FamilyMember.premium_since).where(
+            FamilyMember.owner_id.in_(owner_ids),
+            FamilyMember.status == ACTIVE,
+            FamilyMember.premium_since.is_not(None),
+            FamilyMember.premium_until.is_(None),
+        )
+    )
+    return [(int(owner_id), since) for owner_id, since in rows]
+
+
+async def premium_ends(
+    session: AsyncSession, member_ids: Collection[int]
+) -> Sequence[tuple[int, datetime]]:
+    """People and the last day on which they spent somebody else's premium traffic."""
+    rows = await session.execute(
+        select(FamilyMember.member_id, func.max(FamilyMember.premium_until))
+        .where(
+            FamilyMember.member_id.in_(member_ids),
+            FamilyMember.status == CLOSED,
+            FamilyMember.premium_until.is_not(None),
+        )
+        .group_by(FamilyMember.member_id)
+    )
+    return [(int(member_id), until) for member_id, until in rows]
+
+
+async def last_premium_access(
+    session: AsyncSession, member_id: int, panel_user_uuid: str, since: datetime
+) -> FamilyMember | None:
+    """The last access with premium traffic that ended for this profile after ``since``.
+
+    One that is still open comes first: a purchase closes it a little later.
+    """
+    return await session.scalar(
+        select(FamilyMember)
+        .where(
+            FamilyMember.member_id == member_id,
+            FamilyMember.owner_id != member_id,
+            FamilyMember.premium_since.is_not(None),
+            or_(
+                FamilyMember.status == ACTIVE,
+                and_(
+                    FamilyMember.status == CLOSED,
+                    FamilyMember.premium_profile == panel_user_uuid,
+                    FamilyMember.premium_until >= since,
+                ),
+            ),
+        )
+        .order_by((FamilyMember.status == ACTIVE).desc(), FamilyMember.premium_until.desc())
+        .limit(1)
+        .execution_options(populate_existing=True)
+    )
+
+
+async def ended_access(session: AsyncSession, panel_sub_uuid: str) -> Subscription | None:
+    """The row that shared access left on a profile; the next grant to the person reuses it."""
+    return await session.scalar(
+        select(Subscription).where(
+            Subscription.panel_subscription_uuid == panel_sub_uuid,
+            Subscription.provider == PROVIDER,
+        )
+    )
 
 
 async def set_given_devices(session: AsyncSession, owner_id: int, devices: int) -> None:
@@ -115,15 +200,69 @@ async def set_given_devices(session: AsyncSession, owner_id: int, devices: int) 
     )
 
 
-async def owner_subscription(session: AsyncSession, member_id: int) -> Subscription | None:
-    """The subscription whose premium traffic this person spends."""
+async def shares_traffic(session: AsyncSession, owner_id: int) -> bool:
+    """Whether somebody else spends this customer's regular traffic or did in this period."""
+    return bool(
+        await session.scalar(
+            select(
+                exists().where(
+                    FamilyMember.owner_id == owner_id,
+                    or_(FamilyMember.status == ACTIVE, FamilyMember.traffic_used_bytes > 0),
+                )
+            )
+        )
+    )
+
+
+async def traffic_sharing_owners(session: AsyncSession) -> frozenset[int]:
+    """The same for the whole shop."""
+    return frozenset(
+        (
+            await session.scalars(
+                select(FamilyMember.owner_id)
+                .where(or_(FamilyMember.status == ACTIVE, FamilyMember.traffic_used_bytes > 0))
+                .distinct()
+            )
+        ).all()
+    )
+
+
+async def spent_traffic(session: AsyncSession, owner_id: int) -> int:
+    """Regular traffic of everybody in this period. Those who left keep what they spent."""
+    return int(
+        await session.scalar(
+            select(func.coalesce(func.sum(FamilyMember.traffic_used_bytes), 0)).where(
+                FamilyMember.owner_id == owner_id
+            )
+        )
+        or 0
+    )
+
+
+async def restart_traffic(session: AsyncSession, owner_id: int) -> None:
+    """The owner's period has ended, and so has the count of the people.
+
+    The counters of their profiles are read anew: whatever was used since the last look, even
+    days ago, belongs to the old period.
+    """
+    await session.execute(
+        update(FamilyMember)
+        .where(FamilyMember.owner_id == owner_id)
+        .values(traffic_used_bytes=0, traffic_mark_bytes=None)
+    )
+
+
+async def owner_subscription(
+    session: AsyncSession, member_id: int, *, premium: bool = False
+) -> Subscription | None:
+    """The subscription whose traffic this person spends, ``premium`` only when it is shared."""
     return await session.scalar(
         select(Subscription)
         .join(FamilyMember, FamilyMember.owner_id == Subscription.user_id)
         .where(
             FamilyMember.member_id == member_id,
             FamilyMember.status == ACTIVE,
-            FamilyMember.share_premium.is_(True),
+            *([FamilyMember.share_premium.is_(True)] if premium else []),
             Subscription.is_active.is_(True),
             Subscription.suspended_at.is_(None),
         )
@@ -217,26 +356,38 @@ async def owners_to_check(session: AsyncSession, now: datetime) -> Sequence[int]
                             ),
                         ),
                     ),
+                    # Somebody without a limit next to an owner who has one: not counted yet.
+                    and_(
+                        FamilyMember.status.in_(OPEN),
+                        FamilyMember.devices == 0,
+                        or_(FamilyMember.status == INVITED, served),
+                        exists().where(owner_active, owner.hwid_device_limit > 0),
+                    ),
                 )
             )
             .distinct()
             .order_by(FamilyMember.owner_id)
         )
     ).all()
+    # Counted once for the few who share, not for every subscription of the shop.
     given = (
-        select(func.coalesce(func.sum(FamilyMember.devices), 0))
-        .where(FamilyMember.owner_id == Subscription.user_id, FamilyMember.status.in_(OPEN))
-        .correlate(Subscription)
-        .scalar_subquery()
+        select(FamilyMember.owner_id, func.sum(FamilyMember.devices).label("devices"))
+        .where(FamilyMember.status.in_(OPEN))
+        .group_by(FamilyMember.owner_id)
+        .subquery()
     )
     miscounted = (
         await session.scalars(
             select(Subscription.user_id)
+            .outerjoin(given, given.c.owner_id == Subscription.user_id)
             .where(
-                Subscription.family_devices != given,
+                or_(
+                    Subscription.family_devices > 0,
+                    and_(given.c.owner_id.is_not(None), Subscription.is_active.is_(True)),
+                ),
+                Subscription.family_devices != func.coalesce(given.c.devices, 0),
                 func.coalesce(Subscription.provider, "") != PROVIDER,
             )
-            .where(or_(Subscription.family_devices > 0, Subscription.is_active.is_(True)))
             .distinct()
         )
     ).all()
@@ -299,12 +450,15 @@ async def search_owners(
         .group_by(FamilyMember.owner_id)
     )
     if query.strip():
-        pattern = f"%{query.strip().lstrip('@')}%"
+        # A typed "%" or "_" is text, not a wildcard.
+        value = query.strip().lstrip("@")
+        value = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{value}%"
         statement = statement.where(
             or_(
-                FamilyMember.name.ilike(pattern),
+                FamilyMember.name.ilike(pattern, escape="\\"),
                 *(
-                    column.ilike(pattern)
+                    column.ilike(pattern, escape="\\")
                     for side in (owner, person)
                     for column in (side.username, side.first_name, side.last_name, side.email)
                 ),
@@ -347,6 +501,7 @@ async def totals(session: AsyncSession) -> dict[str, int]:
 async def merge_people(session: AsyncSession, source_id: int, target_id: int) -> None:
     """Move both sides of sharing to the surviving account, keeping one access per person."""
     survivor = aliased(FamilyMember)
+    now = datetime.now(UTC)
     await session.execute(
         update(FamilyMember)
         .where(
@@ -360,7 +515,12 @@ async def merge_people(session: AsyncSession, source_id: int, target_id: int) ->
                 ),
             ),
         )
-        .values(status=CLOSED, close_reason="account_merged", closed_at=datetime.now(UTC))
+        .values(
+            status=CLOSED,
+            close_reason="account_merged",
+            closed_at=now,
+            premium_until=func.coalesce(FamilyMember.premium_until, now),
+        )
     )
     for column in (FamilyMember.owner_id, FamilyMember.member_id):
         await session.execute(

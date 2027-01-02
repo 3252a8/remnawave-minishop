@@ -4,15 +4,21 @@ import logging
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from functools import cached_property, partial
 from typing import Any, Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.services.family_premium_pool import sharers_premium_usage
+from bot.services.family_premium_pool import (
+    PremiumPeriod,
+    own_premium_start,
+    people_premium_usage,
+)
 from bot.services.panel_api_contracts import PanelApiCapability
 from bot.services.panel_api_service import PanelApiService
 from bot.services.panel_user_snapshot import panel_user_count_hint
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from db.dal import family_dal
 from db.models import Subscription
 
@@ -27,7 +33,7 @@ PREMIUM_USAGE_CROSS_TICK_CACHE_SIZE = 32
 PREMIUM_USAGE_TICK_CACHE_SIZE = 128
 PREMIUM_USAGE_TOP_USERS_FLOOR = 10_001
 PREMIUM_USAGE_TOP_USERS_CEILING = 250_001
-_SHARING_OWNERS_TTL_SECONDS = 30.0
+_SHARING_PEOPLE_TTL_SECONDS = 30.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +52,13 @@ class TariffWorkerPremiumUsageMixin:
     panel_service: PanelApiService
     _premium_nodes_cache: dict[tuple[str, ...], dict[str, Any]]
     _premium_node_names: dict[str, str]
-    _premium_sharing_owners: set[int]
+    _premium_sharing_people: set[int]
+
+    @cached_property
+    def _shared_profile_names(self) -> dict[str, str]:
+        """Names of the profiles that people with shared access have in the panel."""
+        return {}
+
     _premium_node_usage_tick_cache: dict[tuple[str, str, str], UsageLookup | None]
     _premium_usage_batch_tick_cache: dict[Any, Any]
     _premium_usage_snapshot_cache: dict[Any, Any]
@@ -101,39 +113,74 @@ class TariffWorkerPremiumUsageMixin:
             return None
         return self._usage_from_lookup(snapshot.totals, user_uuid, panel_username)
 
-    async def _people_premium_usage(
+    async def _premium_sharing(self, session: AsyncSession) -> set[int]:
+        """One question for all subscriptions of a tick: hardly anybody shares."""
+        now = time.monotonic()
+        if now >= getattr(self, "_premium_sharing_until", 0.0):
+            self._premium_sharing_people = await family_dal.premium_sharing_people(session)
+            self._premium_sharing_until = now + _SHARING_PEOPLE_TTL_SECONDS
+        return self._premium_sharing_people
+
+    async def _shared_profile_usage(
+        self, node_uuids: list[str], reference: str, first: date, last: date
+    ) -> tuple[int, bool] | None:
+        """Premium traffic of one profile between two days, and whether every server answered."""
+        snapshot = await self._premium_usage_snapshot_for_nodes(
+            node_uuids, first.isoformat(), last.isoformat()
+        )
+        if snapshot is None:
+            return None
+        name = self._shared_profile_names.get(reference)
+        by_name = snapshot.totals["by_username"]
+        if by_name and name not in by_name and reference not in snapshot.totals["by_uuid"]:
+            # Older panels name the users of a report and give no ids.
+            profile = await self.panel_service.get_user_by_uuid(reference)
+            if profile is None:
+                lookup = await self.panel_service.get_user_by_uuid_lookup(reference)
+                if lookup.get("not_found"):
+                    # A deleted profile spends nothing and must not stop the owner's sync.
+                    return 0, True
+            name = (profile or {}).get("username")
+            if not name:
+                return None
+            self._shared_profile_names[reference] = name
+        used = self._usage_from_lookup(snapshot.totals, reference, name)
+        return used, snapshot.complete
+
+    async def _premium_usage_with_people(
         self,
         session: AsyncSession,
         sub: Subscription,
         node_uuids: list[str],
-        start_date: str,
-        end_date: str,
-    ) -> int | None:
-        """Premium traffic that people spent from this customer's allowance."""
-        now = time.monotonic()
-        if now >= getattr(self, "_premium_sharing_until", 0.0):
-            # One question for all subscriptions of a tick: hardly anybody shares.
-            self._premium_sharing_owners = await family_dal.premium_sharing_owners(session)
-            self._premium_sharing_until = now + _SHARING_OWNERS_TTL_SECONDS
-        if int(sub.user_id) not in self._premium_sharing_owners:
-            return 0
-
-        async def usage(reference: str, first: str, last: str) -> int | None:
-            snapshot = await self._premium_usage_snapshot_for_nodes(node_uuids, first, last)
-            if snapshot is None:
+        period: PremiumPeriod,
+        *,
+        panel_username: str | None,
+    ) -> tuple[int, str] | None:
+        """Premium traffic spent from this customer's allowance, and the day it counts from."""
+        first, other = period.start, 0
+        sharing = int(sub.user_id) in await self._premium_sharing(session)
+        usage_of = partial(self._shared_profile_usage, node_uuids)
+        if sharing and not subscription_is_shared(sub):
+            own = await own_premium_start(session, sub, period, usage_of)
+            if own is None:
                 return None
-            name = None
-            if snapshot.totals["by_username"] and reference not in snapshot.totals["by_uuid"]:
-                # Older panels name the users of a report and give no ids.
-                profile = await self.panel_service.get_user_by_uuid(reference)
-                name = (profile or {}).get("username")
-                if not name:
-                    return None
-            return self._usage_from_lookup(snapshot.totals, reference, name)
-
-        return await sharers_premium_usage(
-            session, sub, usage, start_date=start_date, end_date=end_date
+            first, other = own
+        used = await self._premium_usage_for_user(
+            str(sub.panel_user_uuid),
+            node_uuids,
+            first.isoformat(),
+            period.end.isoformat(),
+            panel_username=panel_username,
         )
+        if used is None:
+            return None
+        used = max(0, used - other)
+        if sharing and not subscription_is_shared(sub):
+            people = await people_premium_usage(session, sub, period, usage_of)
+            if people is None:
+                return None
+            used += people
+        return used, first.isoformat()
 
     async def _premium_usage_by_node(
         self,

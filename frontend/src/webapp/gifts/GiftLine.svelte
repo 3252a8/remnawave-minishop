@@ -2,6 +2,7 @@
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
   import { Gift, Send } from "$components/ui/icons.js";
+  import { openArrival } from "$lib/webapp/arrival.svelte";
   import { giftState as store, type GiftView } from "$lib/webapp/gifts.svelte.js";
   import { unitPluralBucket } from "$lib/webapp/plurals";
   import { shareLink } from "$lib/webapp/shareLink";
@@ -55,8 +56,8 @@
     return gifts.length || !store.enabled ? "" : t("wa_gift_line_hint");
   });
   function openWindow(incoming: boolean) {
-    store.incoming = incoming;
-    store.open = true;
+    if (incoming) openArrival("gift");
+    else store.open = true;
   }
 </script>
 

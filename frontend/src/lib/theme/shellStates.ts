@@ -43,6 +43,7 @@ export const THEME_SHELL_STATES = {
     values: {
       home: "Home.",
       devices: "Devices.",
+      family: "People who share the subscription.",
       invite: "Bonuses: friends, gifts and codes.",
       support: "Support.",
       settings: "Settings.",

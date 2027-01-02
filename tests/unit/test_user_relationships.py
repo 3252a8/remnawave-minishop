@@ -17,11 +17,12 @@ from bot.app.web import session as web_session
 from bot.app.web.admin_api_impl import user_relationships
 from db.base import Base
 from db.dal.user_relationships_dal import has_user_relationships, load_user_relationships
+from db.family_models import FamilyMember
 from db.models import Payment, Subscription, User, UserTelegramAvatar
 from db.partner_models import PartnerClient, PartnerProfile
 
 
-def test_complete_graph_preserves_both_edge_kinds_and_excludes_unlinked_users(
+def test_complete_graph_preserves_every_edge_kind_and_excludes_unlinked_users(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     engine = create_engine("sqlite://")
@@ -34,6 +35,7 @@ def test_complete_graph_preserves_both_edge_kinds_and_excludes_unlinked_users(
                 UserTelegramAvatar,
                 PartnerProfile,
                 PartnerClient,
+                FamilyMember,
                 Payment,
                 Subscription,
             )
@@ -63,6 +65,9 @@ def test_complete_graph_preserves_both_edge_kinds_and_excludes_unlinked_users(
                     (9, 10),
                     (10, 9),
                     (-11, None),
+                    (12, None),
+                    (13, None),
+                    (14, None),
                 )
             ]
         )
@@ -108,6 +113,25 @@ def test_complete_graph_preserves_both_edge_kinds_and_excludes_unlinked_users(
             )
             for index, (partner_id, client_id) in enumerate(
                 [(1, 4), (2, 3), (1, -11), (1, None), (3, 6), (4, 7)], start=1
+            )
+        )
+        paused_at = datetime(2026, 12, 1, tzinfo=UTC)
+        session.add_all(
+            FamilyMember(
+                owner_id=owner_id,
+                member_id=member_id,
+                name="Person",
+                devices=1,
+                status=status,
+                paused_at=paused_at if member_id == 13 else None,
+            )
+            for owner_id, member_id, status in (
+                # Invited by the owner as well: both connections stay.
+                (1, 2, "active"),
+                (12, 13, "active"),
+                (12, None, "invited"),
+                (12, 14, "closed"),
+                (6, None, "invited"),
             )
         )
         session.add(
@@ -167,7 +191,7 @@ def test_complete_graph_preserves_both_edge_kinds_and_excludes_unlinked_users(
         async_session.scalar.side_effect = session.scalar
         nodes, edges = asyncio.run(load_user_relationships(async_session))
         assert async_session.execute.await_count == 2
-        assert {int(user.user_id) for user, _stamp in nodes} == {-11, 1, 2, 3, 4, 5, 9, 10}
+        assert {int(user.user_id) for user, _stamp in nodes} == {-11, 1, 2, 3, 4, 5, 9, 10, 12, 13}
         assert set(edges) == {
             (1, 2, "referral"),
             (2, 3, "referral"),
@@ -177,10 +201,12 @@ def test_complete_graph_preserves_both_edge_kinds_and_excludes_unlinked_users(
             (1, 4, "partner"),
             (2, 3, "partner"),
             (1, -11, "partner"),
+            (1, 2, "family"),
+            (12, 13, "family"),
         }
-        for user_id in (-11, 1, 2, 3, 4, 5, 9, 10):
+        for user_id in (-11, 1, 2, 3, 4, 5, 9, 10, 12, 13):
             assert asyncio.run(has_user_relationships(async_session, user_id))
-        for user_id in (6, 7, 8, 999):
+        for user_id in (6, 7, 8, 14, 999):
             assert not asyncio.run(has_user_relationships(async_session, user_id))
 
         async_session.__aenter__.return_value = async_session
@@ -194,6 +220,7 @@ def test_complete_graph_preserves_both_edge_kinds_and_excludes_unlinked_users(
         payload = json.loads(response.body)
         assert payload["ok"] is True
         assert len(payload["edges"]) == len(edges)
+        assert {"source": 12, "target": 13, "kind": "family"} in payload["edges"]
         root = next(node for node in payload["nodes"] if node["user_id"] == 1)
         assert root["avatar_url"].startswith("/api/admin/users/1/avatar?v=2026-10-18")
         assert root["minishop_id"] == "ms_00000000000000000000000000000001"

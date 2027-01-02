@@ -5,8 +5,13 @@ from bot.app.web.route_contracts import (
     ok_envelope_with,
 )
 
-from .contract_schemas import PLAN_LIST_SCHEMA, user_contract
-from .gifts import GiftTokenBody, GiftView
+from .contract_schemas import (
+    NULLABLE_STRING_SCHEMA,
+    PLAN_LIST_SCHEMA,
+    public_contract,
+    user_contract,
+)
+from .gifts import GiftPreviewBody, GiftPreviewView, GiftTokenBody, GiftView
 
 GIFT_ROUTE_CONTRACTS: dict[str, RouteContract] = {
     "gift_options_route": user_contract(
@@ -15,6 +20,7 @@ GIFT_ROUTE_CONTRACTS: dict[str, RouteContract] = {
                 "plans": PLAN_LIST_SCHEMA,
                 "email_available": {"type": "boolean"},
                 "enabled": {"type": "boolean"},
+                "sender_name": NULLABLE_STRING_SCHEMA,
             }
         )
     ),
@@ -27,10 +33,10 @@ GIFT_ROUTE_CONTRACTS: dict[str, RouteContract] = {
         ),
         models=(GiftView,),
     ),
-    "gift_preview_route": user_contract(
-        request_model=GiftTokenBody,
-        response_schema=ok_envelope_for(GiftView, key="gift"),
-        models=(GiftView,),
+    "gift_preview_route": public_contract(
+        request_model=GiftPreviewBody,
+        response_schema=ok_envelope_for(GiftPreviewView, key="gift"),
+        models=(GiftPreviewView,),
     ),
     "gift_claim_route": user_contract(
         request_model=GiftTokenBody, response_schema=GENERIC_OK_RESPONSE

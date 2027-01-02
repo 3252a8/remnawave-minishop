@@ -105,15 +105,19 @@ def _discover_emitters(models: list[type[event_payloads.EventPayload]]) -> dict[
 
 
 def _discover_core_reactions() -> dict[str, list[str]]:
-    source = (REPO_ROOT / "backend" / "bot" / "services" / "event_reactions.py").read_text(
-        encoding="utf-8"
-    )
     reactions: dict[str, list[str]] = {}
-    pattern = r"\(\s*events\.([A-Z_]+),\s*reactions\.([a-z_]+)\s*\)"
-    for constant, handler in re.findall(pattern, source):
-        event_name = getattr(events, constant, None)
-        if event_name:
-            reactions.setdefault(event_name, []).append(f"CoreEventReactions.{handler}")
+    for module, variable, owner in (
+        ("event_reactions", "reactions", "CoreEventReactions"),
+        ("family_notifications", "notices", "FamilyNotifications"),
+    ):
+        source = (REPO_ROOT / "backend" / "bot" / "services" / f"{module}.py").read_text(
+            encoding="utf-8"
+        )
+        pattern = rf"\(\s*events\.([A-Z_]+),\s*{variable}\.([a-z_]+)\s*\)"
+        for constant, handler in re.findall(pattern, source):
+            event_name = getattr(events, constant, None)
+            if event_name:
+                reactions.setdefault(event_name, []).append(f"{owner}.{handler}")
     return {event_name: sorted(handlers) for event_name, handlers in reactions.items()}
 
 

@@ -4,12 +4,13 @@ import pytest
 
 from config.menu_buttons import (
     MAX_MENU_BUTTONS,
-    draft_menu_buttons,
+    configured_menu_buttons,
     localized_menu_button_label,
     normalize_menu_buttons_json,
     parse_menu_buttons,
     public_menu_buttons,
     telegram_menu_button_text,
+    valid_menu_buttons,
     validate_menu_button_languages,
 )
 
@@ -65,6 +66,22 @@ def test_payment_history_is_a_supported_webapp_target() -> None:
     payload = _payload()
     payload[1]["target"] = "/payment-history/"
     assert parse_menu_buttons(payload)[1].target == "payment-history"
+
+
+def test_shared_access_is_a_supported_webapp_target() -> None:
+    payload = _payload()
+    payload[1]["target"] = "/family/"
+    assert parse_menu_buttons(payload)[1].target == "family"
+    assert public_menu_buttons(payload, "ru")[1]["target"] == "family"
+
+
+def test_button_to_an_address_that_became_reserved_does_not_hide_the_others() -> None:
+    payload = _payload()
+    payload[1].update({"kind": "page", "target": "/family"})
+
+    with pytest.raises(ValueError, match="MENU_BUTTONS_JSON is invalid"):
+        parse_menu_buttons(payload)
+    assert [button.id for button in configured_menu_buttons(payload)] == [payload[0]["id"]]
 
 
 def test_information_page_button_keeps_an_arbitrary_safe_internal_path() -> None:
@@ -185,12 +202,12 @@ def test_legacy_webapp_visibility_populates_both_new_surfaces() -> None:
 def test_draft_keeps_only_the_buttons_that_are_ready() -> None:
     ready, unfinished, repeated = _payload()[0], {"id": "new", "kind": "external"}, _payload()[0]
     repeated["labels"] = {"en": "Another"}
-    buttons = draft_menu_buttons(json.dumps([unfinished, ready, "junk", None, repeated]))
+    buttons = valid_menu_buttons(json.dumps([unfinished, ready, "junk", None, repeated]))
 
     assert [button.id for button in buttons] == ["support"]
     assert buttons[0].labels["en"] == "Support"
     many = [{**ready, "id": f"button_{index}"} for index in range(MAX_MENU_BUTTONS + 3)]
-    assert len(draft_menu_buttons(json.dumps(many))) == MAX_MENU_BUTTONS
+    assert len(valid_menu_buttons(json.dumps(many))) == MAX_MENU_BUTTONS
 
 
 @pytest.mark.parametrize(
@@ -199,4 +216,4 @@ def test_draft_keeps_only_the_buttons_that_are_ready() -> None:
     ids=["empty", "blank", "broken", "object", "null", "too-deep"],
 )
 def test_draft_that_is_not_a_list_has_no_buttons(raw: str) -> None:
-    assert draft_menu_buttons(raw) == []
+    assert valid_menu_buttons(raw) == []

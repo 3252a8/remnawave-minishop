@@ -132,6 +132,11 @@ _NORMALIZED_BANNED_TOKENS = {
 
 _USERNAME_PLACEHOLDER = "клиент"
 
+# What turns a word into an address, and what makes text run the other way.
+_LINK_JOINTS = re.compile(r"://|(?<=\w)\.(?=\w{2,})|@")
+_DIRECTION_MARKS = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
+_NAME_LENGTH = 64
+
 
 def looks_like_broken_panel_text(value: str | None) -> bool:
     if value is None:
@@ -234,6 +239,16 @@ def sanitize_username(value: str | None) -> str | None:
     if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", clean):
         return clean
     return None
+
+
+def name_for_others(first_name: str | None, username: str | None) -> str:
+    """A customer's name as another person sees it: one line without a working link.
+
+    Nothing else is changed: the filters above are for texts that imitate the service, and
+    they cut ordinary names. Empty when the account has no name.
+    """
+    name = _LINK_JOINTS.sub(" ", _DIRECTION_MARKS.sub("", str(first_name or "")))
+    return " ".join(name.split())[:_NAME_LENGTH].rstrip() or sanitize_username(username) or ""
 
 
 def username_for_display(username: str | None, with_at: bool = False) -> str:

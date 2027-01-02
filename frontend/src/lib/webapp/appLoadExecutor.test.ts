@@ -182,7 +182,7 @@ describe("createAppLoadExecutor", () => {
         deps: {
           dataClientLoadData: async () =>
             createPayload({ user: { is_admin: isAdmin }, settings: { admin_on_start: enabled } }),
-          hasCheckoutEntry: () => Boolean(checkout),
+          hasDestination: () => Boolean(checkout),
         },
         state: { pathname },
       });

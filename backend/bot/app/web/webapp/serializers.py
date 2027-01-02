@@ -56,6 +56,7 @@ from bot.services.user_balance_service import UserBalanceService
 from bot.services.user_notification_preferences import UserNotificationPreferences
 from bot.utils.invite_links import invitation_link_prefix
 from bot.utils.locale_defaults import subscription_purchase_description_text
+from bot.utils.text_sanitizer import name_for_others
 from bot.utils.traffic_reset import format_traffic_reset_date, parse_panel_datetime
 from config.document_help import help_is_enabled
 from config.menu_buttons import public_menu_buttons
@@ -83,6 +84,7 @@ from .common import (
 )
 from .email_address_serializers import serialize_user_email_addresses
 from .external_identity_state import external_identity_can_unlink_for_account
+from .family_avatar import owner_avatar_url
 from .period_contracts import periods_for_client
 from .referral_links import visible_referral_links
 from .referral_serializers import (
@@ -664,7 +666,8 @@ async def _shared_access_payload(
         return None
     owner = await user_dal.get_user_by_id(session, int(member.owner_id))
     return {
-        "owner_name": str(getattr(owner, "first_name", "") or getattr(owner, "username", "") or ""),
+        "owner_name": name_for_others(owner.first_name, owner.username) if owner else "",
+        "owner_avatar_url": await owner_avatar_url(session, int(member.owner_id)),
         "paused": member.paused_at is not None or not active,
     }
 

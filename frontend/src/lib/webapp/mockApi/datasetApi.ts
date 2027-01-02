@@ -4,6 +4,7 @@ import { demoPartnerIdentity } from "./partnerProgram";
 import { mockRenewalForecast } from "./renewalForecast";
 import { homeBannersResponse } from "./homeBanners";
 import { demoAdminUserById } from "./users.js";
+import { familyDemoAlerts } from "./familyDemo";
 import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
 import { createDemoAdminSupportTickets } from "./adminSupportCreate";
@@ -124,6 +125,7 @@ export function demoApiResponse(
           message_key: "backups_dir_not_writable",
           params: { path: "/app/data/backups" },
         },
+        ...familyDemoAlerts(),
       ],
       checked_at: new Date().toISOString(),
       panel_compatibility: {
@@ -539,7 +541,7 @@ export function demoApiResponse(
     return {
       ok: true,
       sections,
-      features: [],
+      features: ["shared_access"],
       required_channel_diagnostics: {
         channel_id: configured ? channelId : null,
         status: configured ? "available" : "disabled",

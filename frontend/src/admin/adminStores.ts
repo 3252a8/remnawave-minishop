@@ -117,6 +117,9 @@ export function createAdminStores({
     queryClient: adminQueryClient,
   });
   settingsStore.registerSavedListener(statsStore.invalidateLocalStats);
+  // A notice about a setting or a tariff goes away with its cause.
+  const recheckHealth = () => void healthStore.loadHealth({ changed: true });
+  settingsStore.registerSavedListener(recheckHealth);
   const supportStore = createAdminSupportStore({
     api: api as never,
     apiBlob,
@@ -128,6 +131,7 @@ export function createAdminStores({
     api: api as never,
     onTariffsSaved: (catalog) => {
       statsStore.invalidateLocalStats();
+      recheckHealth();
       return onTariffsSaved(catalog);
     },
     flash: onToast,

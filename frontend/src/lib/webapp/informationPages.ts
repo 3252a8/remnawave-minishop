@@ -11,6 +11,7 @@ const RESERVED_PAGE_ROOTS = new Set([
   "devices",
   "extensions",
   "docs",
+  "family",
   "favicon.ico",
   "fonts",
   "health",

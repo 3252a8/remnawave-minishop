@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
-from bot.services.family_access import FamilyAccessError, reconcile_owner
+from bot.services.family_access import FamilyAccessError, lock_people, reconcile_owner
 from bot.services.subscription_service_impl.core import SubscriptionService
 from db.dal import family_dal
 
@@ -54,6 +54,10 @@ async def family_access_tick(
     for user_id in abandoned:
         try:
             async with session_factory() as session:
+                await lock_people(session, int(user_id))
+                if await family_dal.holds_access(session, int(user_id)):
+                    # Accepted another invitation after the list was read.
+                    continue
                 if await service.end_family_access(session, int(user_id)):
                     await session.commit()
             await invalidate_webapp_user_caches(service.settings, int(user_id))

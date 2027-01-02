@@ -3,6 +3,7 @@ import { iconByName } from "$components/ui/iconSet";
 import { isOwnPaymentIcon } from "$lib/webapp/paymentIconImage";
 import type { MenuButtonPlace } from "$lib/admin/menuButtons";
 import type { PaymentButtonPlace } from "$lib/admin/settingsPayments";
+import type { SettingsDestination } from "$lib/admin/settingsProblems";
 import type { AdminSettingField } from "$lib/admin/settingsSections";
 import type { TranslationLanguage } from "$lib/admin/stores/translationsStore";
 import type { SettingsFieldTools } from "$lib/admin/settingsFieldTools.svelte";
@@ -21,6 +22,9 @@ type Options = {
   languages: () => readonly TranslationLanguage[];
   repositoryUrl: () => string;
   openPath: (path: string[]) => void;
+  openSection: (section: string) => void;
+  /** Leads to a setting wherever it stands. */
+  jump: (key: string) => void;
   /** Whose a payment button of the shop's order is and where it is set up. */
   paymentButton: (id: string) => PaymentButtonPlace | undefined;
   /** Where a setting stands, in words: «Payments / Platega / SBP». */
@@ -88,6 +92,12 @@ export function createSettingsPage(options: Options) {
       return options.repositoryUrl();
     },
     openPath: options.openPath,
+    /** Where a problem is put right or a tip is followed. */
+    go({ section, setting, path }: SettingsDestination) {
+      if (section) options.openSection(section);
+      else if (setting) options.jump(setting);
+      else if (path) options.openPath(path);
+    },
     paymentButton: options.paymentButton,
     pathOf: options.pathOf,
     icon: iconByName,

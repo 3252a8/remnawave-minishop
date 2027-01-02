@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from sqlalchemy import select
@@ -19,9 +19,10 @@ from bot.payment_providers.shared.entitlement_context import (
 from bot.services import family_access
 from bot.services.family_access import FamilyAccessError
 from bot.services.panel_webhook_service import PanelWebhookService
+from bot.services.registration_invite_gate import evaluate_registration_invite
 from bot.services.reward_worker import RewardWorker
 from db.dal import family_dal
-from db.models import Payment, ProviderMandate, Subscription, User
+from db.models import AccountRole, Payment, ProviderMandate, Subscription, User
 from db.reward_models import RewardGrant
 from tests.support.family_shop import (
     FATHER,
@@ -147,7 +148,7 @@ def test_the_same_link_again_tells_that_the_access_is_open() -> None:
     check(scenario)
 
 
-def test_owner_on_a_plan_by_the_gigabyte_is_asked_who_stays() -> None:
+def test_owner_on_a_plan_by_the_gigabyte_gets_time_to_change_it() -> None:
     async def scenario(shop: FamilyShop) -> None:
         membership = await _family(shop)
         await shop.edit(OWNER, tariff_key="packs", end_date=datetime.now(UTC) + timedelta(days=900))
@@ -156,12 +157,7 @@ def test_owner_on_a_plan_by_the_gigabyte_is_asked_who_stays() -> None:
         assert (member.status, member.choose_until is not None) == ("active", True)
         assert (await shop.need(MOM)).tariff_key == "basic"
 
-        async def overdue(session: AsyncSession) -> None:
-            row = await session.get(type(member), membership)
-            assert row is not None
-            row.choose_until = _ago(minutes=1)
-
-        await shop.run(overdue)
+        await shop.end_of_excess()
         await shop.tick()
         assert (await shop.member(membership)).close_reason == "no_room"
         assert await shop.active(MOM) is None
@@ -216,7 +212,7 @@ def test_panel_reminders_are_recognised_as_not_theirs() -> None:
     check(scenario)
 
 
-def test_closing_one_person_ends_the_choice_at_once() -> None:
+def test_closing_one_person_ends_the_excess_at_once() -> None:
     async def scenario(shop: FamilyShop) -> None:
         mom = await _family(shop)
         friend = (await shop.join(await shop.invite("Friend", 1), FRIEND)).id
@@ -391,3 +387,153 @@ def test_a_price_change_does_not_touch_the_people() -> None:
         assert "999" not in rows
 
     check(scenario)
+
+
+def test_an_old_link_waits_until_the_owner_has_room() -> None:
+    async def scenario(shop: FamilyShop) -> None:
+        await shop.subscribe(OWNER, "plus", 40)
+        invited = await shop.invite("Mom", 4)
+        other = await shop.invite("Friend", 3)
+        # A smaller plan: five devices for the owner and two people with seven.
+        await shop.edit(OWNER, tariff_key="basic", hwid_device_limit=5)
+
+        async def conflict(session: AsyncSession) -> str:
+            found: str = await family_access.owner_conflict(session, shop.service, OWNER)
+            return found
+
+        assert await shop.run(conflict) == "family_owner_no_room"
+        with pytest.raises(FamilyAccessError) as error:
+            await shop.join(invited, MOM)
+        assert (code(error), error.value.status) == ("family_owner_no_room", 409)
+        assert await shop.active(MOM) is None
+        assert (await shop.member(invited.id)).status == "invited"
+
+        await shop.run(lambda s: family_access.close(s, shop.service, OWNER, other.id))
+        assert await shop.run(conflict) == ""
+        await shop.join(invited, MOM)
+        assert (await shop.profile(MOM))["hwidDeviceLimit"] == 4
+
+        await shop.edit(OWNER, end_date=_ago(days=1))
+        assert await shop.run(conflict) == "family_owner_inactive"
+
+    check(scenario)
+
+
+@pytest.mark.parametrize("action", ["close", "leave"])
+def test_ended_access_stays_ended_when_the_owners_limit_is_refused(action: str) -> None:
+    async def scenario(shop: FamilyShop) -> None:
+        membership = await _family(shop)
+        profile = str((await shop.need(MOM)).panel_user_uuid)
+        owner_profile = str((await shop.need(OWNER)).panel_user_uuid)
+        shop.panel.broken.add(owner_profile)
+
+        async def end(session: AsyncSession) -> None:
+            if action == "close":
+                await family_access.close(session, shop.service, OWNER, membership)
+            else:
+                await family_access.leave(session, shop.service, MOM)
+
+        await shop.run(end)
+        assert (await shop.member(membership)).status == "closed"
+        assert await shop.active(MOM) is None
+        ends = datetime.fromisoformat(shop.panel.users[profile]["expireAt"])
+        assert ends < datetime.now(UTC) + timedelta(minutes=2)
+        # The worker sees that the devices are still to be returned and tries every minute.
+        assert shop.panel.users[owner_profile]["hwidDeviceLimit"] == 3
+        assert await _owners(shop) == [OWNER]
+        await shop.tick()
+        assert await _owners(shop) == [OWNER]
+
+        shop.panel.broken.clear()
+        await shop.tick()
+        assert shop.panel.users[owner_profile]["hwidDeviceLimit"] == 5
+        assert (await shop.need(OWNER)).family_devices == 0
+        assert await _owners(shop) == []
+
+    check(scenario)
+
+
+def test_an_abandoned_person_who_joined_again_is_left_alone() -> None:
+    async def scenario(shop: FamilyShop) -> None:
+        await _family(shop)
+        # The list was read just before the person accepted another invitation.
+        with patch.object(family_dal, "abandoned_members", AsyncMock(return_value=[MOM])):
+            await shop.tick()
+        assert (await shop.need(MOM)).provider == "family"
+        assert (await shop.profile(MOM))["status"] == "ACTIVE"
+
+    check(scenario)
+
+
+@pytest.mark.parametrize("switch", ["off", "admin_only"])
+def test_links_sent_earlier_stop_with_the_feature(switch: str) -> None:
+    async def scenario(shop: FamilyShop) -> None:
+        await shop.subscribe(OWNER, "basic", 40)
+        await shop.join(await shop.invite("Mom", 1), MOM)
+        invited = await shop.invite("Friend", 1)
+        settings = shop.service.settings
+        settings.REGISTRATION_INVITE_ONLY_ENABLED = True
+
+        async def registers(session: AsyncSession) -> bool:
+            checked = await evaluate_registration_invite(
+                session,
+                f"family_{invited.token}",
+                settings=settings,
+                current_user_id=None,
+                source="telegram_start",
+            )
+            assert checked.enabled
+            return bool(checked.allowed)
+
+        assert await shop.run(registers)
+        if switch == "off":
+            settings.FAMILY_ACCESS_ENABLED = False
+        else:
+            settings.FAMILY_ACCESS_ADMIN_ONLY = True
+        assert not await shop.run(registers)
+        with pytest.raises(FamilyAccessError) as error:
+            await shop.join(invited, FRIEND)
+        assert (code(error), error.value.status) == ("family_disabled", 403)
+
+        # Whoever already has access keeps it.
+        await shop.tick(full=True)
+        assert (await shop.need(MOM)).provider == "family"
+
+        async def promote(session: AsyncSession) -> None:
+            session.add(AccountRole(user_id=OWNER, role="admin"))
+
+        await shop.run(promote)
+        # An administrator who tries the feature invites people without a role.
+        assert await shop.run(registers) is (switch == "admin_only")
+        if switch == "admin_only":
+            await shop.join(invited, FRIEND)
+            assert (await shop.need(FRIEND)).provider == "family"
+
+    check(scenario)
+
+
+def test_only_wrong_device_counts_bring_an_owner_back_to_the_worker() -> None:
+    async def scenario(shop: FamilyShop) -> None:
+        await _family(shop)
+        await shop.subscribe(FATHER, "plus", 40)
+        assert await _owners(shop) == []
+        # A row that forgot its people, and one that remembers people it does not have.
+        await shop.edit(OWNER, family_devices=0)
+        assert await _owners(shop) == [OWNER]
+        await shop.edit(FATHER, family_devices=1)
+        assert await _owners(shop) == [OWNER, FATHER]
+        await shop.tick()
+        assert await _owners(shop) == []
+        assert (await shop.need(OWNER)).family_devices == 2
+        assert (await shop.need(FATHER)).family_devices == 0
+        # An ended row is counted again when it is renewed.
+        await shop.edit(OWNER, is_active=False, family_devices=2)
+        await shop.run(partial(_forget, owner_id=OWNER))
+        assert await _owners(shop) == [OWNER]
+
+    check(scenario)
+
+
+async def _forget(session: AsyncSession, *, owner_id: int) -> None:
+    for member in await family_dal.open_for_owner(session, owner_id):
+        member.status = family_dal.CLOSED

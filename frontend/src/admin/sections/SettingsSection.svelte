@@ -494,6 +494,8 @@
         const next = resolveSettingsTarget(path, shown);
         if (next) open(next);
       },
+      openSection: (section) => onNavigateSection(section),
+      jump,
     })
   );
   function openItem(item: SettingsMenuItem): void {
@@ -564,7 +566,7 @@
   <!-- On a phone a screen keeps the search; the rest of the bar is on the overview. -->
   <div class={["settings-bar", { "is-list": overview }]}>
     <SettingsSearch {at} {entries} current={highlighted} onchoose={choose} />
-    {#if !overview}<SettingsProblems {alerts} onjump={jump} />{/if}
+    {#if !overview}<SettingsProblems {alerts} />{/if}
     <AdminButton
       data-settings-keys
       aria-pressed={showKeys}
@@ -582,7 +584,7 @@
     {/if}
   </div>
   {#if overview}
-    <SettingsHome {tips} {alerts} onjump={jump} />
+    <SettingsHome {tips} {alerts} />
     <SettingsList
       menu={settingsMenu}
       stateOf={(id) => screenState(id, { tools, placed, providers })}
@@ -606,7 +608,7 @@
     hidden={overview}
   >
     <div class="settings-main">
-      <SettingsScreenProblems {screen} {alerts} onjump={jump} />
+      <SettingsScreenProblems {screen} {alerts} />
       {#each Object.keys(KEPT).filter((id) => visited.includes(id)) as id (id)}
         <div hidden={id !== screen}>{@render screenBody(id as SettingsScreenId)}</div>
       {/each}

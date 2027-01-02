@@ -229,7 +229,7 @@
   </li>
   {#if openedUserDetail.has_relationships}
     <li class="admin-user-ref-row">
-      <span>{at("relationships_title", {}, "Referral and partner graph")}</span>
+      <span>{at("relationships_title", {}, "Connections graph")}</span>
       <strong class="admin-user-ref-action">
         <AdminButton
           data-admin-action="show-in-relationships-graph"

@@ -9,6 +9,7 @@ export const demoUserRoutes = [
   "home/surveys",
   "invite",
   "devices",
+  "family",
   "support",
   "settings",
   "settings/payments",

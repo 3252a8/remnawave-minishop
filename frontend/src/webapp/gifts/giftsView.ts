@@ -4,7 +4,7 @@
  */
 import type { Fact } from "$components/patterns/webapp/index.js";
 import { Crown, Database, Smartphone } from "$components/ui/icons.js";
-import type { GiftView } from "$lib/webapp/gifts.svelte.js";
+import type { GiftPreview, GiftView } from "$lib/webapp/gifts.svelte.js";
 import { unitPluralBucket } from "$lib/webapp/plurals";
 import type { Translate } from "$lib/webapp/types.js";
 
@@ -18,7 +18,7 @@ export function orderedGifts(gifts: readonly GiftView[]): GiftView[] {
 }
 
 /** «90 + 7 days»: the days of a promo code are named apart, as the buyer got them. */
-export function giftTerm(gift: GiftView, t: Translate, language: string): string {
+export function giftTerm(gift: GiftPreview, t: Translate, language: string): string {
   const { duration_days: days, bonus_days: bonus } = gift;
   const value = bonus ? `${days}\u202f+\u202f${bonus}` : days;
   return t(`wa_referral_days_${unitPluralBucket(bonus || days, language)}`, { value });
@@ -38,7 +38,7 @@ export function giftState(gift: GiftView, t: Translate, language: string): strin
 }
 
 /** What is inside: the devices and the traffic with what a promo code added. */
-export function giftFacts(gift: GiftView, t: Translate, language: string): Fact[] {
+export function giftFacts(gift: GiftPreview, t: Translate, language: string): Fact[] {
   const facts: Fact[] = [];
   const whole = (text: string) => text.replace(/ /g, "\u00a0");
   if (gift.devices != null)

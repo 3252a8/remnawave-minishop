@@ -1,6 +1,7 @@
 import { FAMILY_STORAGE_KEY, GIFT_STORAGE_KEY, rememberReferral, readReferral } from "./session.js";
 import { referralStartParam } from "./launchParams.js";
 import { invitationQueryKeys } from "./inviteLinks.js";
+import { isArrivalToken, wholeArrivalToken } from "./arrivalLinks";
 import { rememberInstallAuthDestination } from "./installAuthDestination.js";
 import { checkoutPromoCodeFromStartParam } from "./deeplinks.js";
 
@@ -112,36 +113,27 @@ export function hasReferralParam(tg: unknown = null): boolean {
   return Boolean(readReferralParam(tg));
 }
 
-const INVITATION_TOKEN = /^[A-Za-z0-9_-]{43}$/;
-
 export function readRegistrationInviteParam(tg: unknown = null): string {
   const referral = readReferralParam(tg);
   if (typeof window === "undefined") return referral;
-  const params = new URLSearchParams(window.location.search);
-  const startParams = [
-    asTelegramWebApp(tg)?.initDataUnsafe?.start_param,
-    ...["start", "start_param", "startapp", "tgWebAppStartParam"].map((key) => params.get(key)),
-  ];
   // A gift and a shared access are invitations of their own: by the link or the start command.
-  for (const kind of ["gift", "family"]) {
-    const incoming = [
-      params.get(kind),
-      ...startParams.map((value) => String(value || "").match(`^${kind}_(.+)$`)?.[1]),
-    ].find((value) => INVITATION_TOKEN.test(value || ""));
-    if (incoming) return `${kind}_${incoming}`;
-  }
-  if (referral) return referral;
-  for (const [kind, key] of [
+  const kinds = [
     ["gift", GIFT_STORAGE_KEY],
     ["family", FAMILY_STORAGE_KEY],
-  ] as const) {
-    let stored = "";
+  ] as const;
+  for (const [kind] of kinds) {
+    const token = wholeArrivalToken(kind, asTelegramWebApp(tg)?.initDataUnsafe?.start_param);
+    if (token) return `${kind}_${token}`;
+  }
+  if (referral) return referral;
+  for (const [kind, key] of kinds) {
+    let stored: string | null = null;
     try {
-      stored = localStorage.getItem(key) || "";
+      stored = localStorage.getItem(key);
     } catch {
       // A link also works when browser storage is unavailable.
     }
-    if (INVITATION_TOKEN.test(stored)) return `${kind}_${stored}`;
+    if (isArrivalToken(stored)) return `${kind}_${stored}`;
   }
   return "";
 }

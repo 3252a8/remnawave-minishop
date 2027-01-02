@@ -41,12 +41,20 @@ describe("section availability", () => {
     ).toBe("home");
   });
 
+  it("leaves shared access to its own screen, which tells why it is not available", () => {
+    // Only the list of people answers whether sharing is on, so nothing redirects here.
+    expect(resolveAvailableWebappSection({ devicesEnabled: false, section: "family" })).toBe(
+      "family"
+    );
+  });
+
   it("maps non-tab sections to their visible tab", () => {
     expect(activeTabForWebappSection("admin")).toBe("settings");
     expect(activeTabForWebappSection("notifications")).toBe("settings");
     expect(activeTabForWebappSection("payment-history")).toBe("settings");
     expect(activeTabForWebappSection("install")).toBe("home");
     expect(activeTabForWebappSection("trial")).toBe("home");
+    expect(activeTabForWebappSection("family")).toBe("devices");
     expect(activeTabForWebappSection("partner")).toBe("partner");
     expect(
       activeTabForWebappSection("partner", {

@@ -165,7 +165,7 @@ def _created_levels(created):
 class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         # Shared premium traffic has tests of its own on PostgreSQL.
-        sharing = patch("db.dal.family_dal.premium_sharing_owners", AsyncMock(return_value=set()))
+        sharing = patch("db.dal.family_dal.premium_sharing_people", AsyncMock(return_value=set()))
         sharing.start()
         self.addCleanup(sharing.stop)
 
@@ -197,7 +197,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
             }
         )
         worker._panel_next_traffic_reset_at = MagicMock(return_value=None)
-        worker._sync_hwid_device_limit = AsyncMock()
+        worker._sync_hwid_device_limit = AsyncMock(return_value=None)
         worker._maybe_warn_or_throttle = AsyncMock()
         worker._sync_premium_squad_limit = AsyncMock()
         worker._finish_premium_panel_batch = AsyncMock()
@@ -615,7 +615,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
             }
         )
         worker._maybe_send_regular_reset_notice = AsyncMock()
-        worker._sync_hwid_device_limit = AsyncMock()
+        worker._sync_hwid_device_limit = AsyncMock(return_value=None)
         worker._sync_premium_squad_limit = AsyncMock()
         worker._finish_premium_panel_batch = AsyncMock()
         worker._user_lang = AsyncMock(return_value="ru")

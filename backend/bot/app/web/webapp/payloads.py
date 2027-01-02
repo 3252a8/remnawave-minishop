@@ -169,6 +169,7 @@ class WebAppPaymentCreatePayload(BaseModel):
     quote_token: Annotated[str, StringConstraints(max_length=4096)] | None = None
     gift: bool = False
     gift_recipient_email: EmailStr | None = None
+    gift_show_sender: bool = Field(default=False, strict=True)
     payer_email: EmailStr | None = None
     payer_phone: PayerPhoneString | None = None
     months: Any = None

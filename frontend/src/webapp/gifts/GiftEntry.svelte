@@ -4,6 +4,7 @@
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
   import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
+  import { openArrival } from "$lib/webapp/arrival.svelte";
   import { giftState, type GiftView } from "$lib/webapp/gifts.svelte.js";
   import type { Translate } from "$lib/webapp/types.js";
   import GiftCard from "./GiftCard.svelte";
@@ -48,12 +49,8 @@
       {:else}{#each gifts as gift (gift.gift_id)}<GiftCard {gift} {t} oncopy={copy} />{/each}{/if}
       {#if copied}<p role="status">{t("wa_link_copied")}</p>{/if}
     </div>
-    {#if giftState.token}<button
-        class="my-gifts"
-        onclick={() => {
-          giftState.incoming = true;
-          giftState.open = true;
-        }}>{t("wa_gift_pending_link")}</button
+    {#if giftState.token}<button class="my-gifts" onclick={() => openArrival("gift")}
+        >{t("wa_gift_pending_link")}</button
       >{/if}
   </Card>
 {/if}

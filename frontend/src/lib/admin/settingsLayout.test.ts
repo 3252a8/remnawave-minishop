@@ -49,7 +49,7 @@ describe("the places of the settings", () => {
     const cards = (screen: "general" | "connection") =>
       settingsBlocks(placeSettings(shown), screen).map(({ group }) => group);
     expect(cards("general")).toEqual(["shop", "cabinet", "maintenance"]);
-    expect(cards("connection")).toEqual(["limits", "squads", "grace", "guides"]);
+    expect(cards("connection")).toEqual(["limits", "squads", "grace", "guides", "sharing"]);
   });
 
   it("keeps which sign-in methods stay wide next to the compact look", () => {

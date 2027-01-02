@@ -239,6 +239,36 @@ def test_one_persons_failure_does_not_stop_the_others() -> None:
     check(scenario)
 
 
+def test_a_refused_closure_does_not_stop_the_others() -> None:
+    async def scenario(shop: FamilyShop) -> None:
+        await shop.subscribe(OWNER, "plus", 40)
+        mom, friend, father = [
+            (await shop.join(await shop.invite(name, 2), user_id)).id
+            for name, user_id in (("Mom", MOM), ("Friend", FRIEND), ("Father", FATHER))
+        ]
+        # Room for two devices next to the owner's own: only the first person stays.
+        await shop.move(OWNER, "basic")
+        await shop.edit(OWNER, hwid_device_limit=3, hwid_device_limit_is_override=True)
+        await shop.tick()
+        await shop.end_of_excess()
+        longer = datetime.now(UTC) + timedelta(days=70)
+        await shop.edit(OWNER, end_date=longer)
+        shop.panel.broken.add(str((await shop.need(FRIEND)).panel_user_uuid))
+        await shop.tick()
+        assert await shop.active(FATHER) is None
+        assert (await shop.need(MOM)).end_date == longer
+        assert (await shop.member(friend)).status == "active"
+
+        shop.panel.broken.clear()
+        await shop.tick()
+        for membership in (friend, father):
+            assert (await shop.member(membership)).close_reason == "no_room"
+        assert await shop.active(FRIEND) is None
+        assert (await shop.member(mom)).choose_until is None
+
+    check(scenario)
+
+
 def test_premium_servers_leave_together_with_the_permission() -> None:
     async def scenario(shop: FamilyShop) -> None:
         membership = await _family(shop, premium=True)

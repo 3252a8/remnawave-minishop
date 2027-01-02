@@ -267,7 +267,7 @@
       {/snippet}
       {#snippet actions()}
         <AdminButton onclick={onOpenGraph}
-          ><UsersRound size={15} />{at("relationships_open", {}, "Referral graph")}</AdminButton
+          ><UsersRound size={15} />{at("relationships_open", {}, "Connections graph")}</AdminButton
         >
       {/snippet}
     </AdminListToolbar>

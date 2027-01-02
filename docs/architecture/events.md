@@ -157,7 +157,7 @@
 
 Источники события: `backend/bot/services/family_access.py`
 
-Реакции Core: нет
+Реакции Core: `FamilyNotifications.on_access_ended`
 
 | Поле | Тип | Значение по умолчанию |
 | --- | --- | --- |
@@ -172,7 +172,7 @@
 
 Источники события: `backend/bot/services/family_access.py`
 
-Реакции Core: нет
+Реакции Core: `FamilyNotifications.on_choice_required`
 
 | Поле | Тип | Значение по умолчанию |
 | --- | --- | --- |
@@ -185,7 +185,7 @@
 
 Источники события: `backend/bot/services/family_access.py`
 
-Реакции Core: нет
+Реакции Core: `FamilyNotifications.on_member_joined`
 
 | Поле | Тип | Значение по умолчанию |
 | --- | --- | --- |

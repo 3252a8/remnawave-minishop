@@ -1,8 +1,8 @@
 import { withRoutePrefix } from "$lib/webapp/routes";
 
-export type RelationshipFilter = "all" | "referral" | "partner";
+export type RelationshipFilter = "all" | "referral" | "partner" | "family";
 export function normalizeRelationshipFilter(value: unknown): RelationshipFilter {
-  return value === "referral" || value === "partner" ? value : "all";
+  return value === "referral" || value === "partner" || value === "family" ? value : "all";
 }
 
 export function updateUserRelationshipsRoute(

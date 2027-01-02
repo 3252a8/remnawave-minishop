@@ -13,6 +13,7 @@ type AdminTranslate = (key: string, vars?: Record<string, unknown>, fallback?: s
 
 const ADMIN_ERROR_KEYS: Record<string, string> = {
   shared_access: "error_shared_access",
+  shared_access_traffic: "error_shared_access_traffic",
   help_changed: "help_layout_changed",
   help_text_required: "help_text_required",
   help_link_invalid: "help_link_url_invalid",

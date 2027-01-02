@@ -142,11 +142,11 @@ from .family import (
     family_close_route,
     family_invitation_route,
     family_invite_route,
-    family_keep_route,
     family_leave_route,
     family_member_route,
     family_route,
 )
+from .family_avatar import family_avatar_route
 from .gifts import gift_claim_route, gift_options_route, gift_preview_route, gifts_route
 from .guides import (
     public_subscription_guides_route,
@@ -283,6 +283,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
         r"/partner/{subsection:links|balance|clients|commissions|withdrawals}", index_route
     )
     app.router.add_get("/devices", index_route)
+    app.router.add_get("/family", index_route)
     app.router.add_get("/settings", index_route)
     app.router.add_get("/unsubscribe", index_route)
     app.router.add_get("/settings/notifications", index_route)
@@ -525,10 +526,10 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_post("/api/tariffs/change-payment", tariff_change_payment_route)
     app.router.add_post("/api/payments", create_payment_route)
     app.router.add_get("/api/family", family_route)
+    app.router.add_get("/api/family/avatar", family_avatar_route)
     app.router.add_post("/api/family/invite", family_invite_route)
     app.router.add_post("/api/family/member", family_member_route)
     app.router.add_post("/api/family/close", family_close_route)
-    app.router.add_post("/api/family/keep", family_keep_route)
     app.router.add_post("/api/family/leave", family_leave_route)
     app.router.add_post("/api/family/invitation", family_invitation_route)
     app.router.add_post("/api/family/accept", family_accept_route)

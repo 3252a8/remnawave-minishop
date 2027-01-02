@@ -10,8 +10,7 @@
   import "../../changesPopover.css";
 
   // What the server found wrong in the settings: each line leads to where it is put right.
-  let { alerts, onjump }: { alerts: readonly HealthAlert[]; onjump: (key: string) => void } =
-    $props();
+  let { alerts }: { alerts: readonly HealthAlert[] } = $props();
 
   const page = getSettingsPage();
   const health = getHealthStore();
@@ -49,8 +48,7 @@
                   type="button"
                   onclick={() => {
                     open = false;
-                    if (target.setting) onjump(target.setting);
-                    else page.openPath(target.path);
+                    page.go(target);
                   }}>{problemText(alert, at)}</button
                 >
               {:else}<p>{problemText(alert, at)}</p>{/if}

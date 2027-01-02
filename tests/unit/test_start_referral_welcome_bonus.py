@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Any
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, patch
+
+from aiogram.filters import CommandObject, CommandStart
 
 from bot.handlers.user.start import start_command_handler
 from bot.services.registration_invite_gate import RegistrationInviteCheck, RegistrationInviteStatus
@@ -564,6 +567,74 @@ class StartReferralWelcomeBonusTests(IsolatedAsyncioTestCase):
         self.assertIsNone(emit.await_args.kwargs["start_param"])
         self.assertEqual(self.capture.await_args.kwargs["code"], "")
         state.update_data.assert_awaited_once_with(pending_gift_token=token)
+
+    async def _start_with_argument(self, argument: str) -> tuple[AsyncMock, AsyncMock]:
+        from bot.handlers.user import family, start_flow
+        from db.models import User
+
+        message = self._message()
+        message.text = f"/start {argument}"
+        message.chat.type = "private"
+        matches: dict[str, Any] = {}
+        for handler in start_flow.router.message.handlers:
+            for item in handler.filters or []:
+                command = item.callback
+                if isinstance(command, CommandStart) and command.magic is not None:
+                    matches |= command.magic.resolve(CommandObject(args=argument)) or {}
+        user = User(user_id=20, telegram_id=42, is_banned=False, language_code="en")
+        with (
+            patch(
+                "bot.handlers.user.start_flow.user_dal.get_user_by_telegram_id",
+                AsyncMock(return_value=user),
+            ),
+            patch("bot.handlers.user.start_flow.user_dal.update_user", AsyncMock()),
+            patch(
+                "bot.handlers.user.start_flow.ensure_required_channel_subscription",
+                AsyncMock(return_value=True),
+            ),
+            patch("bot.handlers.user.start_flow.emit_bot_started", AsyncMock()),
+            patch("bot.handlers.user.start_flow.send_main_menu", AsyncMock()) as menu,
+            patch.object(family, "show_family_invitation", AsyncMock()) as invitation,
+        ):
+            await start_command_handler(
+                message,
+                AsyncMock(),
+                self._settings(),
+                {"current_language": "en"},
+                AsyncMock(),
+                AsyncMock(),
+                AsyncMock(),
+                **matches,
+            )
+        return invitation, menu
+
+    async def test_only_a_whole_token_is_an_invitation_to_shared_access(self) -> None:
+        token = "R" * 43
+        for argument in ("family", "family_sale", f"family_{token}x"):
+            with self.subTest(argument=argument):
+                invitation, menu = await self._start_with_argument(argument)
+                invitation.assert_not_awaited()
+                menu.assert_awaited_once()
+                # A code of the shop counts as before, however long it is.
+                self.assertEqual(self.capture.await_args.kwargs["code"], argument)
+        invitation, menu = await self._start_with_argument(f"family_{token}")
+        self.assertEqual(invitation.await_args_list[0].kwargs["token"], token)
+        menu.assert_not_awaited()
+        self.assertEqual(self.capture.await_args.kwargs["code"], "")
+
+    async def test_the_link_to_shared_access_opens_the_section(self) -> None:
+        for argument in ("page_family", "page_Family"):
+            with (
+                self.subTest(argument=argument),
+                patch(
+                    "bot.handlers.user.start_flow.open_start_page", AsyncMock(return_value=True)
+                ) as opened,
+            ):
+                invitation, menu = await self._start_with_argument(argument)
+                self.assertEqual(opened.await_args_list[0].args[0], "family")
+                invitation.assert_not_awaited()
+                menu.assert_not_awaited()
+                self.assertEqual(self.capture.await_args.kwargs["code"], "")
 
     async def test_gift_start_rejects_bad_token_and_group_without_registering(self):
         for chat_type, argument in (("private", "gift_bad"), ("group", "gift_" + "R" * 43)):

@@ -20,8 +20,7 @@
   import { lazyScreen, whenIdle, type LazyScreen } from "../lib/webapp/lazyScreen.svelte.js";
   import { createScreenHold } from "../lib/webapp/screenHold.svelte.js";
   import { shownMenuButtons } from "../lib/webapp/menuButtons.js";
-  import { installTargetSearch } from "$lib/webapp/installTargets.js";
-  import { miniAppPathFromStartParam } from "$lib/webapp/miniAppStartRoute.js";
+  import { menuButtonOpener } from "../lib/webapp/menuButtonOpener.js";
   import { withRoutePrefix } from "../lib/webapp/routes.js";
   import { resolveProgramEntryPlacement } from "../lib/webapp/programEntryPolicy.js";
   import { authProviderName, buildExternalOAuthStartUrl } from "$lib/webapp/authHelpers";
@@ -59,7 +58,6 @@
     CopyTextAction,
     DevicesData,
     LanguageOption,
-    MenuButtonView,
     OpenLinkAction,
     PaymentMethodView,
     ReferralBonusDetail,
@@ -117,6 +115,7 @@
     goNotifications: VoidAction;
     goPaymentHistory: VoidAction;
     goSecurity: VoidAction;
+    goFamily: VoidAction;
     goTrial: VoidAction;
     goStatus: (parent?: "home" | "settings") => void;
     goSupport: VoidAction;
@@ -259,6 +258,7 @@
     goNotifications,
     goPaymentHistory,
     goSecurity,
+    goFamily,
     goTrial,
     goStatus,
     goSupport,
@@ -367,6 +367,7 @@
   const inviteScreen = lazyScreen(() => import("./screens/InviteScreen.svelte"));
   const partnerScreen = lazyScreen(() => import("./screens/partner/PartnerScreen.svelte"));
   const devicesScreen = lazyScreen(() => import("./screens/DevicesScreen.svelte"));
+  const familyScreen = lazyScreen(() => import("./screens/FamilyScreen.svelte"));
   const supportScreen = lazyScreen(() => import("./screens/SupportScreen.svelte"));
   const supportTicketScreen = lazyScreen(() => import("./screens/SupportTicketScreen.svelte"));
   const surveyScreen = lazyScreen(() => import("./screens/SurveyScreen.svelte"));
@@ -393,6 +394,7 @@
     "payment-history": paymentHistoryScreen,
     security: securityScreen,
     surveys: surveyScreen,
+    family: familyScreen,
   };
   // An opened ticket is a view of its own because it has its own chunk; a theme that
   // shows the conversation as a block keeps the list and draws the ticket in it.
@@ -430,6 +432,7 @@
     if (view === "support-ticket") supportScreen.load();
     else if (view === "support" && supportHelpAvailable) void supportHelpStore.load();
     else if (view === "settings") securityScreen.load();
+    else if (view === "devices") familyScreen.load();
   });
   $effect(() => {
     const next = lazyViews[view];
@@ -518,68 +521,26 @@
     status: loginMethodStatus,
   });
 
-  function openMenuButton(button: MenuButtonView): void {
-    if (button.kind === "page") {
-      openExternalLink(withRoutePrefix(String(button.target || ""), routePrefix));
-      return;
-    }
-    if (button.kind !== "webapp") {
-      openExternalLink(String(button.target || ""));
-      return;
-    }
-    switch (button.target) {
-      case "plans":
-        openPaymentModal();
-        break;
-      case "install":
-        goInstall();
-        window.history.replaceState(
-          null,
-          "",
-          `${window.location.pathname}${installTargetSearch(window.location.search, { platform: String(button.platform || ""), app: String(button.app || "") })}${window.location.hash}`
-        );
-        window.dispatchEvent(new PopStateEvent("popstate"));
-        break;
-      case "trial":
-        goTrial();
-        break;
-      case "invite":
-        goInvite();
-        break;
-      case "partner":
-        goPartner();
-        break;
-      case "devices":
-        goDevices();
-        break;
-      case "support":
-        visitSupport();
-        break;
-      case "settings":
-        goSettings();
-        break;
-      case "security":
-        goSecurity();
-        break;
-      case "notifications":
-        goNotifications();
-        break;
-      case "payment-history":
-        goPaymentHistory();
-        break;
-      case "status":
-        goStatus("settings");
-        break;
-      default: {
-        const path = miniAppPathFromStartParam(`page_${button.target}`);
-        if (!path) return goHome();
-        const url = new URL(window.location.href);
-        url.pathname = withRoutePrefix(path, routePrefix);
-        window.history.pushState(null, "", url);
-        window.dispatchEvent(new PopStateEvent("popstate"));
-      }
-    }
-  }
+  const openMenuButton = menuButtonOpener(() => ({
+    routePrefix,
+    openExternalLink,
+    openPlans: openPaymentModal,
+    goHome,
+    goInstall,
+    sections: {
+      trial: goTrial,
+      invite: goInvite,
+      partner: goPartner,
+      devices: goDevices,
+      family: goFamily,
+      support: visitSupport,
+      settings: goSettings,
+      security: goSecurity,
+      notifications: goNotifications,
+      "payment-history": goPaymentHistory,
+      status: () => goStatus("settings"),
+    },
+  }));
   /** How far the theme puts the blocks of the screen shown now from its sides. */
   const sidePad = $derived.by(() => {
     if (shownScreen === "home") return homeLayout?.spacing.pad;
@@ -693,6 +654,7 @@
           {openPremiumTopupModal}
           {openTariffChangeModal}
           {goSecurity}
+          {goFamily}
           goStatus={() => goStatus("home")}
           {openExternalLink}
           {serverStatusShowOnHome}
@@ -793,6 +755,20 @@
         openDeviceRenameDialog={devicesStore.openDeviceRenameDialog}
         {openDeviceTopupModal}
         {openPaymentModal}
+        {goFamily}
+        {t}
+      />
+    {:else if shownView === "family" && familyScreen.component}
+      {const Screen = $derived(familyScreen.component)}
+      <Screen
+        {canChangeTariff}
+        {devicesEnabled}
+        {goDevices}
+        {goHome}
+        openInstall={openInstallOrConnect}
+        openPayment={openPaymentModal}
+        openTariffChange={openTariffChangeModal}
+        language={currentLang}
         {t}
       />
     {:else if shownView === "support-ticket" && supportTicketScreen.component}

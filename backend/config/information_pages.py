@@ -19,6 +19,7 @@ _RESERVED_ROOT_SEGMENTS = frozenset(
         "auth",
         "checkout",
         "devices",
+        "family",
         "favicon.ico",
         "fonts",
         "health",

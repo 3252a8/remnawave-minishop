@@ -132,3 +132,18 @@ async def enforce_action_limit(
         ),
         window_seconds=settings.WEBAPP_RATE_LIMIT_TTL_SECONDS,
     )
+
+
+async def enforce_visitor_limit(request: web.Request, *, action: str) -> web.Response | None:
+    """The same for a person who has not signed in yet."""
+    settings = get_settings(request)
+    return await check_request_limits(
+        request,
+        (
+            (
+                f"action:{action}:visitor:{client_ip(request)}",
+                settings.WEBAPP_RATE_LIMIT_MAX_REQUESTS,
+            ),
+        ),
+        window_seconds=settings.WEBAPP_RATE_LIMIT_TTL_SECONDS,
+    )

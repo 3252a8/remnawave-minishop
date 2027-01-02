@@ -58,6 +58,20 @@ describe("tariffDraft", () => {
     expect(draftFromTariff({ access_code: accessCode }).accessCode).toBe(accessCode);
   });
 
+  it("keeps places for other people on a term, with or without a traffic limit", () => {
+    const places = { family_members: 2, family_member_devices: 3 };
+    const draft = draftFromTariff({ key: "standard", monthly_gb: 100, ...places });
+    expect(tariffFromDraft(draft)).toMatchObject({ monthly_gb: 100, ...places });
+    // Without places nobody new comes, and those invited earlier keep their limit.
+    const closed = tariffFromDraft({ ...draft, family_members: "" });
+    expect(closed).toMatchObject({ family_member_devices: 3 });
+    expect(closed).not.toHaveProperty("family_members");
+    const packages = tariffFromDraft({ ...draft, billing_model: "traffic" });
+    expect(packages).not.toHaveProperty("family_members");
+    expect(packages).not.toHaveProperty("family_member_devices");
+    expect(emptyTariffDraft()).toMatchObject({ family_members: "", family_member_devices: "" });
+  });
+
   it("normalizes currency aliases and clones catalog defaults", () => {
     expect(normalizeCurrencyKey(" RUR ")).toBe("rub");
     expect(normalizeCurrencyKey("XTR")).toBe("stars");

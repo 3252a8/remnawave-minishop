@@ -1,6 +1,7 @@
 import type { components } from "$lib/api/openapi.generated.js";
 import type { ApiClient } from "$lib/webapp/publicApi.js";
 import { unwrap } from "$lib/webapp/publicApi.js";
+import { cameByLink, dropArrivalLink, isArrivalToken, linkedArrivalToken } from "./arrivalLinks.js";
 import { FAMILY_STORAGE_KEY } from "./session.js";
 import { unitPluralBucket } from "./plurals.js";
 import type { SharedAccessState, Translate } from "./types.js";
@@ -9,27 +10,27 @@ import type { SharedAccessState, Translate } from "./types.js";
 type Schemas = components["schemas"];
 export type FamilyMember = Schemas["FamilyMemberView"];
 export type FamilyPlan = Schemas["FamilyPlanView"];
+export type FamilyOffer = Schemas["FamilyOfferView"];
+export type FamilyExcess = Schemas["FamilyExcessView"];
 export type FamilyAccess = Schemas["FamilyAccessView"];
 export type FamilyInvitation = Schemas["FamilyInvitationView"];
 
-/** The window of this feature; empty while it is closed. */
-export type FamilyView =
-  "" | "list" | "invite" | "link" | "member" | "close" | "choose" | "access" | "leave" | "incoming";
-
-const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** The window over a screen; empty while it is closed. The people themselves are on /family. */
+export type FamilyView = "" | "invite" | "link" | "member" | "close" | "leave";
 
 /** A link survives signing in, so a new person returns to the invitation. */
 function readToken(): { token: string; entryIntent: boolean } {
   if (typeof window === "undefined") return { token: "", entryIntent: false };
-  const fromLink = new URLSearchParams(window.location.search).get("family") || "";
-  const entryIntent = TOKEN.test(fromLink);
+  const linked = linkedArrivalToken("family");
+  let token = linked;
   try {
-    if (entryIntent) localStorage.setItem(FAMILY_STORAGE_KEY, fromLink);
+    if (linked) localStorage.setItem(FAMILY_STORAGE_KEY, linked);
     const saved = localStorage.getItem(FAMILY_STORAGE_KEY) || "";
-    return { token: TOKEN.test(saved) ? saved : "", entryIntent };
+    token = isArrivalToken(saved) ? saved : "";
   } catch {
-    return { token: entryIntent ? fromLink : "", entryIntent };
+    /* Storage may be unavailable in private browsing. */
   }
+  return { token, entryIntent: cameByLink("family", token, Boolean(linked)) };
 }
 
 const initial = readToken();
@@ -38,13 +39,19 @@ export const familyState = $state({
   token: initial.token,
   entryIntent: initial.entryIntent,
   view: "" as FamilyView,
-  /** Visits of the devices screen: each one reads the people again. */
+  /** Visits of the screens that show people: each one reads them again. */
   visits: 0,
   loaded: false,
   loading: false,
   loadFailed: false,
   enabled: false,
+  /** The owner's subscription works. Without a plan then: the catalog does not know its tariff. */
+  active: false,
   plan: null as FamilyPlan | null,
+  /** A tariff with more places than now. */
+  offer: null as FamilyOffer | null,
+  /** What does not fit after a move to a smaller tariff. */
+  excess: null as FamilyExcess | null,
   members: [] as FamilyMember[],
   access: null as FamilyAccess | null,
   /** Whose subscription this customer uses, as the profile says it. */
@@ -62,10 +69,7 @@ export function forgetFamilyToken(): void {
   } catch {
     /* Storage may be unavailable in private browsing. */
   }
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has("family")) return;
-  url.searchParams.delete("family");
-  window.history.replaceState(window.history.state, "", url);
+  dropArrivalLink("family");
 }
 
 let request = 0;
@@ -80,7 +84,10 @@ export function resetFamily(): void {
     loading: false,
     loadFailed: false,
     enabled: false,
+    active: false,
     plan: null,
+    offer: null,
+    excess: null,
     members: [],
     access: null,
     shared: null,
@@ -96,7 +103,10 @@ export async function loadFamily(api: ApiClient["api"]): Promise<void> {
     const data = unwrap(await api("/family"));
     if (current !== request) return;
     familyState.enabled = Boolean(data.enabled);
+    familyState.active = Boolean(data.active);
     familyState.plan = (data.plan as FamilyPlan | null | undefined) ?? null;
+    familyState.offer = (data.offer as FamilyOffer | null | undefined) ?? null;
+    familyState.excess = (data.excess as FamilyExcess | null | undefined) ?? null;
     // A plugin or a proxy may answer for the shop with less than the contract says.
     familyState.members = data.members ?? [];
     familyState.access = (data.access as FamilyAccess | null | undefined) ?? null;
@@ -109,9 +119,10 @@ export async function loadFamily(api: ApiClient["api"]): Promise<void> {
   }
 }
 
-/** Something to open: a tariff with places, people already invited, or a bigger tariff. */
+/** Something to open: a tariff with places, people already invited, or a tariff to move to. */
 export function familyAvailable(state: typeof familyState = familyState): boolean {
-  return state.members.length > 0 || (state.enabled && state.plan !== null);
+  const { enabled, plan, offer, members } = state;
+  return members.length > 0 || Boolean(enabled && plan && (plan.seats || offer));
 }
 
 export function startInvitation(device: { token: string; name: string } | null = null): void {
@@ -127,6 +138,7 @@ const KNOWN_ERRORS = new Set([
   "family_already_member",
   "family_own_subscription",
   "family_owner_inactive",
+  "family_owner_no_room",
   "family_full",
   "family_devices_unavailable",
   "family_not_in_plan",
@@ -137,6 +149,7 @@ const KNOWN_ERRORS = new Set([
   "family_already_open",
   "family_already_accepted",
   "family_panel_unavailable",
+  "access_denied",
 ]);
 
 export function familyErrorKey(value: unknown): string {
@@ -145,31 +158,74 @@ export function familyErrorKey(value: unknown): string {
 }
 
 /** A device that is connected now moves to the person with the invitation: its place is free. */
-export function planForDevice(plan: FamilyPlan, device: unknown): FamilyPlan {
-  return device && plan.occupied && plan.occupied > 1
-    ? { ...plan, occupied: plan.occupied - 1, devices_left: plan.devices_left + 1 }
-    : plan;
+export function planForDevice(
+  plan: FamilyPlan,
+  members: readonly FamilyMember[],
+  device: unknown
+): FamilyPlan {
+  if (!device || !plan.occupied || plan.occupied < 2) return plan;
+  const occupied = plan.occupied - 1;
+  // Counted anew: `devices_left` is 0 also when more is connected than the owner has left.
+  const left = plan.capacity ? plan.capacity - given(members) - occupied : plan.devices_left;
+  return { ...plan, occupied, devices_left: Math.max(0, left) };
 }
+
+const given = (shares: readonly { devices: number }[]) =>
+  shares.reduce((sum, share) => sum + share.devices, 0);
 
 /** The devices screen offers to give a connected device while there is a place for a person. */
 export function canGiveDevice(state: typeof familyState = familyState): boolean {
-  const { plan, members } = state;
+  const { enabled, plan, excess, members } = state;
   return Boolean(
-    state.enabled &&
+    enabled &&
     plan &&
+    !excess &&
     members.length < plan.seats &&
-    planForDevice(plan, true).devices_left > 0
+    planForDevice(plan, members, true).devices_left > 0
   );
 }
 
 /** Most devices this person can have: what is free now plus what they already hold. */
 export function maxDevicesFor(plan: FamilyPlan, member: FamilyMember | null): number {
-  // Without a limit there is nothing to divide: one link has a ceiling of its own.
+  // Without a limit there is nothing to divide: only the ceiling of a typed number is left.
   return plan.capacity ? plan.devices_left + (member?.devices ?? 0) : plan.devices_left;
 }
 
+/** Why nobody can be invited now; empty when somebody can. */
+export function inviteStop(
+  state: typeof familyState = familyState
+): "" | "disabled" | "excess" | "places" | "answer" | "devices" | "last" {
+  const { enabled, plan, excess, members } = state;
+  if (!enabled || !plan) return "disabled";
+  if (excess) return "excess";
+  if (members.length >= plan.seats) return "places";
+  if (plan.devices_left > 0) return "";
+  // One device always stays with the owner, so there is nothing to disconnect either.
+  if (plan.capacity - given(members) <= 1) return "last";
+  // A silent panel and a full limit look the same by the number alone.
+  return plan.occupied === null || plan.occupied === undefined ? "answer" : "devices";
+}
+
+/** «2 devices», and «without a device limit» for 0. */
 export function familyDevices(t: Translate, language: string, count: number): string {
+  if (!count) return t("wa_family_devices_unlimited");
   return t(`wa_family_devices_count_${unitPluralBucket(count, language)}`, { count });
+}
+
+/** «Connected: 2 devices» where there is no limit to compare with. */
+export function connectedDevices(t: Translate, language: string, count: number): string {
+  if (!count) return t("wa_family_connected_none");
+  return t("wa_family_connected", { devices: familyDevices(t, language, count) });
+}
+
+/** «2 places for other people». */
+export function familyPlaces(t: Translate, language: string, count: number): string {
+  return t(`wa_family_places_count_${unitPluralBucket(count, language)}`, { count });
+}
+
+/** The same words at the start of a line. */
+export function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export type FamilyShare = { id: number; name: string; devices: number };
@@ -181,5 +237,5 @@ export function familyShares(members: readonly FamilyMember[]): FamilyShare[] {
 
 export function ownDevices(plan: FamilyPlan, shares: readonly FamilyShare[]): number {
   // After a smaller plan more may be given than there is; the owner always keeps one.
-  return Math.max(1, plan.capacity - shares.reduce((sum, share) => sum + share.devices, 0));
+  return Math.max(1, plan.capacity - given(shares));
 }

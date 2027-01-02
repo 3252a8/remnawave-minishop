@@ -2,8 +2,8 @@
   import { onMount, untrack } from "svelte";
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
-  import { ArrowRight, Users } from "$components/ui/icons.js";
-  import { familyAvailable, familyState } from "$lib/webapp/family.svelte";
+  import { ArrowRight, TriangleAlert, Users } from "$components/ui/icons.js";
+  import { familyAvailable, familyDevices, familyState } from "$lib/webapp/family.svelte";
   import type { DeviceView, Translate } from "$lib/webapp/types.js";
   import FamilyFace from "./FamilyFace.svelte";
 
@@ -12,10 +12,15 @@
   let {
     devices,
     ondisconnect,
+    onopen,
+    language,
     t,
   }: {
     devices: readonly DeviceView[];
+    language: string;
     ondisconnect: (device: DeviceView) => void;
+    /** The screen of sharing. */
+    onopen: () => void;
     t: Translate;
   } = $props();
 
@@ -31,7 +36,40 @@
     known = count;
   });
 
-  const names = $derived(familyState.members.map((member) => member.name).join(", "));
+  // After a smaller tariff the shop closes access of the extra people by itself on that day.
+  const excess = $derived(familyState.plan ? familyState.excess : null);
+  const line = $derived.by(() => {
+    const { members, plan } = familyState;
+    if (excess)
+      return excess.until
+        ? t(excess.people ? "wa_family_entry_excess" : "wa_family_entry_excess_devices", {
+            date: new Intl.DateTimeFormat(language || undefined, {
+              day: "numeric",
+              month: "long",
+            }).format(new Date(excess.until)),
+          })
+        : t("wa_family_excess_wait");
+    if (!members.length)
+      return t(
+        plan && !plan.seats
+          ? "wa_family_entry_offer"
+          : plan?.capacity
+            ? "wa_family_entry_hint"
+            : "wa_family_entry_hint_unlimited"
+      );
+    const names = members.map((member) => member.name).join(", ");
+    // Without a limit nothing is taken from the owner: only who uses it is told.
+    if (!plan?.capacity) return names;
+    // The devices given to others are missing from the limit above: here is where they are.
+    return t("wa_family_entry_given", {
+      devices: familyDevices(
+        t,
+        language,
+        members.reduce((sum, member) => sum + member.devices, 0)
+      ),
+      names,
+    });
+  });
   const left = $derived(
     familyState.members.flatMap((member, order) => {
       const device = devices.find((item) => item.token && item.token === member.old_device?.token);
@@ -61,14 +99,16 @@
 {#if familyAvailable()}
   <button
     type="button"
-    class="family-entry"
+    class={["family-entry", { "has-excess": excess, "has-people": familyState.members.length }]}
     data-part="devices.family"
-    onclick={() => (familyState.view = "list")}
+    onclick={onopen}
   >
-    <span class="family-entry-icon"><Users size={20} aria-hidden="true" /></span>
+    <span class="family-entry-icon" aria-hidden="true">
+      {#if excess}<TriangleAlert size={20} />{:else}<Users size={20} />{/if}
+    </span>
     <span class="family-entry-copy">
-      <strong>{t("wa_family_title")}</strong>
-      <small>{names || t("wa_family_entry_hint")}</small>
+      <strong>{t(excess ? "wa_family_excess_title" : "wa_family_title")}</strong>
+      <small>{line}</small>
     </span>
     <ArrowRight size={17} aria-hidden="true" />
   </button>
@@ -79,7 +119,7 @@
         <span>
           <strong>{t("wa_family_joined", { name: member.name })}</strong>
           <small
-            >{t("wa_family_old_device", {
+            >{t(familyState.plan?.capacity ? "wa_family_old_device" : "wa_family_old_device_free", {
               device: device.display_name || member.old_device?.name || "",
             })}</small
           >
@@ -125,6 +165,13 @@
     background: color-mix(in srgb, var(--accent) 14%, transparent);
     color: var(--accent);
   }
+  .has-excess {
+    border-color: color-mix(in srgb, var(--warning) 55%, transparent);
+  }
+  .has-excess .family-entry-icon {
+    background: color-mix(in srgb, var(--warning) 14%, transparent);
+    color: var(--warning);
+  }
   :global(.card.family-left) strong {
     overflow-wrap: anywhere;
   }
@@ -140,7 +187,8 @@
     font-size: 13px;
     line-height: 1.4;
   }
-  .family-entry small {
+  /* Names may be many; an explanation is read whole. */
+  .has-people:not(.has-excess) small {
     text-overflow: ellipsis;
     white-space: nowrap;
   }

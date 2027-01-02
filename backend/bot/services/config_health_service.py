@@ -78,6 +78,7 @@ ALL_MESSAGE_KEYS = (
     "mini_app_url_not_https",
     "redis_not_configured",
     "smtp_incomplete",
+    "family_access_no_places",
     "proxy_not_trusted",
     "bot_token_invalid",
     "telegram_api_error",
@@ -361,6 +362,26 @@ def settings_alerts(settings: Any) -> list[ConfigAlert]:
     return alerts
 
 
+def family_access_alerts(settings: Any) -> list[ConfigAlert]:
+    """Sharing is on, but the number of people is set in a tariff and no tariff has it."""
+    if not settings.FAMILY_ACCESS_ENABLED:
+        return []
+    try:
+        catalog = settings.tariffs_config
+    except (OSError, ValueError):
+        # The unreadable file has an alert of its own.
+        return []
+    if catalog is not None and any(tariff.family_members for tariff in catalog.enabled_tariffs):
+        return []
+    return [
+        ConfigAlert(
+            id="family_access_no_places",
+            severity=SEVERITY_WARNING,
+            sections=(SECTION_SETTINGS, SECTION_TARIFFS),
+        )
+    ]
+
+
 def proxy_alerts(request: Any, settings: Any) -> list[ConfigAlert]:
     """Warn when the admin request itself came through an untrusted proxy.
 
@@ -611,6 +632,7 @@ def local_alerts(request: Any, settings: Any, app: Any) -> list[ConfigAlert]:
         lambda: config_file_alerts(settings),
         lambda: payment_provider_alerts(settings, app),
         lambda: settings_alerts(settings),
+        lambda: family_access_alerts(settings),
         lambda: proxy_alerts(request, settings),
     ):
         try:

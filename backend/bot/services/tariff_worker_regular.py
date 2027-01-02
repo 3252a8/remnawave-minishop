@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.performance import performance_phase
 from bot.middlewares.i18n import JsonI18n
+from bot.services.family_traffic_pool import TrafficPool, current_pool, settle_shared_topup
 from bot.services.message_audit import (
     log_user_message_delivery as log_user_message_delivery,
 )
@@ -24,6 +25,7 @@ from bot.services.regular_topup_settlement import (
     settle_regular_topup,
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.services.subscription_service_impl.hwid_limits import (
     family_devices_of,
     resolve_hwid_base_limit,
@@ -41,7 +43,7 @@ from db.advisory_locks import (
     acquire_subscription_background_sync_lock,
     commit_subscription_background_sync_batch,
 )
-from db.dal import tariff_dal, user_dal
+from db.dal import family_dal, tariff_dal, user_dal
 from db.dal.subscription_panel_identity_dal import relink_panel_subscriptions
 from db.dal.tariff_read_batch import clear_tariff_read_batch, prefetch_tariff_read_batch
 from db.models import Subscription
@@ -81,6 +83,8 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
     _premium_usage_completion_tick: dict[Any, bool]
     _premium_usage_user_limit_hint: int
     _panel_limit_patches: dict[str, PanelLimitPatchState]
+    # Customers whose regular traffic other people spend too, asked once per tick.
+    _traffic_sharing_owners: frozenset[int] = frozenset()
 
     if TYPE_CHECKING:
         REGULAR_RESET_NOTICE_LEVEL: int
@@ -183,6 +187,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         self._premium_usage_user_limit_hint = len(subs)
 
         if isinstance(session, AsyncSession):
+            self._traffic_sharing_owners = await family_dal.traffic_sharing_owners(session)
             await session.commit()
         with performance_phase("panel_user_snapshot"):
             panel_users_by_uuid = await self._prefetch_panel_users_by_uuid(subs)
@@ -233,7 +238,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
             panel_payloads = await asyncio.gather(*(_fetch_panel(s) for s in chunk))
             if isinstance(session, AsyncSession):
                 await prefetch_premium_periods(
-                    cast(PremiumPrefetchWorker, self), chunk, panel_payloads, now, tariffs
+                    cast(PremiumPrefetchWorker, self), chunk, panel_payloads, now, tariffs, session
                 )
                 await acquire_subscription_background_sync_lock(session)
                 # Reload after network I/O and each committed batch. Entitlements
@@ -317,7 +322,12 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                         previous_period_start_at=previous_regular_period_start,
                         panel_user_data=panel_data,
                     )
-                    await settle_regular_topup(
+                    settle = (
+                        settle_shared_topup
+                        if sub.user_id in self._traffic_sharing_owners
+                        else settle_regular_topup
+                    )
+                    await settle(
                         session,
                         sub,
                         tariff,
@@ -339,9 +349,13 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                         now=now,
                         fallback_strategy=effective_strategy,
                     )
-                    await self._sync_hwid_device_limit(session, sub, tariff, panel_data)
+                    pool = await self._sync_hwid_device_limit(session, sub, tariff, panel_data)
                     limit = getattr(sub, "traffic_limit_bytes", limit)
-                    if warning_period_start is not None:
+                    if pool is not None:
+                        used, limit = pool.used_bytes, pool.limit_bytes
+                    # The owner hears about the shared allowance.
+                    quiet = subscription_is_shared(sub)
+                    if warning_period_start is not None and not quiet:
                         await self._maybe_send_regular_reset_notice(
                             session,
                             sub,
@@ -352,16 +366,17 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                             previous_period_start=previous_regular_period_start,
                             traffic_strategy=effective_strategy,
                         )
-                    await self._maybe_warn_or_throttle(
-                        session,
-                        sub,
-                        tariff,
-                        used,
-                        limit,
-                        warning_period_start=warning_period_start,
-                        next_reset_at=panel_next_reset_at,
-                        traffic_strategy=effective_strategy,
-                    )
+                    if not quiet:
+                        await self._maybe_warn_or_throttle(
+                            session,
+                            sub,
+                            tariff,
+                            used,
+                            limit,
+                            warning_period_start=warning_period_start,
+                            next_reset_at=panel_next_reset_at,
+                            traffic_strategy=effective_strategy,
+                        )
 
                 await self._sync_premium_squad_limit(
                     session,
@@ -607,7 +622,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         sub: Subscription,
         tariff: _RegularTariff,
         panel_data: dict[str, Any],
-    ) -> None:
+    ) -> TrafficPool | None:
         now = datetime.now(UTC)
         desired_tier_baseline = await resolve_main_traffic_baseline(
             session,
@@ -658,6 +673,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         traffic_limit_for_panel: int | None = None
         panel_traffic_limit_int: int | None = None
         traffic_limit_changed = False
+        pool: TrafficPool | None = None
         if tariff.billing_model == "period":
             traffic_limit_for_panel = self.subscription_service._compute_main_traffic_limit_bytes(
                 tier_baseline_bytes=int(desired_tier_baseline),
@@ -680,11 +696,21 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
             except (TypeError, ValueError):
                 panel_traffic_limit_int = None
             traffic_limit_changed = panel_traffic_limit_int != traffic_limit_for_panel
+            shared = subscription_is_shared(sub)
+            if shared or sub.user_id in self._traffic_sharing_owners:
+                pool = await current_pool(session, self.subscription_service, sub, panel_data)
+                used = int(sub.traffic_used_bytes or 0)
+                if pool is not None:
+                    traffic_limit_for_panel = pool.limit_for(used)
+                    traffic_limit_changed = not pool.matches(panel_traffic_limit_int, used)
+                elif shared:
+                    # Nobody to spend from now: the limit stays until the access changes.
+                    traffic_limit_changed = False
 
         panel_uuid = str(getattr(sub, "panel_user_uuid", "") or "")
         if not hwid_limit_changed and not traffic_limit_changed:
             self._panel_limit_patches.pop(panel_uuid, None)
-            return
+            return pool
 
         patch_signature = f"hwid:{effective_limit if hwid_limit_changed else '-'}"
         patch_signature += f"|traffic:{traffic_limit_for_panel if traffic_limit_changed else '-'}"
@@ -696,7 +722,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                 f"hwidDeviceLimit={panel_limit_int} trafficLimitBytes={panel_traffic_limit_int}"
             ),
         ):
-            return
+            return pool
 
         payload = self.subscription_service._build_panel_update_payload(
             panel_user_uuid=sub.panel_user_uuid,
@@ -751,7 +777,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                 sub.subscription_id,
                 updated_panel,
             )
-            return
+            return pool
         self._warn_on_unapplied_panel_limits(
             sub,
             updated_panel,
@@ -760,6 +786,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         )
         if traffic_limit_changed:
             sub.traffic_limit_bytes = traffic_limit_for_panel
+        return pool
 
     async def _panel_limit_patch_allowed(
         self,

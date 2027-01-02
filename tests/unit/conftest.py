@@ -15,7 +15,10 @@ import pytest
 def nobody_shares() -> Iterator[None]:
     with (
         patch("db.dal.family_dal.holds_access", AsyncMock(return_value=False)),
-        patch("db.dal.family_dal.premium_sharing_owners", AsyncMock(return_value=set())),
+        patch("db.dal.family_dal.anybody_shares", AsyncMock(return_value=False)),
+        patch("db.dal.family_dal.ended_access", AsyncMock(return_value=None)),
+        patch("db.dal.family_dal.given_devices", AsyncMock(return_value=0)),
+        patch("db.dal.family_dal.premium_sharing_people", AsyncMock(return_value=set())),
         patch("bot.services.family_access_merge.lock", AsyncMock(return_value=set())),
     ):
         yield

@@ -202,6 +202,18 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
             )
             return None
 
+        ended_sharing = (
+            await family_dal.ended_access(session, panel_sub_uuid)
+            if created_new_subscription and not panel_user_created_now
+            else None
+        )
+        # Left in the panel, they would be taken for servers added by hand and kept for good.
+        shared_squads = (
+            self._managed_panel_squad_uuids_for_subscription(ended_sharing)[0]
+            if ended_sharing is not None
+            else []
+        )
+
         if not active_sub or not active_sub.end_date:
             logger.info(
                 "No active subscription found for user %s. Creating new one for %s days.",
@@ -250,6 +262,9 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                 # trial: only warn a few hours before they end, not days ahead.
                 "suppress_early_expiry_notifications": True,
             }
+            if ended_sharing is not None:
+                # The days are the person's own, and the row still has the owner's terms.
+                bonus_sub_payload |= {"skip_notifications": False, "gift_terms_snapshot": None}
             await subscription_dal.deactivate_other_active_subscriptions(
                 session, panel_uuid, panel_sub_uuid
             )
@@ -482,10 +497,17 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                         override_detection_managed_internal_squads=(
                             list(
                                 dict.fromkeys(
-                                    [*self._trial_all_panel_squad_uuids(), *(managed_squads or [])]
+                                    [
+                                        *(
+                                            self._trial_all_panel_squad_uuids()
+                                            if active_is_trial
+                                            else shared_squads
+                                        ),
+                                        *(managed_squads or []),
+                                    ]
                                 )
                             )
-                            if active_is_trial
+                            if active_is_trial or shared_squads
                             else None
                         ),
                         include_internal_squads=True,

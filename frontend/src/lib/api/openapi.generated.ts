@@ -4840,6 +4840,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/family/avatar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Family Avatar */
+    get: operations["get_family_avatar_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/family/close": {
     parameters: {
       query?: never;
@@ -4885,23 +4902,6 @@ export interface paths {
     put?: never;
     /** Family Invite */
     post: operations["post_family_invite_route"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/family/keep": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Family Keep */
-    post: operations["post_family_keep_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -7685,10 +7685,10 @@ export interface components {
     /** AdminFamilyMemberOut */
     AdminFamilyMemberOut: {
       /**
-       * Choose Until
+       * Closes At
        * @default null
        */
-      choose_until: string | null;
+      closes_at: string | null;
       /** Devices */
       devices: number;
       /** Id */
@@ -7709,6 +7709,8 @@ export interface components {
       paused: boolean;
       /** @default null */
       person: components["schemas"]["AdminUserBriefOut"] | null;
+      /** Returns Devices */
+      returns_devices: boolean;
       /** Share Premium */
       share_premium: boolean;
       /**
@@ -7923,6 +7925,11 @@ export interface components {
        * @default null
        */
       regular_limit_gb: number | null;
+      /**
+       * Sender Name
+       * @default null
+       */
+      sender_name: string | null;
       /** Status */
       status: string;
       /** Tariff Title */
@@ -10469,7 +10476,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "referral" | "partner";
+      kind: "referral" | "partner" | "family";
       /** Source */
       source: number;
       /** Target */
@@ -14552,10 +14559,20 @@ export interface components {
        * @default null
        */
       occupied: number | null;
+      /**
+       * Owner Avatar Url
+       * @default null
+       */
+      owner_avatar_url: string | null;
       /** Owner Name */
       owner_name: string;
       /** Share Premium */
       share_premium: boolean;
+      /**
+       * Shares Traffic
+       * @default false
+       */
+      shares_traffic: boolean;
     };
     /** FamilyCloseBody */
     FamilyCloseBody: {
@@ -14574,6 +14591,21 @@ export interface components {
       /** Token */
       token: string;
     };
+    /**
+     * FamilyExcessView
+     * @description What has to be freed after the owner moved to a smaller tariff.
+     */
+    FamilyExcessView: {
+      /** Devices */
+      devices: number;
+      /** People */
+      people: number;
+      /**
+       * Until
+       * @default null
+       */
+      until: string | null;
+    };
     /** FamilyInvitationView */
     FamilyInvitationView: {
       /**
@@ -14588,10 +14620,20 @@ export interface components {
        * @default null
        */
       own_subscription_ends_at: string | null;
+      /**
+       * Owner Avatar Url
+       * @default null
+       */
+      owner_avatar_url: string | null;
       /** Owner Name */
       owner_name: string;
       /** Share Premium */
       share_premium: boolean;
+      /**
+       * Shares Traffic
+       * @default false
+       */
+      shares_traffic: boolean;
     };
     /** FamilyInviteBody */
     FamilyInviteBody: {
@@ -14610,11 +14652,6 @@ export interface components {
        */
       share_premium: boolean;
     };
-    /** FamilyKeepBody */
-    FamilyKeepBody: {
-      /** Ids */
-      ids: number[];
-    };
     /** FamilyMemberBody */
     FamilyMemberBody: {
       /** Devices */
@@ -14632,10 +14669,10 @@ export interface components {
     /** FamilyMemberView */
     FamilyMemberView: {
       /**
-       * Choose Until
+       * Closes At
        * @default null
        */
-      choose_until: string | null;
+      closes_at: string | null;
       /** Devices */
       devices: number;
       /** Id */
@@ -14672,23 +14709,25 @@ export interface components {
        */
       url: string | null;
     };
+    /**
+     * FamilyOfferView
+     * @description The smallest tariff that lets this customer share with more people than now.
+     */
+    FamilyOfferView: {
+      /** Devices */
+      devices: number;
+      /**
+       * Person Limit
+       * @default 0
+       */
+      person_limit: number;
+      /** Seats */
+      seats: number;
+      /** Tariff Title */
+      tariff_title: string;
+    };
     /** FamilyPlanView */
     FamilyPlanView: {
-      /**
-       * Bigger Tariff Devices
-       * @default null
-       */
-      bigger_tariff_devices: number | null;
-      /**
-       * Bigger Tariff Seats
-       * @default null
-       */
-      bigger_tariff_seats: number | null;
-      /**
-       * Bigger Tariff Title
-       * @default null
-       */
-      bigger_tariff_title: string | null;
       /** Capacity */
       capacity: number;
       /** Devices Left */
@@ -14699,12 +14738,22 @@ export interface components {
        */
       occupied: number | null;
       /**
+       * Person Limit
+       * @default 0
+       */
+      person_limit: number;
+      /**
        * Premium Title
        * @default null
        */
       premium_title: string | null;
       /** Seats */
       seats: number;
+      /**
+       * Shares Traffic
+       * @default false
+       */
+      shares_traffic: boolean;
       /** Tariff Title */
       tariff_title: string;
     };
@@ -14727,12 +14776,112 @@ export interface components {
       /** Step Gb */
       step_gb: number;
     };
+    /** GiftPreviewBody */
+    GiftPreviewBody: {
+      /**
+       * Language
+       * @default
+       */
+      language: string;
+      /** Token */
+      token: string;
+    };
+    /**
+     * GiftPreviewView
+     * @description What the holder of a link sees, also before signing in.
+     */
+    GiftPreviewView: {
+      /**
+       * Bonus Days
+       * @default 0
+       */
+      bonus_days: number;
+      /**
+       * Claimed By Me
+       * @default false
+       */
+      claimed_by_me: boolean;
+      /**
+       * Conflict
+       * @default
+       */
+      conflict: string;
+      /**
+       * Created At
+       * @default null
+       */
+      created_at: string | null;
+      /**
+       * Devices
+       * @default null
+       */
+      devices: number | null;
+      /** Duration Days */
+      duration_days: number;
+      /**
+       * Extends Subscription
+       * @default false
+       */
+      extends_subscription: boolean;
+      /**
+       * Link
+       * @default null
+       */
+      link: string | null;
+      /**
+       * Owned
+       * @default false
+       */
+      owned: boolean;
+      /**
+       * Premium Bonus Gb
+       * @default 0
+       */
+      premium_bonus_gb: number;
+      /**
+       * Premium Limit Gb
+       * @default null
+       */
+      premium_limit_gb: number | null;
+      /**
+       * Premium Unlimited
+       * @default false
+       */
+      premium_unlimited: boolean;
+      /**
+       * Regular Bonus Gb
+       * @default 0
+       */
+      regular_bonus_gb: number;
+      /**
+       * Regular Limit Gb
+       * @default null
+       */
+      regular_limit_gb: number | null;
+      /**
+       * Sender Name
+       * @default null
+       */
+      sender_name: string | null;
+      /** Status */
+      status: string;
+      /** Tariff Title */
+      tariff_title: string;
+      /**
+       * Telegram Link
+       * @default null
+       */
+      telegram_link: string | null;
+    };
     /** GiftTokenBody */
     GiftTokenBody: {
       /** Token */
       token: string;
     };
-    /** GiftView */
+    /**
+     * GiftView
+     * @description A gift in the list of the person who bought it.
+     */
     GiftView: {
       /**
        * Activated At
@@ -14830,6 +14979,11 @@ export interface components {
        * @default null
        */
       regular_limit_gb: number | null;
+      /**
+       * Sender Name
+       * @default null
+       */
+      sender_name: string | null;
       /** Status */
       status: string;
       /** Tariff Title */
@@ -18557,6 +18711,11 @@ export interface components {
        */
       external_squad_uuid: string | null;
       /**
+       * Family Member Devices
+       * @default null
+       */
+      family_member_devices: number | null;
+      /**
        * Family Members
        * @default 0
        */
@@ -20348,6 +20507,11 @@ export interface components {
        */
       gift_recipient_email: string | null;
       /**
+       * Gift Show Sender
+       * @default false
+       */
+      gift_show_sender: boolean;
+      /**
        * Method
        * @default
        */
@@ -20478,6 +20642,11 @@ export interface components {
        */
       gift_recipient_email: string | null;
       /**
+       * Gift Show Sender
+       * @default false
+       */
+      gift_show_sender: boolean;
+      /**
        * Method
        * @default
        */
@@ -20605,6 +20774,11 @@ export interface components {
        * @default null
        */
       gift_recipient_email: string | null;
+      /**
+       * Gift Show Sender
+       * @default false
+       */
+      gift_show_sender: boolean;
       /**
        * Method
        * @default
@@ -30310,8 +30484,11 @@ export interface operations {
         content: {
           "application/json": {
             access: components["schemas"]["FamilyAccessView"] | null;
+            active: boolean;
             enabled: boolean;
+            excess: components["schemas"]["FamilyExcessView"] | null;
             members: components["schemas"]["FamilyMemberView"][];
+            offer: components["schemas"]["FamilyOfferView"] | null;
             /** @constant */
             ok: true;
             plan: components["schemas"]["FamilyPlanView"] | null;
@@ -30343,6 +30520,26 @@ export interface operations {
             /** @constant */
             ok: true;
           };
+        };
+      };
+    };
+  };
+  get_family_avatar_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/jpeg": string;
         };
       };
     };
@@ -30412,33 +30609,6 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["FamilyInviteBody"];
-      };
-    };
-    responses: {
-      /** @description JSON response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": {
-            /** @constant */
-            ok: true;
-          };
-        };
-      };
-    };
-  };
-  post_family_keep_route: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["FamilyKeepBody"];
       };
     };
     responses: {
@@ -30671,6 +30841,7 @@ export interface operations {
               valid_until?: string | null;
               valid_until_text?: string | null;
             }[];
+            sender_name: string | null;
           };
         };
       };
@@ -30685,7 +30856,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["GiftTokenBody"];
+        "application/json": components["schemas"]["GiftPreviewBody"];
       };
     };
     responses: {
@@ -30696,7 +30867,7 @@ export interface operations {
         };
         content: {
           "application/json": {
-            gift: components["schemas"]["GiftView"];
+            gift: components["schemas"]["GiftPreviewView"];
             /** @constant */
             ok: true;
           };
@@ -31212,6 +31383,7 @@ export interface operations {
               user_hwid_device_limit?: number | null;
             };
             shared_access: {
+              owner_avatar_url: string | null;
               owner_name: string;
               paused: boolean;
             } | null;

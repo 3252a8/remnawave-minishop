@@ -35,5 +35,7 @@ export function activeTabForWebappSection(
   if (section === "security") return "settings";
   if (section === "partner" && partnerSettingsVisible) return "settings";
   if (section === "install" || section === "trial") return "home";
+  // People use the devices of the same plan, and the screen opens from that list.
+  if (section === "family") return "devices";
   return section;
 }

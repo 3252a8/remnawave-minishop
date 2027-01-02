@@ -68,6 +68,7 @@
     openDeviceRenameDialog?: (device: DeviceView) => void;
     openDeviceTopupModal?: VoidAction;
     openPaymentModal?: VoidAction;
+    goFamily?: VoidAction;
     t?: Translate;
   };
 
@@ -88,6 +89,7 @@
     openDeviceRenameDialog = () => {},
     openDeviceTopupModal = () => {},
     openPaymentModal = () => {},
+    goFamily = () => {},
     t = (key: string) => key,
   }: Props = $props();
 
@@ -399,7 +401,13 @@
     {#if cell.type === "summary"}{@render summaryBlock(cell.variant)}
     {:else if cell.type === "topup"}{#if !hideDevicesSummary || topupSetUp}{@render topupBlock()}{/if}
     {:else}
-      <FamilyEntry devices={deviceList} ondisconnect={openDeviceDisconnectDialog} {t} />
+      <FamilyEntry
+        devices={deviceList}
+        ondisconnect={openDeviceDisconnectDialog}
+        onopen={goFamily}
+        {language}
+        {t}
+      />
       {@render listBlock(cell.variant)}
     {/if}
   {/snippet}

@@ -334,6 +334,7 @@
   );
   let giftByEmail = $state(false);
   let giftEmail = $state("");
+  let giftShowSender = $state(false);
   // Each window keeps its own title, as in the Mini App.
   const titles = $derived.by(() => {
     if (scenario === "renewal") return { title: t("wa_co_title_renewal"), subtitle: "" };
@@ -440,6 +441,8 @@
       bind:byEmail={giftByEmail}
       bind:email={giftEmail}
       emailId="checkout-preview-gift-email"
+      bind:showSender={giftShowSender}
+      senderName={t("wa_gift_show_sender_sample")}
       note={t("wa_gift_purchase_note")}
       label={localizedText(block.label, language)}
       {t}

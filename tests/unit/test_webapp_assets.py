@@ -1172,6 +1172,7 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("support(?:/(?:new|[0-9]+))?$", shell_block)
         self.assertIn("devices$", shell_block)
+        self.assertIn("|family$|", shell_block)
         self.assertIn("admin(?:/.*)?$", shell_block)
 
         fallback_start = nginx_conf.index("location @webapp_static_shell")

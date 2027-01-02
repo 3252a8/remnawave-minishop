@@ -31,15 +31,7 @@
 
   // The overview of the settings: what needs attention now and what is worth setting up next.
   // A tip goes away when its setting is set; one that is of no use to the shop can be hidden.
-  let {
-    tips,
-    alerts,
-    onjump,
-  }: {
-    tips: readonly SettingsTip[];
-    alerts: readonly HealthAlert[];
-    onjump: (key: string) => void;
-  } = $props();
+  let { tips, alerts }: { tips: readonly SettingsTip[]; alerts: readonly HealthAlert[] } = $props();
 
   const HIDDEN = "minishop_admin_settings_tips_hidden";
   /** The list of the screens stays near: a phone shows fewer tips at once. */
@@ -91,10 +83,6 @@
       // Private windows may refuse the storage: the choice lasts until the page is left.
     }
   }
-  function go(place: { setting?: string; path?: string[] }): void {
-    if (place.setting) onjump(place.setting);
-    else if (place.path) page.openPath(place.path);
-  }
 </script>
 
 {#snippet notice(severity: string, text: string, onopen: (() => void) | undefined)}
@@ -125,14 +113,14 @@
     </header>
     <ul class="settings-screen-problems">
       {#each problems as tip (tip.id)}
-        {@render notice("error", at(`settings_tip_${tip.id}_hint`), () => go(tip))}
+        {@render notice("error", at(`settings_tip_${tip.id}_hint`), () => page.go(tip))}
       {/each}
       {#each alerts as alert (alert.id)}
         {const target = $derived(problemTarget(alert))}
         {@render notice(
           alert.severity,
           problemText(alert, at),
-          target ? () => go(target) : undefined
+          target ? () => page.go(target) : undefined
         )}
       {/each}
     </ul>
@@ -166,7 +154,7 @@
               <AdminButton
                 size="sm"
                 aria-describedby="settings-tip-{tip.id}"
-                onclick={() => go(tip)}
+                onclick={() => page.go(tip)}
                 >{at("settings_tip_open")}<ArrowRight size={14} aria-hidden="true" /></AdminButton
               >
             </div>

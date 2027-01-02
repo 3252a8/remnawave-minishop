@@ -11,11 +11,14 @@ const START_PARAM_KEYS = ["tgWebAppStartParam", "startapp", "start_param"] as co
  * ``plans`` is handled separately because checkout is a modal over home
  * rather than a screen. The admin panel is deliberately absent: a bare
  * section payload travels in links authored for customers, and admin deep
- * links keep their own `admin_*` prefixes.
+ * links keep their own `admin_*` prefixes. ``family`` opens only as
+ * ``page_family``: a shop may already have an invitation or advertising code
+ * with this word.
  */
-const { admin: _admin, ...CUSTOMER_PATHS } = APP_SECTION_PATHS;
+const { admin: _admin, family, ...CUSTOMER_PATHS } = APP_SECTION_PATHS;
 const PAGE_PATHS = {
   ...CUSTOMER_PATHS,
+  family,
   plans: PLANS_PATH,
   ref: "/invite/referrals",
   gifts: "/invite/gifts",

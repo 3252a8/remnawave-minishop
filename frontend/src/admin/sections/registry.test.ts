@@ -10,6 +10,8 @@ import {
   mergeAdminSectionGroups,
   requiredFeatureForAdminSection,
   resolveAdminSectionId,
+  sectionHeadings,
+  siblingSectionsFor,
   type AdminSectionDescriptor,
 } from "./registry";
 import { ADMIN_SECTION_EXTENSIONS } from "./extensionRegistry";
@@ -166,6 +168,32 @@ describe("admin section tabs", () => {
     for (const item of ADMIN_SECTIONS) {
       expect(adminSectionTabsFor(item.id, new Set(["reports"]))).toEqual([]);
     }
+  });
+
+  it("shows a core section as a tab while the shop uses it or it is open", () => {
+    const ids = (active: string, features: string[]) =>
+      siblingSectionsFor("users", active, new Set(features)).map((item) => item.id);
+    expect(ids("users", [])).toEqual([]);
+    expect(ids("users", ["shared_access"])).toEqual(["family"]);
+    expect(ids("family", [])).toEqual(["family"]);
+    expect(siblingSectionsFor("payments", "payments", new Set(["shared_access"]))).toEqual([]);
+  });
+
+  it("keeps the title of the host over its tab", () => {
+    const headings = sectionHeadings(
+      (key) => key,
+      [
+        section({ id: "people", titleI18nKey: "people_title", subtitleI18nKey: "people_subtitle" }),
+        section({
+          id: "shared",
+          titleI18nKey: "shared_title",
+          subtitleI18nKey: "shared_subtitle",
+          tabOf: "people",
+        }),
+      ]
+    );
+    expect(headings.people).toEqual({ title: "people_title", subtitle: "people_subtitle" });
+    expect(headings.shared).toEqual({ title: "people_title", subtitle: "shared_subtitle" });
   });
 
   it("returns nothing for a section no extension targets", () => {

@@ -80,6 +80,11 @@ export function createWebappNavigation({
     return true;
   }
 
+  function goFamily() {
+    showSection("family", activeTabForWebappSection("family"));
+    return true;
+  }
+
   function goSupport() {
     if (!supportEnabled()) return false;
     showSection("support");
@@ -109,6 +114,7 @@ export function createWebappNavigation({
 
   return {
     goDevices,
+    goFamily,
     goHome,
     goInstall,
     goInvite,

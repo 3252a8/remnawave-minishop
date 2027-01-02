@@ -40,7 +40,7 @@ const COPY = {
   ],
   filter: ["Фильтр", "Filter"],
   find: ["Найти", "Find"],
-  relationships_open: ["Граф рефералов", "Referral graph"],
+  relationships_open: ["Граф связей", "Connections graph"],
   total: ["Всего", "Total"],
   filters: ["Фильтры", "Filters"],
   users_filters_title: ["Фильтры пользователей", "User filters"],

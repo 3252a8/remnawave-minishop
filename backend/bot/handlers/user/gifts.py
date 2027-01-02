@@ -12,6 +12,7 @@ from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
 from bot.middlewares.i18n import JsonI18n
 from bot.services.checkout_addons import checkout_addon_grants
 from bot.services.gift_links import GIFT_TOKEN_PATTERN
+from bot.services.gift_sender import gift_sender_name
 from bot.services.subscription_gifts import GiftError, activation_conflict, claim_gift
 from bot.services.subscription_order_terms import read_subscription_terms
 from bot.services.subscription_service_impl.core import SubscriptionService
@@ -80,8 +81,11 @@ async def show_gift_preview(
     tariff = terms.tariff
     addons = checkout_addon_grants(payment.checkout_bundle_snapshot)
     title = tariff.name(language) if tariff else str(payment.tariff_key or "")
+    sender = await gift_sender_name(session, gift)
     lines = [
-        _("wa_gift_received_title"),
+        _("wa_gift_received_from", name=hd.quote(sender))
+        if sender
+        else _("wa_gift_received_title"),
         hd.quote(title),
         _("wa_gift_days", days=terms.duration_days),
         _("wa_gift_confirm_account", account=hd.quote(str(user.minishop_id or user.user_id))),

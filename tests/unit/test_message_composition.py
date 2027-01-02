@@ -3,7 +3,9 @@ messages, and plugin-owned sequences."""
 
 from __future__ import annotations
 
+import re
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar, cast
 from unittest.mock import patch
@@ -23,6 +25,8 @@ from bot.services.message_composition import (
     resolve_message_buttons,
     telegram_markup_for_buttons,
 )
+from bot.services.support_message_buttons import decode_support_buttons, encode_support_buttons
+from config.mini_app_pages import SECTION_PATHS
 
 MINI_APP_HTTPS = "https://shop.example/app"
 MINI_APP_HTTP = "http://shop.example/app"
@@ -138,7 +142,16 @@ class MiniAppSectionButtonTests(unittest.TestCase):
         self.assertEqual(button.telegram_web_app_url, button.url)
 
     def test_gift_checkout_and_subsections_use_page_links(self) -> None:
-        for section in ("gift-new", "gifts", "codes", "ref", "support-new", "partner-links"):
+        for section in (
+            "gift-new",
+            "gifts",
+            "codes",
+            "ref",
+            "support-new",
+            "partner-links",
+            # The bare word may already be a code of the shop.
+            "family",
+        ):
             with self.subTest(section=section):
                 [button] = _resolve(
                     MessageButtonInput(kind="webapp_section", label="Go", section=section)
@@ -195,6 +208,35 @@ class MiniAppSectionButtonTests(unittest.TestCase):
         markup = telegram_markup_for_buttons([button])
         assert markup is not None
         self.assertEqual(markup.inline_keyboard[0][0].url, button.url)
+
+    def test_shared_access_button_works_in_telegram_and_email(self) -> None:
+        button = MessageButtonInput(kind="webapp_section", label="Sharing", section="Family")
+        [resolved] = _resolve(button)
+        self.assertEqual(resolved.section, "family")
+        markup = telegram_markup_for_buttons([resolved])
+        assert markup is not None
+        web_app = markup.inline_keyboard[0][0].web_app
+        assert web_app is not None
+        self.assertEqual(web_app.url, f"{MINI_APP_HTTPS}?startapp=page_family")
+        self.assertEqual(email_links_for_buttons([resolved]), [("Sharing", resolved.url)])
+        # A reply in support keeps the same link for the chat, Telegram and the letter.
+        stored = decode_support_buttons(encode_support_buttons([resolved]))
+        self.assertEqual(stored, [resolved])
+        for mini_app_url in (MINI_APP_HTTP, ""):
+            [fallback] = _resolve(button, mini_app_url=mini_app_url)
+            self.assertEqual(fallback.url, "https://t.me/shop_bot?startapp=page_family")
+
+    def test_the_editors_offer_exactly_the_sections_that_can_be_sent(self) -> None:
+        source = (
+            Path(__file__).resolve().parents[2]
+            / "frontend"
+            / "src"
+            / "lib"
+            / "admin"
+            / "messageButtonTargets.ts"
+        ).read_text(encoding="utf-8")
+        listed = source.split("CUSTOMER_WEBAPP_SECTIONS = [", 1)[1].split("]", 1)[0]
+        self.assertEqual(sorted(re.findall(r'"([^"]+)"', listed)), sorted(SECTION_PATHS))
 
 
 class MessageCompositionTests(unittest.TestCase):

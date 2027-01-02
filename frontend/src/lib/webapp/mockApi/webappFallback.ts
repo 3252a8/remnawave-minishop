@@ -1,4 +1,4 @@
-import { familyDemoProfile } from "./familyDemo";
+import { familyDemoDevices, familyDemoProfile } from "./familyDemo";
 import { formatCheckoutDate } from "../../checkout/dateText";
 import { checkoutEndDateText } from "../../checkout/endDate";
 import { sampleEndDate, sampleSubscriptionFields } from "../../checkout/sampleSubscription";
@@ -525,7 +525,7 @@ export function webappFallbackResponse(
       end_date_text: period.end_date_text,
     };
   }
-  if (path === "/devices") return clone(DEV_MOCK.data.devices);
+  if (path === "/devices") return familyDemoDevices(clone(DEV_MOCK.data.devices));
   if (
     path === "/devices/topup-options" &&
     DEV_MOCK.data.subscription.auto_renew_enabled &&

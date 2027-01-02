@@ -28,6 +28,7 @@
     type RelationshipCardPosition,
   } from "./relationshipViewport";
   import { relationshipSubset } from "./relationshipFilters";
+  import { relationshipText } from "./relationshipText";
   import {
     normalizeRelationshipFilter,
     updateUserRelationshipsRoute,
@@ -324,6 +325,18 @@
             },
           },
           {
+            // Dots: the built-in dotted line of Cytoscape is too fine to tell from a solid one.
+            selector: 'edge[kind="family"]',
+            style: {
+              width: 3,
+              "line-color": "#16a34a",
+              "target-arrow-color": "#16a34a",
+              "line-style": "dashed",
+              "line-dash-pattern": [0.1, 6],
+              "line-cap": "round",
+            },
+          },
+          {
             selector: "edge.expired-target",
             style: { "line-color": "#808080", "target-arrow-color": "#808080" },
           },
@@ -448,12 +461,12 @@
       ><ArrowLeft size={15} />{at("relationships_back", {}, "Back to users")}</AdminButton
     >
     <div>
-      <h2>{at("relationships_title", {}, "Referral and partner graph")}</h2>
+      <h2>{at("relationships_title", {}, "Connections graph")}</h2>
       <p>
         {at(
           "relationships_description",
           {},
-          "All connected users. Arrows lead from the inviter or partner to the invited user."
+          "Who invited whom, clients of partners and who shares a subscription with whom. An arrow starts at the inviter, the partner or the owner of the subscription."
         )}
       </p>
     </div>
@@ -495,6 +508,7 @@
             { value: "all", label: at("relationships_filter_all", {}, "All") },
             { value: "referral", label: at("relationships_legend_referrals", {}, "Referrals") },
             { value: "partner", label: at("relationships_legend_partners", {}, "Partners") },
+            { value: "family", label: at("relationships_legend_families", {}, "Shared access") },
           ]}
           onValueChange={changeFilter}
         />
@@ -531,7 +545,10 @@
     {/snippet}
     {#snippet metadata()}<div class="relationships-legend">
         <span><i class="referral"></i>{at("relationships_legend_referrals", {}, "Referrals")}</span
-        ><span><i class="partner"></i>{at("relationships_legend_partners", {}, "Partners")}</span>
+        ><span><i class="partner"></i>{at("relationships_legend_partners", {}, "Partners")}</span
+        ><span
+          ><i class="family"></i>{at("relationships_legend_families", {}, "Shared access")}</span
+        >
       </div>{/snippet}
   </AdminListToolbar>
   <p id="relationships-navigation-hint" class="relationships-hint">
@@ -547,7 +564,7 @@
   {#if !loading && !failed && !subset.users.length}<AdminEmptyState
       >{users.length
         ? at("relationships_filter_empty", {}, "No connections of this type.")
-        : at("relationships_empty", {}, "No referral or partner connections yet.")}</AdminEmptyState
+        : at("relationships_empty", {}, "Users have no connections yet.")}</AdminEmptyState
     >{/if}
   {#if missingFocus}<p role="status">
       {at("relationships_missing", {}, "This user has no connections in the graph.")}
@@ -643,13 +660,7 @@
             )}
             {const other = $derived(byId.get(otherId))}
             <li data-relationship-kind={edge.kind}>
-              <span
-                >{edge.kind === "partner"
-                  ? at("relationships_partner", {}, "Partner")
-                  : at("relationships_referral", {}, "Referral")} · {String(edge.source) ===
-                selectedId
-                  ? at("relationships_outgoing", {}, "Invited")
-                  : at("relationships_incoming", {}, "Invited by")}</span
+              <span>{relationshipText(at, edge.kind, String(edge.source) === selectedId)}</span
               ><AdminButton variant="ghost" size="sm" onclick={() => selectUser(otherId)}
                 >{other ? userDisplayName(other) : otherId}</AdminButton
               >
@@ -748,6 +759,10 @@
   .relationships-legend .partner {
     border-top-color: #d97706;
     border-top-style: dashed;
+  }
+  .relationships-legend .family {
+    border-top-color: #16a34a;
+    border-top-style: dotted;
   }
   .relationships-workspace {
     display: grid;

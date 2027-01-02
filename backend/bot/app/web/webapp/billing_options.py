@@ -21,6 +21,7 @@ from bot.services.balance_recurring import active_balance_recurrence
 from bot.services.behavior_events import emit_plans_viewed
 from bot.services.checkout_email import checkout_email_missing
 from bot.services.device_topup_availability import resolve_device_topup_availability
+from bot.services.family_traffic_pool import shown_traffic
 from bot.services.subscription_days_quotes import attach_days_quotes
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.subscription_service_impl.tariff_change_quote import (
@@ -144,7 +145,13 @@ async def tariff_topup_options_route(request: web.Request) -> web.Response:
                 "topup_kind": topup_kind,
                 "premium_title": tariff_premium_title(tariff, lang),
                 "traffic_percent": _traffic_percent(
-                    sub.traffic_used_bytes, sub.traffic_limit_bytes
+                    *await shown_traffic(
+                        session,
+                        get_subscription_service(request),
+                        sub,
+                        sub.traffic_used_bytes,
+                        sub.traffic_limit_bytes,
+                    )
                 ),
                 "premium_traffic_percent": 0
                 if premium_unlimited_override

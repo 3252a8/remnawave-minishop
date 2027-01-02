@@ -43,7 +43,7 @@ type AppLoadExecutorDeps = {
   ensureWebappLanguage: (language: string) => Promise<void>;
   getModalState: () => ModalState;
   getWindowSearch: () => string;
-  hasCheckoutEntry?: () => boolean;
+  hasDestination?: () => boolean;
   hydrateSupportUnread: (input: { supportEnabled: boolean; unreadCount: unknown }) => void;
   initialAdminSectionFromLocation: () => string;
   isDocsDemo: () => boolean;
@@ -95,7 +95,7 @@ export function createAppLoadExecutor({
   ensureWebappLanguage,
   getModalState,
   getWindowSearch,
-  hasCheckoutEntry = () => false,
+  hasDestination = () => false,
   hydrateSupportUnread,
   initialAdminSectionFromLocation,
   isDocsDemo,
@@ -182,7 +182,7 @@ export function createAppLoadExecutor({
     const loadedRoute = resolveLoadedWebappRoute({
       defaultEntry:
         currentRoute.defaultEntry &&
-        !hasCheckoutEntry() &&
+        !hasDestination() &&
         !currentQuery.has("topup") &&
         currentQuery.get("after_login") !== "renew" &&
         currentQuery.get("renew") !== "1",

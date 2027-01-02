@@ -46,8 +46,13 @@ type HealthStoreOptions = {
   at?: TranslateFn;
   queryClient?: HealthQueryClient | null;
 };
+/**
+ * `refresh` repeats the checks of the network too. `changed` follows a saved setting or tariff:
+ * only the answer kept here is out of date.
+ */
+type LoadHealthOptions = { refresh?: boolean; changed?: boolean };
 export type HealthStore = HealthState & {
-  loadHealth: (options?: { refresh?: boolean }) => Promise<void>;
+  loadHealth: (options?: LoadHealthOptions) => Promise<void>;
 };
 
 class AdminHealthError extends Error {
@@ -118,9 +123,9 @@ export function createHealthStore({
     return unwrap(data);
   }
 
-  async function queryHealth(refresh: boolean): Promise<HealthResponse> {
+  async function queryHealth(refresh: boolean, changed: boolean): Promise<HealthResponse> {
     if (!queryClient) return requestHealth(refresh);
-    if (refresh) await queryClient.invalidateQueries({ queryKey: HEALTH_QUERY_KEY });
+    if (refresh || changed) await queryClient.invalidateQueries({ queryKey: HEALTH_QUERY_KEY });
     return queryClient.fetchQuery({
       queryKey: HEALTH_QUERY_KEY,
       queryFn: () => requestHealth(refresh),
@@ -129,11 +134,14 @@ export function createHealthStore({
     });
   }
 
-  async function loadHealth({ refresh = false }: { refresh?: boolean } = {}): Promise<void> {
+  async function loadHealth({
+    refresh = false,
+    changed = false,
+  }: LoadHealthOptions = {}): Promise<void> {
     state.healthLoading = true;
     state.healthError = "";
     try {
-      const data = await queryHealth(refresh);
+      const data = await queryHealth(refresh, changed);
       state.alerts = normalizeAlerts(data.alerts);
       state.checkedAt = data.checked_at || null;
       state.panelCompatibility = data.panel_compatibility || null;

@@ -1,11 +1,13 @@
 import asyncio
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from bot.app.web.webapp import pages
+from config.documents import document_public_path
 from config.information_pages import (
     InformationPageConflictError,
     InformationPagePathError,
@@ -14,6 +16,7 @@ from config.information_pages import (
     normalize_information_page_path,
     save_information_page,
 )
+from config.mini_app_pages import SECTION_PATHS
 
 
 def test_legal_and_generic_routes_map_to_separate_markdown_roots(tmp_path: Path) -> None:
@@ -52,6 +55,27 @@ def test_legal_and_generic_routes_map_to_separate_markdown_roots(tmp_path: Path)
 def test_information_page_paths_reject_application_collisions_and_traversal(path: str) -> None:
     with pytest.raises(InformationPagePathError):
         normalize_information_page_path(path)
+
+
+@pytest.mark.parametrize("path", sorted({*SECTION_PATHS.values(), "family"}))
+def test_sections_of_the_cabinet_keep_their_addresses(path: str) -> None:
+    """The lists of taken addresses live in four places and must agree."""
+    root = path.split("/", 1)[0]
+    with pytest.raises(InformationPagePathError):
+        normalize_information_page_path(f"/{path}")
+    assert document_public_path(path) == f"/docs/{path}"
+    assert re.fullmatch(pages.INFORMATION_PAGE_ROUTE_PATTERN, path) is None
+    # A longer name that only begins with the word stays free for a page.
+    assert re.fullmatch(pages.INFORMATION_PAGE_ROUTE_PATTERN, f"{root}-rules")
+
+    nginx = Path("deploy/docker/frontend/nginx.conf").read_text(encoding="utf-8")
+    shell = re.search(r'location ~ "(\^/\(\?:\$\|login/password\$[^"]+)" \{', nginx)
+    assert shell is not None
+    assert re.search(shell[1], f"/{path}")
+
+    frontend = Path("frontend/src/lib/webapp/informationPages.ts").read_text(encoding="utf-8")
+    reserved = frontend.split("RESERVED_PAGE_ROOTS = new Set([", 1)[1].split("]", 1)[0]
+    assert f'"{root}"' in reserved
 
 
 def test_information_page_loader_rejects_symlinks_outside_data_root(

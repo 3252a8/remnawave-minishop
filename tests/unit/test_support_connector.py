@@ -268,6 +268,28 @@ def test_context_uses_current_panel_binding_and_only_owner_payment_statuses() ->
     scenario(run)
 
 
+def test_connector_gets_a_link_to_every_section_of_the_cabinet() -> None:
+    from bot.services import support_connector_diagnostics as diagnostics
+
+    async def run() -> None:
+        settings = settings_stub(
+            SUBSCRIPTION_MINI_APP_URL="https://app.example.test/",
+            SUBSCRIPTION_PAGE_CONFIG_PANEL_ENABLED=False,
+            SUBSCRIPTION_PAGE_CONFIG_JSON_OVERRIDE_ENABLED=False,
+            SUBSCRIPTION_PAGE_CONFIG_JSON="",
+            PANEL_API_URL="",
+            PANEL_API_KEY="",
+        )
+        with patch.object(diagnostics, "subscription_guides_status", return_value={"config": {}}):
+            result = await diagnostics.connection_diagnostics(settings, None, None)
+        sections = result["app_sections"]
+        assert isinstance(sections, dict)
+        assert sections["family"] == "https://app.example.test/?startapp=page_family"
+        assert sections["devices"] == "https://app.example.test/?startapp=devices"
+
+    asyncio.run(run())
+
+
 def test_download_links_prefer_resolved_customer_configuration_to_stock_defaults() -> None:
     from bot.services import support_connector_diagnostics as diagnostics
     from config.subscription_guides_config import default_subscription_guides_config_text

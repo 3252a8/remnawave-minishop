@@ -4,6 +4,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -20,8 +21,9 @@ class FamilyMember(Base):
     """An invitation while ``member_id`` is empty, then the access it turned into.
 
     ``paused_at`` marks access that ended together with the owner's subscription. The
-    membership stays, so the owner's renewal restores it. ``choose_until`` is set when
-    a smaller tariff no longer fits everyone and the owner has to pick who stays.
+    membership stays, so the owner's renewal restores it. ``choose_until`` is set for
+    everybody while they do not fit the owner's smaller tariff together: on that day the
+    access of those who are too many is closed.
     """
 
     __tablename__ = "family_members"
@@ -56,6 +58,20 @@ class FamilyMember(Base):
     # From the first to the last day the person could spend the owner's premium traffic.
     premium_since = Column(DateTime(timezone=True), nullable=True)
     premium_until = Column(DateTime(timezone=True), nullable=True)
+    # Premium traffic spent from the owner's allowance in the period that began on
+    # ``premium_period``, and what to add to the panel's number of that profile to get it.
+    premium_used_bytes = Column(BigInteger, nullable=False, default=0, server_default="0")
+    premium_shift_bytes = Column(BigInteger, nullable=False, default=0, server_default="0")
+    premium_period = Column(Date, nullable=True)
+    premium_profile = Column(String(64), nullable=True)
+    # After the access: what the profile had used on its last day when a plan of the person's own
+    # was counted first, measured on the servers of that plan.
+    premium_left_bytes = Column(BigInteger, nullable=True)
+    # Regular traffic spent from the owner's allowance in the owner's current period, and the
+    # lifetime counter of the panel profile it was last measured with.
+    traffic_used_bytes = Column(BigInteger, nullable=False, default=0, server_default="0")
+    traffic_mark_bytes = Column(BigInteger, nullable=True)
+    traffic_profile = Column(String(64), nullable=True)
     paused_at = Column(DateTime(timezone=True), nullable=True)
     choose_until = Column(DateTime(timezone=True), nullable=True)
     closed_at = Column(DateTime(timezone=True), nullable=True)

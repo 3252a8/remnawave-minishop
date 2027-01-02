@@ -1,6 +1,6 @@
 import { DATASET } from "./dataset";
 import { demoPartnerRelationships } from "./partnerProgram";
-import { withDemoAdminUserMetrics, withDemoAvatars } from "./users";
+import { demoFamilyRelationships, withDemoAdminUserMetrics, withDemoAvatars } from "./users";
 
 export function demoUserRelationships() {
   const scenario = new URLSearchParams(window.location.search).get("relationships_scenario");
@@ -16,7 +16,7 @@ export function demoUserRelationships() {
       ? [{ source, target, kind: "referral" as const }]
       : [];
   });
-  const edges = [...referralEdges, ...demoPartnerRelationships()];
+  const edges = [...referralEdges, ...demoPartnerRelationships(), ...demoFamilyRelationships()];
   const connected = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
   return {
     ok: true,

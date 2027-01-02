@@ -4,6 +4,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 GIFT_FEATURE = REPO_ROOT / "frontend" / "src" / "webapp" / "gifts" / "GiftFeature.svelte"
 APP_MODE_CONTENT = REPO_ROOT / "frontend" / "src" / "webapp" / "AppModeContent.svelte"
 GIFT_STATE = REPO_ROOT / "frontend" / "src" / "lib" / "webapp" / "gifts.svelte.ts"
+ARRIVAL_STATE = REPO_ROOT / "frontend" / "src" / "lib" / "webapp" / "arrival.svelte.ts"
+ARRIVAL_FEATURE = REPO_ROOT / "frontend" / "src" / "webapp" / "arrival" / "ArrivalFeature.svelte"
+APP_ACTION_RUNTIME = REPO_ROOT / "frontend" / "src" / "lib" / "webapp" / "appActionRuntime.ts"
+ARRIVAL_SCREEN = REPO_ROOT / "frontend" / "src" / "webapp" / "arrival" / "ArrivalScreen.svelte"
 
 
 def test_gift_list_refresh_does_not_wait_for_user_id() -> None:
@@ -17,37 +21,49 @@ def test_gift_list_refresh_does_not_wait_for_user_id() -> None:
     assert "void refreshGifts();" in refresh_effect
 
 
-def test_incoming_gift_preview_does_not_wait_for_user_id() -> None:
-    source = GIFT_FEATURE.read_text(encoding="utf-8")
+def test_incoming_gift_is_read_before_and_after_signing_in() -> None:
+    source = ARRIVAL_FEATURE.read_text(encoding="utf-8")
 
-    assert "if (loggedIn && giftState.token) {" in source
-    assert "if (loggedIn && userId && giftState.token) {" not in source
-    assert "void loadPreview(giftState.token);" in source
+    # A guest has an empty account, and the answer is asked again for the account that signed in.
+    # Opening the saved link by hand asks once more; a failed answer is not asked in a loop.
+    key = 'const key = [account, arrivalState.openings, next.kind, next.token].join(":");'
+    assert key in source
+    assert "if (requested === key) return;" in source
+    assert "loadArrival(api, next, language)" in source
+    assert "if (!ready || !next" in source
+    assert "!account" not in source
 
 
-def test_incoming_gift_prompt_waits_for_preview() -> None:
-    source = GIFT_FEATURE.read_text(encoding="utf-8")
+def test_incoming_gift_is_taken_only_after_its_preview() -> None:
+    source = ARRIVAL_SCREEN.read_text(encoding="utf-8")
 
-    assert "{#if !claimBlocked && !error && (success || preview)}" in source
+    button_end = source.index("onclick={act}")
+    button = source[source.rindex("<Button", 0, button_end) : button_end]
+    assert "loading" in button
+    assert "!loaded" in button
 
 
-def test_successful_gift_activation_refreshes_and_opens_home() -> None:
-    feature_source = GIFT_FEATURE.read_text(encoding="utf-8")
-    claim_start = feature_source.index("  async function claim()")
-    claim_end = feature_source.index("  async function copy", claim_start)
-    claim = feature_source[claim_start:claim_end]
+def test_successful_gift_activation_refreshes_the_account_before_the_page_is_left() -> None:
+    state_source = ARRIVAL_STATE.read_text(encoding="utf-8")
+    accept_start = state_source.index("export async function acceptArrival(")
+    accept_end = state_source.index("export function leaveArrival(", accept_start)
+    accept = state_source[accept_start:accept_end]
 
-    assert "await onactivated();" in claim
-    assert claim.index("await onactivated();") < claim.index("forgetGift();")
-    assert claim.index("forgetGift();") < claim.index("giftState.open = false;")
+    # Every way out of the page stays closed until the account is fresh.
+    assert (
+        accept.index('"/gifts/claim"')
+        < accept.index("await onaccepted();")
+        < accept.rindex("arrivalState.busy = false;")
+    )
 
     app_source = APP_MODE_CONTENT.read_text(encoding="utf-8")
-    callback_start = app_source.index("    onactivated={async () => {")
-    callback_end = app_source.index("    }}", callback_start)
-    callback = app_source[callback_start:callback_end]
-
-    assert "await stores.dataClient.loadData({ fresh: true });" in callback
-    assert callback.index("await stores.dataClient.loadData") < callback.index("goHome();")
+    assert "onaccepted={refreshAccount}" in app_source
+    refresh_start = app_source.index("const refreshAccount = ")
+    refresh = app_source[refresh_start : app_source.index(";", refresh_start)]
+    assert "appActions.refreshAccount()" in refresh
+    runtime_source = APP_ACTION_RUNTIME.read_text(encoding="utf-8")
+    # The account is read past the cache, and the screen the person is on stays.
+    assert "refreshAccount: () => loadData({ fresh: true, preserveView: true })" in runtime_source
 
 
 def test_gift_checkout_uses_configured_payment_method_display_mode() -> None:
@@ -63,20 +79,18 @@ def test_gift_checkout_uses_configured_payment_method_display_mode() -> None:
     assert "{paymentMethodsDisplayMode}" in feature_source[checkout_start:checkout_end]
 
 
-def test_guest_gift_banner_requires_current_gift_intent_and_is_hidden_during_checkout() -> None:
+def test_guest_gift_requires_a_link_and_does_not_interrupt_a_checkout() -> None:
     state_source = GIFT_STATE.read_text(encoding="utf-8")
-    feature_source = GIFT_FEATURE.read_text(encoding="utf-8")
     app_source = APP_MODE_CONTENT.read_text(encoding="utf-8")
 
-    assert "entryIntent: Boolean(queryToken)" in state_source
+    assert 'const linked = linkedArrivalToken("gift");' in state_source
+    # A saved gift alone does not take over the page: the visit has to begin with its link.
+    assert 'entryIntent: cameByLink("gift", token, Boolean(linked))' in state_source
     assert "entryIntent: initialGift.entryIntent" in state_source
-    assert "!loggedIn && giftState.token && giftState.entryIntent && !guestPromptBlocked" in (
-        feature_source
-    )
-    gift_mount_start = app_source.index("  <GiftFeature")
-    gift_mount_end = app_source.index("  />", gift_mount_start)
-    # The preview of the sign-in screen in the admin panel shows no gift prompt either.
-    assert (
-        "guestPromptBlocked={checkoutEntryRequested || previewing.on}"
-        in app_source[gift_mount_start:gift_mount_end]
-    )
+
+    ready_start = app_source.index("const arrivalReady = ")
+    ready = app_source[ready_start : app_source.index(";", ready_start)]
+    assert "!checkoutEntryRequested" in ready
+    # The preview of the sign-in screen in the admin panel shows no gift either.
+    assert "!previewing.on" in ready
+    assert "ready={arrivalReady}" in app_source

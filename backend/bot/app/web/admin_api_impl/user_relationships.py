@@ -1,4 +1,4 @@
-"""Admin-only graph of all referral and partner invitations."""
+"""Admin-only graph of invitations, partner clients and shared access."""
 
 from typing import Literal
 
@@ -25,7 +25,8 @@ from .user_schemas import AdminUserOut, AdminUserWithAvatarOut
 class AdminUserRelationshipEdgeOut(HttpResponseModel):
     source: int
     target: int
-    kind: Literal["referral", "partner"]
+    # "family" leads from the owner of a subscription to a person who uses it.
+    kind: Literal["referral", "partner", "family"]
 
 
 class AdminUserRelationshipNodeOut(AdminUserWithAvatarOut):

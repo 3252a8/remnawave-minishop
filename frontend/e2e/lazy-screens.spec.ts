@@ -31,6 +31,7 @@ const LAZY_SCREENS = [
   { name: "invite", from: "/home", to: "/invite", chunk: "InviteScreen" },
   { name: "partner", from: "/home", to: "/partner", chunk: "PartnerScreen" },
   { name: "devices", from: "/home", to: "/devices", chunk: "DevicesScreen" },
+  { name: "family", from: "/home", to: "/family", chunk: "FamilyScreen" },
   { name: "support", from: "/home", to: "/support", chunk: "SupportScreen" },
   { name: "support ticket", from: "/home", to: "/support/4101", chunk: "SupportTicketScreen" },
   { name: "status", from: "/home", to: "/status", chunk: "StatusScreen" },

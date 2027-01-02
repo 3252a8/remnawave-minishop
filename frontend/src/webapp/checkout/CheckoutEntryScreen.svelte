@@ -233,6 +233,22 @@
     </div>
 
     <div class={["checkout-stage", { "payment-stage": inPaymentFlow }]}>
+      {#if !inPaymentFlow && selectedTariff && !choosingPlan}
+        <!-- What is being bought comes first, as the list at the side says it on a computer. -->
+        <div class="mobile-plan-summary">
+          <span>{t("wa_checkout_selected_plan")}</span>
+          <button type="button" onclick={() => (planPickerOpen = true)}
+            >{t("wa_checkout_change_plan")}</button
+          >
+          <strong>{selectedTariff.title}</strong>
+          <b>{priceLabel(selectedPlan)}</b>
+          {#if checkoutOptions.length}
+            <div class="checkout-options">
+              {#each checkoutOptions as option}<small>{option}</small>{/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
       <section class={["checkout-card", { "payment-card": inPaymentFlow }]}>
         {#if inPaymentFlow}
           {@render children?.()}
@@ -306,21 +322,6 @@
           <p class={["checkout-status", { error: authIsError }]}>{authStatus}</p>
         {/if}
       </section>
-
-      {#if !inPaymentFlow && selectedTariff && !choosingPlan}
-        <div class="mobile-plan-summary">
-          <span>{t("wa_checkout_selected_plan")}: <strong>{selectedTariff.title}</strong></span>
-          <span>{priceLabel(selectedPlan)}</span>
-          <button type="button" onclick={() => (planPickerOpen = true)}
-            >{t("wa_checkout_change_plan")}</button
-          >
-          {#if checkoutOptions.length}
-            <div class="checkout-options">
-              {#each checkoutOptions as option}<small>{option}</small>{/each}
-            </div>
-          {/if}
-        </div>
-      {/if}
     </div>
   </main>
 </div>
@@ -639,7 +640,8 @@
     .checkout-stage {
       justify-content: flex-start;
       box-sizing: border-box;
-      padding: 56px 20px 28px;
+      padding: 16px 20px 28px;
+      gap: 12px;
     }
 
     .checkout-card {
@@ -661,24 +663,44 @@
     }
 
     .mobile-plan-summary {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 6px 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      box-sizing: border-box;
+      width: 100%;
+      padding: 14px 18px;
+      gap: 4px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      background: var(--panel);
+    }
+
+    .mobile-plan-summary span {
       color: var(--muted);
-      font-size: 14px;
-      text-align: center;
+      font-size: 13px;
+    }
+
+    .mobile-plan-summary strong {
+      overflow-wrap: anywhere;
+      font-size: 17px;
+    }
+
+    .mobile-plan-summary b {
+      font-size: 17px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
     }
 
     .mobile-plan-summary button {
       padding: 0;
+      font-size: 13px;
     }
 
     .checkout-options {
       display: flex;
-      flex-basis: 100%;
+      grid-column: 1 / -1;
       flex-wrap: wrap;
-      justify-content: center;
+      padding-top: 6px;
       gap: 6px;
     }
 

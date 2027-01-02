@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.balance_recurring import active_balance_recurrence
+from bot.services.family_traffic_pool import period_subscription, shown_traffic
 from bot.services.panel_activity import (
     panel_status_means_active,
     record_subscription_panel_activity,
@@ -65,8 +66,19 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             if local_active_sub is None:
                 return None
             details = await self._local_active_subscription_details_fallback(
-                db_user, local_active_sub, refresh_metadata=False
+                db_user,
+                local_active_sub,
+                refresh_metadata=False,
+                period_sub=await period_subscription(session, local_active_sub),
             )
+            used, limit = await shown_traffic(
+                session,
+                self,
+                local_active_sub,
+                details["traffic_used_bytes"],
+                details["traffic_limit_bytes"],
+            )
+            details.update(traffic_used_bytes=used, traffic_limit_bytes=limit)
             # Purchases and scheduled device renewals are local, authoritative
             # entitlements; a fast profile must still expose them immediately.
             entitlement = (
@@ -122,8 +134,18 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
                     db_user,
                     local_active_sub,
                     panel_lookup_failed=True,
+                    period_sub=await period_subscription(session, local_active_sub),
                 )
-                return fallback if isinstance(fallback, dict) else None
+                if not isinstance(fallback, dict):
+                    return None
+                used, limit = await shown_traffic(
+                    session,
+                    self,
+                    local_active_sub,
+                    fallback["traffic_used_bytes"],
+                    fallback["traffic_limit_bytes"],
+                )
+                return {**fallback, "traffic_used_bytes": used, "traffic_limit_bytes": limit}
             return None
 
         panel_lifetime_used = self._extract_lifetime_used_traffic(panel_user_data)
@@ -330,6 +352,11 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             extra_hwid_valid_until,
             panel_end_date,
         )
+        # Shared traffic starts anew on the owner's day, which the person's profile does not know.
+        period_sub = (
+            await period_subscription(session, local_active_sub) if local_active_sub else None
+        )
+        period_panel_data = panel_user_data if period_sub is local_active_sub else None
         effective_traffic_strategy = str(traffic_limit_strategy or "")
         traffic_period_start_at = None
         traffic_next_reset_at = None
@@ -337,12 +364,12 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             traffic_period_start_at = traffic_accounting_period_start(
                 effective_traffic_strategy,
                 now,
-                subscription_start_at=getattr(local_active_sub, "start_date", None),
-                previous_period_start_at=getattr(local_active_sub, "period_start_at", None),
-                panel_user_data=panel_user_data,
+                subscription_start_at=getattr(period_sub, "start_date", None),
+                previous_period_start_at=getattr(period_sub, "period_start_at", None),
+                panel_user_data=period_panel_data,
             )
             traffic_next_reset_at = panel_next_traffic_reset_at(
-                panel_user_data,
+                period_panel_data,
                 fallback_strategy=effective_traffic_strategy,
                 now=now,
             ) or next_traffic_reset_after(
@@ -368,22 +395,22 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
                 )
             )
         )
-        premium_panel_user_data = panel_user_data if billing_model_display == "period" else None
+        premium_panel_user_data = period_panel_data if billing_model_display == "period" else None
         premium_traffic_limit_strategy = (
             self._premium_traffic_strategy_for_subscription(
-                local_active_sub,
+                period_sub,
                 panel_user_data=premium_panel_user_data,
             )
-            if local_active_sub
+            if period_sub
             else ""
         )
         premium_period_start_at = (
             self._premium_accounting_period_start(
-                local_active_sub,
+                period_sub,
                 now,
                 panel_user_data=premium_panel_user_data,
             )
-            if local_active_sub
+            if period_sub
             else None
         )
         premium_next_reset_at = None
@@ -392,6 +419,11 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
                 premium_period_start_at,
                 premium_traffic_limit_strategy,
                 now=now,
+            )
+
+        if local_active_sub is not None:
+            panel_traffic_used, panel_traffic_limit = await shown_traffic(
+                session, self, local_active_sub, panel_traffic_used, panel_traffic_limit
             )
 
         return {

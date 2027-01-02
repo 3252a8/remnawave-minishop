@@ -5,7 +5,7 @@
   import { adminExtensionRevision } from "./sections/extensionRegistry";
   import { selectExtensionTab } from "$lib/extensions/composition";
 
-  import { ADMIN_SECTIONS, adminSectionTabsFor } from "./sections/registry";
+  import { ADMIN_SECTIONS, adminSectionTabsFor, siblingSectionsFor } from "./sections/registry";
   import { requiredFeatureForDescriptor } from "./sections/extensionTypes";
   import type { TranslateFn } from "./sections/user-detail/userDetailTypes";
 
@@ -37,24 +37,37 @@
   }: Props = $props();
 
   const featureSet = $derived(new Set(availableFeatures));
+  /** The section whose tabs these are: a page that stands as a tab shows its neighbours too. */
+  const hostId = $derived(ADMIN_SECTIONS.find((item) => item.id === sectionId)?.tabOf ?? sectionId);
   const tabs = $derived.by(() => {
     void $adminExtensionRevision;
-    return adminSectionTabsFor(sectionId, featureSet);
+    return adminSectionTabsFor(hostId, featureSet);
   });
+  const siblings = $derived(siblingSectionsFor(hostId, sectionId, featureSet));
   const sectionLabel = $derived.by(() => {
-    const descriptor = ADMIN_SECTIONS.find((item) => item.id === sectionId);
-    return descriptor ? at(descriptor.titleI18nKey, {}, descriptor.fallbackTitle) : sectionId;
+    const descriptor = ADMIN_SECTIONS.find((item) => item.id === hostId);
+    return descriptor ? at(descriptor.titleI18nKey, {}, descriptor.fallbackTitle) : hostId;
   });
 
   // "" is the host section itself, which always stays the first tab.
   let search = $state(window.location.search);
-  const activeTab = $derived(selectExtensionTab(tabs, search));
+  const SECTION_TAB = "section:";
+  const activeTab = $derived(
+    sectionId === hostId ? selectExtensionTab(tabs, search) : SECTION_TAB + sectionId
+  );
 
   function selectTab(id: string) {
+    if (id.startsWith(SECTION_TAB)) return onNavigateSection(id.slice(SECTION_TAB.length));
+    const moved = sectionId !== hostId;
+    if (moved) {
+      onNavigateSection(hostId);
+      if (!id) return;
+    }
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("extensionTab", id);
     else url.searchParams.delete("extensionTab");
-    window.history.pushState(null, "", url);
+    // Opening the section has already made a step back in the history: one click makes one.
+    window.history[moved ? "replaceState" : "pushState"](null, "", url);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }
   // An effect, not a value worked out of `place`: a section that fades away keeps its tab.
@@ -74,11 +87,16 @@
 </script>
 
 <Tabs.Root value={activeTab} onValueChange={selectTab}>
-  {#if tabs.length}
+  {#if tabs.length || siblings.length}
     <Tabs.List class="admin-tabs-list admin-section-tabs" aria-label={sectionLabel}>
       <Tabs.Trigger value="" class="admin-tabs-trigger">
         {sectionLabel}
       </Tabs.Trigger>
+      {#each siblings as sibling (sibling.id)}
+        <Tabs.Trigger value={SECTION_TAB + sibling.id} class="admin-tabs-trigger">
+          {at(sibling.i18nKey, {}, sibling.fallbackLabel)}
+        </Tabs.Trigger>
+      {/each}
       {#each tabs as tab (tab.id)}
         <Tabs.Trigger value={tab.id} class="admin-tabs-trigger">
           {at(tab.i18nKey, {}, tab.fallbackLabel)}
@@ -108,7 +126,7 @@
       {/key}
     </Tabs.Content>
   {:else}
-    <Tabs.Content value="" class="admin-section-content">
+    <Tabs.Content value={activeTab} class="admin-section-content">
       <AdminExtensionPoint target={`admin.${sectionId}.content`}
         >{@render section()}</AdminExtensionPoint
       >

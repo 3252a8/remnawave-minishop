@@ -9,15 +9,17 @@ from bot.app.web.context import (
     get_session_factory,
     get_settings,
 )
-from bot.services.regular_topup_settlement import regular_topup_period, settle_regular_topup
+from bot.services.family_traffic_pool import settle_shared_topup, traffic_pool
+from bot.services.regular_topup_settlement import regular_topup_period
 from bot.services.subscription_order_terms import gift_tariff
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.utils.traffic_reset import (
     panel_last_traffic_reset_at,
     panel_traffic_limit_strategy,
     traffic_accounting_period_start,
 )
 from db.advisory_locks import acquire_subscription_background_sync_lock
-from db.dal import message_log_dal, subscription_dal
+from db.dal import family_dal, message_log_dal, subscription_dal
 
 from .auth import _require_admin_user_id
 from .common import _error, _is_trial_subscription, _ok
@@ -38,6 +40,8 @@ async def admin_user_traffic_reset_route(request: web.Request) -> web.Response:
         sub = await subscription_dal.get_active_subscription_by_user_id_for_update(session, user_id)
         if sub is None:
             return _error(404, "no_active_subscription")
+        if subscription_is_shared(sub):
+            return _error(409, "shared_access_traffic")
         try:
             tariff = gift_tariff(sub) or (
                 service._resolve_tariff(sub.tariff_key) if sub.tariff_key else None
@@ -54,7 +58,7 @@ async def admin_user_traffic_reset_route(request: web.Request) -> web.Response:
         lifetime = service._extract_lifetime_used_traffic(before or {})
         if before is None or used is None or lifetime is None or not 0 <= used <= lifetime:
             return _error(502, "traffic_reset_snapshot_unavailable")
-        if used == 0:
+        if used == 0 and not await family_dal.spent_traffic(session, user_id):
             return _ok({})
         now = datetime.now(UTC)
         previous_start = sub.period_start_at
@@ -68,7 +72,7 @@ async def admin_user_traffic_reset_route(request: web.Request) -> web.Response:
             previous_period_start_at=previous_start,
             panel_user_data=before,
         )
-        await settle_regular_topup(
+        await settle_shared_topup(
             session,
             sub,
             tariff,
@@ -114,7 +118,7 @@ async def admin_user_traffic_reset_route(request: web.Request) -> web.Response:
             await session.commit()
             return _error(502, "traffic_reset_unconfirmed")
         new_start = reset_at or now
-        await settle_regular_topup(
+        await settle_shared_topup(
             session,
             sub,
             tariff,
@@ -138,6 +142,9 @@ async def admin_user_traffic_reset_route(request: web.Request) -> web.Response:
                 if state.allowance_bytes
                 else 0
             )
+            pool = await traffic_pool(session, service, sub)
+            if pool is not None:
+                desired = pool.limit_for(reset_used)
             _, observed, _ = service._extract_panel_traffic_details(after)
             if observed != desired:
                 payload = {"trafficLimitBytes": desired}

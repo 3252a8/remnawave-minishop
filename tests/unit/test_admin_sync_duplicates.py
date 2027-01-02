@@ -376,6 +376,18 @@ def test_replacement_retry_keeps_new_paid_limits_and_panel_squads(duplicate_case
     )
 
 
+@pytest.mark.parametrize("given,limit", [(0, 8), (5, 3), (20, 1)])
+def test_merged_profile_does_not_get_back_the_devices_given_to_others(duplicate_case, given, limit):
+    case = duplicate_case
+    case.target.hwid_device_limit = 6
+    case.target.extra_hwid_devices = 2
+    case.target.family_devices = given
+    case.kwargs["preserve_duplicate_identity"] = True
+    assert case.absorb()["resolved"]
+    payload = case.panel.update_user_details_on_panel.await_args.args[1]
+    assert payload["hwidDeviceLimit"] == limit
+
+
 def test_external_replacement_restores_missing_local_active_subscription(duplicate_case):
     case = duplicate_case
     case.subscriptions.pop("sub-keep")

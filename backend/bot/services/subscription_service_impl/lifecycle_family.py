@@ -7,10 +7,15 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.family_traffic_pool import TrafficPool, count_person, traffic_pool
 from bot.services.subscription_order_terms import family_terms_snapshot, gift_tariff
 from config.tariffs_config import Tariff
 from db.dal import subscription_dal, user_dal
 from db.models import Subscription
+from db.tariff_squad_sync import (
+    remember_subscription_tariff_managed_squad_uuids,
+    subscription_tariff_managed_squad_uuids,
+)
 
 from . import entitlement_helpers
 from ._typing import SubscriptionServiceMixinContract
@@ -23,9 +28,17 @@ _PANEL_END_DELAY = timedelta(seconds=60)
 
 class SubscriptionLifecycleFamilyMixin(SubscriptionServiceMixinContract):
     async def apply_family_access(
-        self, session: AsyncSession, user_id: int, *, tariff: Tariff, end_at: datetime
+        self,
+        session: AsyncSession,
+        user_id: int,
+        *,
+        tariff: Tariff,
+        end_at: datetime,
+        pool: TrafficPool | None = None,
     ) -> Subscription | None:
         """Create the shared access or bring it to the owner's current terms.
+
+        Regular traffic comes out of ``pool``; without one an earlier limit stays.
 
         Returns ``None`` without a confirmed panel update; the caller rolls back and the
         worker repeats the same absolute terms. The caller already locked the customer
@@ -59,7 +72,7 @@ class SubscriptionLifecycleFamilyMixin(SubscriptionServiceMixinContract):
         previous_panel_user_uuid = user.panel_user_uuid
         create_options = entitlement_helpers.panel_user_create_options(
             end_at,
-            tariff.monthly_bytes,
+            pool.limit_for(0) if pool is not None else tariff.monthly_bytes,
             strategy,
             tariff.hwid_device_limit,
             squads,
@@ -75,6 +88,7 @@ class SubscriptionLifecycleFamilyMixin(SubscriptionServiceMixinContract):
         if not panel_uuid or not panel_sub_uuid:
             logger.error("Shared access has no panel profile for user %s", user_id)
             return None
+        traffic_limit = self._shared_traffic_limit(pool, panel_uuid, active, tariff)
         now = datetime.now(UTC)
         if previous is not None:
             await self.deactivate_panel_managed_internal_overrides(
@@ -114,7 +128,7 @@ class SubscriptionLifecycleFamilyMixin(SubscriptionServiceMixinContract):
                 "suppress_early_expiry_notifications": True,
                 "tariff_key": tariff.key,
                 "gift_terms_snapshot": family_terms_snapshot(tariff),
-                "traffic_limit_bytes": tariff.monthly_bytes,
+                "traffic_limit_bytes": traffic_limit,
                 "tier_baseline_bytes": tariff.monthly_bytes,
                 "effective_monthly_price_rub": None,
                 "hwid_device_limit": tariff.hwid_device_limit,
@@ -143,11 +157,17 @@ class SubscriptionLifecycleFamilyMixin(SubscriptionServiceMixinContract):
                 ),
             },
         )
+        # A pass of the worker may hold a profile read before this change: these servers must
+        # not look to it as added by hand. The pass itself forgets them, a second change does not.
+        remember_subscription_tariff_managed_squad_uuids(
+            sub,
+            [*subscription_tariff_managed_squad_uuids(sub), *managed_before, *(squads or [])],
+        )
         payload = self._build_panel_update_payload(
             panel_user_uuid=panel_uuid,
             expire_at=end_at,
             status="ACTIVE",
-            traffic_limit_bytes=tariff.monthly_bytes,
+            traffic_limit_bytes=traffic_limit,
             traffic_limit_strategy=strategy,
             hwid_device_limit=tariff.hwid_device_limit,
             include_default_squads=False,
@@ -177,14 +197,32 @@ class SubscriptionLifecycleFamilyMixin(SubscriptionServiceMixinContract):
         )
         self._take_panel_user_link_snapshot(panel_uuid)
         updated = await self.panel_service.update_user_details_on_panel(panel_uuid, payload)
-        if (
-            await self._confirmed_panel_entitlement(
-                panel_uuid, updated, payload, source="family_access"
-            )
-            is None
-        ):
+        confirmed = await self._confirmed_panel_entitlement(
+            panel_uuid, updated, payload, source="family_access"
+        )
+        if confirmed is None:
             return None
+        if pool is not None:
+            await count_person(session, sub, self._extract_lifetime_used_traffic(confirmed), pool)
         return sub
+
+    def _shared_traffic_limit(
+        self,
+        pool: TrafficPool | None,
+        panel_uuid: str,
+        active: Subscription | None,
+        tariff: Tariff,
+    ) -> int:
+        """Limit of the person's own profile, whose counter may not start from zero."""
+        shared = entitlement_helpers.subscription_is_shared(active)
+        if pool is None:
+            kept = active.traffic_limit_bytes if active is not None and shared else None
+            return tariff.monthly_bytes if kept is None else int(kept)
+        profile = self._panel_user_link_snapshots.get(panel_uuid) or {}
+        used, _, _ = self._extract_panel_traffic_details(profile)
+        if used is None and active is not None and active.panel_user_uuid == panel_uuid:
+            used = active.traffic_used_bytes
+        return pool.limit_for(int(used or 0))
 
     async def end_family_access(self, session: AsyncSession, user_id: int) -> bool:
         """Stop shared access now. Any other subscription of the customer is left alone."""
@@ -202,13 +240,14 @@ class SubscriptionLifecycleFamilyMixin(SubscriptionServiceMixinContract):
         updated = await self.panel_service.update_user_details_on_panel(
             active.panel_user_uuid, payload
         )
-        if (
-            await self._confirmed_panel_entitlement(
-                active.panel_user_uuid, updated, payload, source="family_access_end"
-            )
-            is None
-        ):
+        confirmed = await self._confirmed_panel_entitlement(
+            active.panel_user_uuid, updated, payload, source="family_access_end"
+        )
+        if confirmed is None:
             return False
+        if (pool := await traffic_pool(session, self, active)) is not None:
+            lifetime = self._extract_lifetime_used_traffic(confirmed)
+            await count_person(session, active, lifetime, pool)
         active.end_date = end_at
         active.is_active = False
         active.status_from_panel = "EXPIRED"

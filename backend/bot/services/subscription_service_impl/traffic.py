@@ -17,7 +17,9 @@ from db.tariff_squad_sync import tariff_squad_override_detection_uuids
 
 from ._typing import SubscriptionServiceMixinContract
 from .entitlement_helpers import (
+    carried_premium_usage,
     defer_tariff_change,
+    devices_given_away,
     immutable_subscription_start,
     panel_user_create_options,
     promo_code_id_for_provider,
@@ -173,7 +175,8 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             await self._active_hwid_extra_devices_for_sub(session, active_sub) if active_sub else 0
         )
         base_hwid_limit = self._base_hwid_limit_for_tariff(tariff)
-        effective_hwid_limit = self._effective_hwid_limit(base_hwid_limit, extra_hwid_devices)
+        lent = await devices_given_away(session, user_id, active_sub)
+        effective_hwid_limit = self._effective_hwid_limit(base_hwid_limit, extra_hwid_devices, lent)
         new_balance = carryover_balance + purchase_bytes
         new_limit = self._traffic_limit_for_balance(
             used_bytes=current_used,
@@ -199,10 +202,9 @@ class TrafficMixin(SubscriptionServiceMixinContract):
         premium_topup_used_bytes = self._nonnegative_bytes(
             getattr(active_sub, "premium_topup_used_bytes", 0)
         )
-        premium_used_bytes = self._nonnegative_bytes(getattr(active_sub, "premium_used_bytes", 0))
+        premium_used_bytes, premium_period_start_at = carried_premium_usage(active_sub)
         premium_bonus_bytes = self._nonnegative_bytes(getattr(active_sub, "premium_bonus_bytes", 0))
         premium_unlimited_override = bool(getattr(active_sub, "premium_unlimited_override", False))
-        premium_period_start_at = getattr(active_sub, "premium_period_start_at", None)
         premium_limit_bytes = self._premium_effective_limit_bytes(
             premium_baseline_bytes,
             premium_topup_balance_bytes,
@@ -329,6 +331,7 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             "effective_monthly_price_rub": None,
             "hwid_device_limit": base_hwid_limit,
             "extra_hwid_devices": extra_hwid_devices,
+            "family_devices": lent,
         }
 
         try:

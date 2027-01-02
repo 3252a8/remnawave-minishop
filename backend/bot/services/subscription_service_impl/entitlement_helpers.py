@@ -8,11 +8,12 @@ from bot.infra import events
 from bot.infra.event_payloads import SubscriptionTariffChangedPayload
 from bot.services.checkout_addons import CheckoutAddonGrants
 from config.tariffs_config import Tariff, TariffsConfig
-from db.dal import subscription_dal, tariff_dal, user_dal
+from db.dal import family_dal, subscription_dal, tariff_dal, user_dal
 from db.models import Payment, Subscription
 from db.transaction_events import defer_event_until_commit
 
 from ._typing import SubscriptionServiceMixinContract
+from .hwid_limits import family_devices_of
 from .panel_identity import PanelUserCreateOptions
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,33 @@ def subscription_is_shared(subscription: Any | None) -> bool:
 
 def yields_to_purchase(subscription: Any | None) -> bool:
     return subscription_is_trial(subscription) or subscription_is_shared(subscription)
+
+
+def traffic_starts_afresh(previous: Subscription | None, panel_user_uuid: str) -> bool:
+    """Whether the panel counter holds traffic of a trial or of somebody else's allowance."""
+    return (
+        yields_to_purchase(previous)
+        and getattr(previous, "panel_user_uuid", panel_user_uuid) == panel_user_uuid
+    )
+
+
+def carried_premium_usage(subscription: Any | None) -> tuple[int, datetime | None]:
+    """Premium traffic spent in the current period, with the start of that period."""
+    if subscription_is_shared(subscription):
+        # The row of a shared access holds the usage of its owner and everybody they share with.
+        return 0, None
+    used = int(getattr(subscription, "premium_used_bytes", 0) or 0)
+    return max(0, used), getattr(subscription, "premium_period_start_at", None)
+
+
+async def devices_given_away(
+    session: AsyncSession, user_id: int, current: Subscription | None
+) -> int:
+    """Devices that a new payment of this customer must leave to other people."""
+    if current is not None and not subscription_is_shared(current):
+        return family_devices_of(current)
+    # The subscription ended, or is somebody else's: the row does not show its own people.
+    return await family_dal.given_devices(session, user_id)
 
 
 def period_purchase_requires_tariff_switch(

@@ -8,12 +8,14 @@ from datetime import datetime
 from typing import Literal
 
 from aiohttp import web
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.context import get_session_factory, get_settings, get_subscription_service
 from bot.app.web.http_contracts import HttpResponseModel
 from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register_contract
 from bot.services import family_access
-from bot.services.family_access import FamilyAccessError
+from bot.services.family_access import FamilyAccessError, FamilyPlan
+from bot.services.subscription_service_impl.core import SubscriptionService
 from db.dal import family_dal, message_log_dal
 from db.family_models import FamilyMember
 
@@ -33,28 +35,37 @@ class AdminFamilyMemberOut(HttpResponseModel):
     name: str
     status: Literal["invited", "active"]
     paused: bool
+    # 0 means no limit, as on the owner's tariff.
     devices: int
+    # Without a limit nothing was taken from the owner, so nothing comes back to them.
+    returns_devices: bool
     share_premium: bool
     person: AdminUserBriefOut | None = None
     joined_at: datetime | None = None
     invite_expires_at: datetime | None = None
-    choose_until: datetime | None = None
+    # There is no room for this person: the access closes then unless the owner frees some.
+    closes_at: datetime | None = None
 
     @classmethod
     def from_orm_member(
-        cls, member: FamilyMember, people: Mapping[int, AdminUserBriefOut]
+        cls,
+        member: FamilyMember,
+        people: Mapping[int, AdminUserBriefOut],
+        plan: FamilyPlan,
+        staying: Sequence[FamilyMember],
     ) -> AdminFamilyMemberOut:
         return cls(
             id=member.id,
             name=member.name,
             status="active" if member.status == family_dal.ACTIVE else "invited",
             paused=member.paused_at is not None,
-            devices=member.devices,
+            devices=plan.devices_of(member),
+            returns_devices=bool(plan.capacity),
             share_premium=member.share_premium,
             person=people.get(int(member.member_id or 0)),
             joined_at=member.joined_at,
             invite_expires_at=member.invite_expires_at,
-            choose_until=member.choose_until,
+            closes_at=None if member in staying else member.choose_until,
         )
 
 
@@ -133,14 +144,15 @@ async def admin_families_route(request: web.Request) -> web.Response:
             brief = people.get(owner_id)
             if brief is None:
                 continue
-            plan = await family_access.owner_plan(session, service, owner_id)
+            shared_with = [member for member in members if member.owner_id == owner_id]
+            plan = await _plan_for(session, service, owner_id, shared_with)
             families.append(
                 AdminFamilyOut(
                     owner=brief,
                     tariff_title=plan.tariff.name(settings.DEFAULT_LANGUAGE) if plan.tariff else "",
                     ends_at=plan.subscription.end_date if plan.subscription else None,
                     capacity=plan.capacity,
-                    members=_members(members, owner_id, people),
+                    members=_members(shared_with, people, plan),
                 )
             )
         result = AdminFamiliesOut(
@@ -152,20 +164,35 @@ async def admin_families_route(request: web.Request) -> web.Response:
     return _ok(result.model_dump(mode="json"))
 
 
+async def _plan_for(
+    session: AsyncSession,
+    service: SubscriptionService,
+    owner_id: int,
+    members: Sequence[FamilyMember],
+) -> FamilyPlan:
+    plan = await family_access.owner_plan(session, service, owner_id)
+    return await family_access.with_last_given(session, service, plan, members)
+
+
 def _members(
-    members: Sequence[FamilyMember], owner_id: int, people: Mapping[int, AdminUserBriefOut]
+    members: Sequence[FamilyMember],
+    people: Mapping[int, AdminUserBriefOut],
+    plan: FamilyPlan,
 ) -> list[AdminFamilyMemberOut]:
+    """Everybody one customer shares with."""
+    # Without a tariff the access waits for the owner's renewal, nobody is in excess.
+    staying = plan.staying(members) if plan.tariff else members
     return [
-        AdminFamilyMemberOut.from_orm_member(member, people)
-        for member in members
-        if member.owner_id == owner_id
+        AdminFamilyMemberOut.from_orm_member(member, people, plan, staying) for member in members
     ]
 
 
 async def _user_family(request: web.Request, user_id: int) -> AdminUserFamilyOut:
+    service = get_subscription_service(request)
     async with get_session_factory(request)() as session:
         given = await family_dal.open_for_owner(session, user_id)
         received = await family_dal.active_for_member(session, user_id)
+        shared: AdminFamilyMemberOut | None = None
         people = await load_user_briefs(
             session,
             [
@@ -173,9 +200,17 @@ async def _user_family(request: web.Request, user_id: int) -> AdminUserFamilyOut
                 received.owner_id if received else None,
             ],
         )
+        if received is not None:
+            owner_id = int(received.owner_id)
+            others = await family_dal.open_for_owner(session, owner_id)
+            plan = await _plan_for(session, service, owner_id, others)
+            shared = next(item for item in _members(others, people, plan) if item.id == received.id)
+        plan = (
+            await _plan_for(session, service, user_id, given) if given else FamilyPlan(None, None)
+        )
         return AdminUserFamilyOut(
-            given=_members(given, user_id, people),
-            received=AdminFamilyMemberOut.from_orm_member(received, people) if received else None,
+            given=_members(given, people, plan),
+            received=shared,
             owner=people.get(int(received.owner_id)) if received else None,
         )
 

@@ -32,7 +32,6 @@ from . import entitlement_helpers
 from ._typing import SubscriptionServiceMixinContract
 from .activation_topups import record_activation_topups
 from .entitlement_helpers import active_subscription_tariff_key as active_tariff_key
-from .hwid_limits import family_devices_of
 from .sale_mode import parse_sale_mode_context
 from .traffic import activation_traffic_baselines
 from .trial_traffic_reset import reset_trial_traffic_for_paid_activation
@@ -494,8 +493,9 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
         premium_topup_used_bytes = int(
             getattr(current_active_sub, "premium_topup_used_bytes", 0) or 0
         )
-        premium_used_bytes = int(getattr(current_active_sub, "premium_used_bytes", 0) or 0)
-        premium_period_start_at = getattr(current_active_sub, "premium_period_start_at", None)
+        premium_used_bytes, premium_period_start_at = entitlement_helpers.carried_premium_usage(
+            current_active_sub
+        )
         base_tier_bytes, ordered_hwid_limit = order_terms.subscription_limits(
             frozen_terms, tariff, self.settings
         )
@@ -609,7 +609,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 traffic_used_bytes=0,
                 hwid_device_bonus_bytes=hwid_traffic_bonus_bytes,
             )
-        lent = family_devices_of(current_active_sub)
+        lent = await entitlement_helpers.devices_given_away(session, user_id, current_active_sub)
         effective_hwid_limit = self._effective_hwid_limit(base_hwid_limit, extra_hwid_devices, lent)
         premium_is_limited = self._premium_access_should_be_limited(
             tariff,
@@ -668,11 +668,8 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
         override_detection_managed_squads = list(
             dict.fromkeys([*previous_managed_squads, *(managed_squads or [])])
         )
-        reset_trial_traffic = (
-            not panel_user_created_now
-            and entitlement_helpers.subscription_is_trial(previous_squad_subscription)
-            and getattr(previous_squad_subscription, "panel_user_uuid", panel_user_uuid)
-            == panel_user_uuid
+        starts_afresh = not panel_user_created_now and entitlement_helpers.traffic_starts_afresh(
+            previous_squad_subscription, panel_user_uuid
         )
         # Older releases could persist trial squads as panel-discovered manual
         # overrides during this transition. Remove only those automatic rows;
@@ -745,6 +742,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             "effective_monthly_price_rub": effective_monthly_price,
             "hwid_device_limit": base_hwid_limit,
             "extra_hwid_devices": extra_hwid_devices,
+            "family_devices": lent,
         }
         try:
             new_or_updated_sub = await subscription_dal.upsert_subscription(session, sub_payload)
@@ -909,7 +907,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
         if tariff_tag_plan is not None:
             panel_update_payload.update(tariff_tag_plan.verification_payload)
 
-        if reset_trial_traffic:
+        if starts_afresh:
             reset_update = await reset_trial_traffic_for_paid_activation(self, panel_user_uuid)
             if reset_update is None:
                 return None

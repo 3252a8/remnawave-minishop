@@ -75,6 +75,7 @@ async def issue_paid_gift(session: AsyncSession, payment: Payment) -> Subscripti
     if email:
         gift.recipient_email = email
         gift.delivery_status = "pending"
+    gift.show_sender = bundle.get("gift_show_sender") is True
     await message_log_dal.create_message_log_no_commit(
         session,
         {

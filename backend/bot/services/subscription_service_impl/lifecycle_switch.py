@@ -57,7 +57,10 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
         *,
         refresh_metadata: bool = True,
         panel_lookup_failed: bool = False,
+        period_sub: Subscription | None = None,
     ) -> dict[str, Any]:
+        """``period_sub`` is the owner's subscription while this one is shared by them."""
+        period_sub = period_sub or local_active_sub
         panel_sub_id = str(local_active_sub.panel_subscription_uuid or "").strip()
         config_link_raw = None
         if (
@@ -135,24 +138,22 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             if billing_model_display == "period"
             else "NO_RESET"
         )
-        traffic_period_start_at = getattr(local_active_sub, "period_start_at", None)
+        traffic_period_start_at = getattr(period_sub, "period_start_at", None)
         traffic_next_reset_at = None
         if billing_model_display == "period":
             traffic_period_start_at = traffic_accounting_period_start(
                 traffic_limit_strategy,
                 now,
-                subscription_start_at=getattr(local_active_sub, "start_date", None),
-                previous_period_start_at=getattr(local_active_sub, "period_start_at", None),
+                subscription_start_at=getattr(period_sub, "start_date", None),
+                previous_period_start_at=getattr(period_sub, "period_start_at", None),
             )
             traffic_next_reset_at = next_traffic_reset_after(
                 traffic_period_start_at,
                 traffic_limit_strategy,
                 now=now,
             )
-        premium_period_start_at = self._premium_accounting_period_start(local_active_sub, now)
-        premium_traffic_limit_strategy = self._premium_traffic_strategy_for_subscription(
-            local_active_sub
-        )
+        premium_period_start_at = self._premium_accounting_period_start(period_sub, now)
+        premium_traffic_limit_strategy = self._premium_traffic_strategy_for_subscription(period_sub)
         premium_next_reset_at = None
         if premium_limit_bytes > 0 and not premium_unlimited_override:
             premium_next_reset_at = next_traffic_reset_after(

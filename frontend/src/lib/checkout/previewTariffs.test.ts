@@ -21,6 +21,7 @@ function tariff(patch: Partial<ShopTariff> & { key: string }): ShopTariff {
     enabled: true,
     external_squad_uuid: null,
     family_members: 0,
+    family_member_devices: null,
     flexible_traffic_limit: null,
     hwid_device_limit: null,
     hwid_device_packages: null,

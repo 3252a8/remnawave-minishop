@@ -29,6 +29,7 @@ class SubscriptionGift(Base):
     regular_bonus_gb = Column(Float, nullable=False, default=0)
     premium_bonus_gb = Column(Float, nullable=False, default=0)
     recipient_email = Column(String(254), nullable=True)
+    show_sender = Column(Boolean, nullable=False, default=False, server_default="false")
     delivery_status = Column(String(20), nullable=False, default="not_requested")
     delivery_attempts = Column(Integer, nullable=False, default=0)
     delivery_attempted_at = Column(DateTime(timezone=True), nullable=True)

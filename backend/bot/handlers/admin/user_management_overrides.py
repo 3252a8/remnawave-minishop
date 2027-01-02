@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.keyboards.inline.admin_keyboards import get_admin_back_keyboard
 from bot.middlewares.i18n import JsonI18n
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.services.telegram_account import require_telegram_account_id
 from bot.states.admin_states import AdminStates
 from bot.utils.callback_answer import (
@@ -121,6 +122,9 @@ async def handle_premium_override_apply(
         )
         if not active_sub:
             await callback.answer(_("admin_premium_override_no_subscription"), show_alert=True)
+            return
+        if subscription_is_shared(active_sub):
+            await callback.answer(_("admin_error_shared_access"), show_alert=True)
             return
 
         active_sub.premium_unlimited_override = bool(unlimited)
@@ -295,6 +299,9 @@ async def handle_hwid_limit_apply(
         )
         if not active_sub:
             await callback.answer(_("admin_hwid_limit_no_subscription"), show_alert=True)
+            return
+        if subscription_is_shared(active_sub):
+            await callback.answer(_("admin_error_shared_access"), show_alert=True)
             return
 
         active_sub.hwid_device_limit = hwid_device_limit

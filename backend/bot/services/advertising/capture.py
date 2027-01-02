@@ -26,7 +26,7 @@ from db.advertising_models import (
 )
 from db.models import AdAttribution, AdCampaign, Payment, User
 
-from .validation import RESERVED, currency_scale, normalize_utm
+from .validation import currency_scale, is_reserved, normalize_utm
 
 VISIT_COOKIE = "ms_ad_visit"
 POLICY = "last_tagged_checkout_v1"
@@ -46,7 +46,7 @@ async def insert_once(
 
 
 async def resolve_code(session: AsyncSession, code: str) -> tuple[AdCampaign | None, AdLink | None]:
-    if not code or RESERVED.search(code):
+    if not code or is_reserved(code):
         return None, None
     # Published legacy aliases win over a newly introduced namespace.
     campaign = (

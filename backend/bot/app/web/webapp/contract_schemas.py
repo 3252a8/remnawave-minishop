@@ -914,8 +914,12 @@ ME_RESPONSE_SCHEMA: dict[str, Any] = ok_envelope_with(
             "anyOf": [
                 {
                     "type": "object",
-                    "required": ["owner_name", "paused"],
-                    "properties": {"owner_name": STRING_SCHEMA, "paused": BOOLEAN_SCHEMA},
+                    "required": ["owner_name", "owner_avatar_url", "paused"],
+                    "properties": {
+                        "owner_name": STRING_SCHEMA,
+                        "owner_avatar_url": NULLABLE_STRING_SCHEMA,
+                        "paused": BOOLEAN_SCHEMA,
+                    },
                 },
                 {"type": "null"},
             ]

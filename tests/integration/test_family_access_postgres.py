@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -12,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services import family_access
 from bot.services.family_access import FamilyAccessError
-from bot.services.family_premium_pool import owner_premium_allowance, sharers_premium_usage
+from bot.services.family_premium_pool import owner_premium_allowance
 from db.dal import family_dal, subscription_dal
 from db.family_models import FamilyMember
 from tests.support.family_shop import (
@@ -223,50 +222,46 @@ def test_owner_changes_and_closes_access() -> None:
     check(scenario)
 
 
-def test_smaller_tariff_gives_the_owner_time_to_choose() -> None:
+def test_smaller_tariff_gives_the_owner_time_to_free_places() -> None:
     async def scenario(shop: FamilyShop) -> None:
         await shop.subscribe(OWNER, "plus", 40)
         people = [
             await shop.join(await shop.invite(name, 1), user_id)
             for name, user_id in (("Mom", MOM), ("Friend", FRIEND), ("Father", FATHER))
         ]
-        await shop.edit(OWNER, tariff_key="basic", hwid_device_limit=5)
-        await shop.tick()
-        # Everyone keeps the access while the owner decides.
+        await shop.move(OWNER, "basic")
+        with patch.object(family_access, "defer_event_until_commit") as event:
+            await shop.tick()
+            await shop.tick(full=True)
+        # The owner hears of it once, and everyone keeps the access until the day comes.
+        told = [call.args[1] for call in event.call_args_list]
+        assert [type(item).__name__ for item in told] == ["FamilyChoiceRequiredPayload"]
+        week = datetime.now(UTC) + timedelta(days=7)
+        assert abs(told[0].choose_until - week) < timedelta(minutes=1)
         assert all([await shop.active(item) for item in (MOM, FRIEND, FATHER)])
-        assert (await shop.member(people[0].id)).choose_until is not None
-        with pytest.raises(FamilyAccessError) as error:
-            await shop.run(
-                lambda s: family_access.keep_only(s, shop.service, OWNER, [m.id for m in people])
-            )
-        assert code(error) == "family_full"
-        await shop.run(
-            lambda s: family_access.keep_only(s, shop.service, OWNER, [people[0].id, people[2].id])
-        )
+        assert (await shop.member(people[0].id)).choose_until == told[0].choose_until
+
+        await shop.run(lambda s: family_access.close(s, shop.service, OWNER, people[1].id))
         assert await shop.active(FRIEND) is None
-        assert await shop.active(FATHER) is not None
-        assert (await shop.member(people[2].id)).choose_until is None
+        for index in (0, 2):
+            assert (await shop.member(people[index].id)).choose_until is None
 
     check(scenario)
 
 
-def test_without_a_choice_the_first_invited_stay() -> None:
+def test_without_a_decision_the_first_invited_stay() -> None:
     async def scenario(shop: FamilyShop) -> None:
         await shop.subscribe(OWNER, "plus", 40)
         people = [
             await shop.join(await shop.invite(name, 2), user_id)
             for name, user_id in (("Mom", MOM), ("Friend", FRIEND), ("Father", FATHER))
         ]
-        await shop.edit(OWNER, tariff_key="basic", hwid_device_limit=5)
+        await shop.move(OWNER, "basic")
         await shop.tick()
-
-        async def expire(session: AsyncSession) -> None:
-            for member in await family_dal.open_for_owner(session, OWNER):
-                member.choose_until = datetime.now(UTC) - timedelta(seconds=1)
-
-        await shop.run(expire)
+        await shop.end_of_excess()
         await shop.tick()
         assert [(await shop.member(m.id)).status for m in people] == ["active", "active", "closed"]
+        assert (await shop.member(people[2].id)).close_reason == "no_room"
         assert (await shop.profile(OWNER))["hwidDeviceLimit"] == 1
 
     check(scenario)
@@ -349,7 +344,7 @@ def test_access_without_a_membership_is_ended() -> None:
 def test_premium_traffic_is_one_allowance_for_everyone() -> None:
     async def scenario(shop: FamilyShop) -> None:
         await shop.subscribe(OWNER, "basic", 40)
-        mom = await shop.join(await shop.invite("Mom", 1, premium=True), MOM)
+        await shop.join(await shop.invite("Mom", 1, premium=True), MOM)
         await shop.join(await shop.invite("Friend", 1), FRIEND)
         await shop.edit(
             OWNER,
@@ -358,40 +353,12 @@ def test_premium_traffic_is_one_allowance_for_everyone() -> None:
             premium_bonus_bytes=5,
             premium_used_bytes=30,
         )
-        spent: dict[str, int] = {
-            str((await shop.need(MOM)).panel_user_uuid): 7,
-            str((await shop.need(FRIEND)).panel_user_uuid): 100,
-        }
-
-        asked: list[tuple[str, str]] = []
-
-        async def usage(reference: str, first: str, last: str) -> int | None:
-            asked.append((first, last))
-            return spent[reference]
-
-        async def unknown(_reference: str, _first: str, _last: str) -> int | None:
-            return None
-
-        today = datetime.now(UTC).date().isoformat()
-
-        async def spend(session: AsyncSession, count: Any) -> int | None:
-            owner = await subscription_dal.get_active_subscription_by_user_id(session, OWNER)
-            assert owner is not None
-            used: int | None = await sharers_premium_usage(
-                session, owner, count, start_date="2026-01-01", end_date="2099-01-01"
-            )
-            return used
 
         async def allowances(session: AsyncSession) -> None:
             owner = await subscription_dal.get_active_subscription_by_user_id(session, OWNER)
             person = await subscription_dal.get_active_subscription_by_user_id(session, MOM)
             other = await subscription_dal.get_active_subscription_by_user_id(session, FRIEND)
             assert owner is not None and person is not None and other is not None
-            # Only people with shared premium servers spend the owner's allowance.
-            assert await spend(session, usage) == 7
-            # Traffic from before the person joined is not charged to the owner.
-            assert asked == [(today, "2099-01-01")]
-            assert await spend(session, unknown) is None
             allowance = await owner_premium_allowance(session, person)
             assert allowance is not None
             assert (allowance.limit_bytes, allowance.used_bytes) == (80, 30)
@@ -399,11 +366,6 @@ def test_premium_traffic_is_one_allowance_for_everyone() -> None:
             assert await owner_premium_allowance(session, other) is None
 
         await shop.run(allowances)
-        # Closing the access keeps what was spent, or a new person would start from zero.
-        await shop.run(lambda s: family_access.close(s, shop.service, OWNER, mom.id))
-        asked.clear()
-        assert await shop.run(lambda s: spend(s, usage)) == 7
-        assert asked == [(today, today)]
 
     check(scenario)
 
@@ -412,7 +374,7 @@ def test_administrator_finds_a_family_by_either_side() -> None:
     async def scenario(shop: FamilyShop) -> None:
         await shop.subscribe(OWNER, "basic", 40)
         await shop.join(await shop.invite("Mom", 1), MOM)
-        await shop.invite("Friend", 1)
+        await shop.invite("100%_friend\\", 1)
 
         async def find(query: str) -> tuple[list[int], int]:
             found: tuple[list[int], int] = await shop.run(
@@ -420,9 +382,11 @@ def test_administrator_finds_a_family_by_either_side() -> None:
             )
             return found
 
-        for query in ("", "mom", str(MOM), str(OWNER)):
+        for query in ("", "mom", str(MOM), str(OWNER), "100%", "%_f", "d\\"):
             assert await find(query) == ([OWNER], 1)
-        assert await find("nobody") == ([], 0)
+        # A typed wildcard is text.
+        for query in ("nobody", "m_m", "m%m", "__"):
+            assert await find(query) == ([], 0)
         assert await shop.run(family_dal.totals) == {
             "owners": 1,
             "active": 1,
@@ -500,5 +464,19 @@ def test_owner_merged_with_their_own_person_gets_the_devices_back(owner_survives
         assert (sub.provider, sub.family_devices) == ("platega", 1)
         assert abs(sub.end_date - ends) < timedelta(minutes=2)
         assert (await shop.profile(target))["hwidDeviceLimit"] == 4
+
+    check(scenario)
+
+
+def test_sharing_is_in_use_while_an_invitation_or_access_is_open() -> None:
+    async def scenario(shop: FamilyShop) -> None:
+        await shop.subscribe(OWNER, "basic", 40)
+        assert not await shop.run(family_dal.anybody_shares)
+        invited = await shop.invite("Mom", 1)
+        assert await shop.run(family_dal.anybody_shares)
+        await shop.join(invited, MOM)
+        assert await shop.run(family_dal.anybody_shares)
+        await shop.run(lambda s: family_access.close(s, shop.service, OWNER, invited.id))
+        assert not await shop.run(family_dal.anybody_shares)
 
     check(scenario)

@@ -10,7 +10,7 @@ from aiogram.utils.text_decorations import html_decoration as hd
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.middlewares.i18n import JsonI18n
-from bot.services.family_premium_pool import owner_premium_allowance
+from bot.services.family_premium_pool import PremiumPeriod, only_reads, owner_premium_allowance
 from bot.services.message_audit import (
     log_user_message_delivery as log_user_message_delivery,
 )
@@ -274,24 +274,25 @@ class TariffWorkerPremiumMixin(
                 logger.warning("Premium squads for tariff %s have no accessible nodes", tariff.key)
                 return
 
-            fresh_premium_used = await self._premium_usage_for_user(
-                sub.panel_user_uuid,
+            fresh = await self._premium_usage_with_people(
+                session,
+                sub,
                 node_uuids,
-                start_date,
-                end_date,
+                PremiumPeriod.of(
+                    premium_period_start,
+                    now,
+                    previous_premium_period_start if same_period else None,
+                ),
                 panel_username=panel_username,
             )
-            people_used = await self._people_premium_usage(
-                session, sub, node_uuids, start_date, end_date
-            )
-            if fresh_premium_used is None or people_used is None:
+            if fresh is None:
                 return
-            fresh_premium_used += people_used
+            fresh_premium_used, counted_from = fresh
             premium_used = self._premium_usage_with_partial_stats_floor(
                 sub,
                 fresh_premium_used,
                 node_uuids,
-                start_date,
+                counted_from,
                 end_date,
                 same_period=same_period,
             )
@@ -495,7 +496,10 @@ class TariffWorkerPremiumMixin(
         sub.premium_topup_used_bytes = premium_topup_used
         sub.premium_used_bytes = int(premium_used)
         sub.premium_is_limited = bool(should_limit)
-        sub.premium_period_start_at = premium_period_start
+        start_moved = same_period and previous_premium_period_start != premium_period_start
+        if not (start_moved and only_reads(session)):
+            # A start that has moved is stored together with the numbers of the people.
+            sub.premium_period_start_at = premium_period_start
         if not premium_unlimited_override and not unmetered_premium_access and not quiet:
             await self._maybe_warn_premium_squad_limit(
                 session,

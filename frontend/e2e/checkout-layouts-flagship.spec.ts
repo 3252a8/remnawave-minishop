@@ -626,11 +626,17 @@ test.describe("gift", () => {
     const window = await openGift(page, "compact");
     const delivery = block(window, "delivery");
     await expect(delivery).toContainText("ссылку на подарок");
-    await delivery.getByRole("checkbox").click();
+    const byEmail = delivery.getByRole("checkbox", { name: "Отправить подарок по email" });
+    await byEmail.click();
     await delivery.getByRole("textbox").fill("friend@example.test");
-    await delivery.getByRole("checkbox").click();
-    await delivery.getByRole("checkbox").click();
+    await byEmail.click();
+    await byEmail.click();
     await expect(delivery.getByRole("textbox")).toHaveValue("friend@example.test");
+    // A gift is anonymous until the buyer says otherwise.
+    const sender = delivery.getByRole("checkbox", { name: /Показать получателю моё имя/ });
+    await expect(sender).not.toBeChecked();
+    await sender.click();
+    await expect(sender).toBeChecked();
     await expect(window.locator(".co-ribbon")).toHaveCount(0);
   });
 
@@ -641,7 +647,11 @@ test.describe("gift", () => {
       const delivery = block(window, "delivery");
       await expect(delivery).toContainText("ссылку на подарок");
       await expect(delivery.getByRole("radio")).toHaveCount(0);
-      await expect(delivery.getByRole("checkbox")).toHaveCount(0);
+      // Only the name is left to choose, and it does not need a letter.
+      await expect(delivery.getByRole("checkbox")).toHaveCount(1);
+      await expect(
+        delivery.getByRole("checkbox", { name: /Показать получателю моё имя/ })
+      ).not.toBeChecked();
     }
   });
 });

@@ -30,6 +30,7 @@ APP_PAGES = frozenset(
         "partner-clients",
         "partner-commissions",
         "partner-withdrawals",
+        "family",
         "gifts",
         "gift-new",
         "settings",

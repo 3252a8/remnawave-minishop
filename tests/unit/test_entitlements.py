@@ -145,6 +145,39 @@ def test_admin_settings_feature_probe_avoids_the_full_manifest():
     assert payload["features"] == ["reports"]
 
 
+@pytest.mark.parametrize("features_only", [False, True])
+@pytest.mark.parametrize(
+    "enabled,somebody_shares,expected",
+    [
+        (True, False, ["reports", "shared_access"]),
+        (False, False, ["reports"]),
+        (False, True, ["reports", "shared_access"]),
+    ],
+)
+def test_shared_access_is_named_while_it_is_sold_or_used(
+    enabled, somebody_shares, expected, features_only
+):
+    register(FeaturePlugin({"reports"}))
+    settings = make_settings(FAMILY_ACCESS_ENABLED=enabled)
+    run_setup(PluginContext(settings=settings))
+    shares = AsyncMock(return_value=somebody_shares)
+    with patch("db.dal.family_dal.anybody_shares", shares):
+        response = asyncio.run(_admin_settings_response(settings, features_only=features_only))
+
+    assert json.loads(response.text)["features"] == expected
+    # The switch alone answers the question.
+    assert shares.await_count == (0 if enabled else 1)
+
+
+@pytest.mark.parametrize("features_only", [False, True])
+def test_a_failed_read_is_not_reported_as_an_absent_feature(features_only):
+    with (
+        patch("db.dal.family_dal.anybody_shares", AsyncMock(side_effect=OSError("down"))),
+        pytest.raises(OSError, match="down"),
+    ):
+        asyncio.run(_admin_settings_response(make_settings(), features_only=features_only))
+
+
 async def _admin_settings_response(settings: Settings, *, features_only: bool = False):
     request = SimpleNamespace(
         app={"settings": settings, "async_session_factory": _AsyncSessionFactory()},

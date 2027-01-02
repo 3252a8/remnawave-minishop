@@ -115,7 +115,7 @@ html.theme-key-my-theme [data-part-base="card"] {
 | --- | --- |
 | `devices.summary` | Лимит устройств и докупка мест |
 | `devices.card` | Подключённое устройство |
-| `devices.family` | Вход в раздел «Близкие» |
+| `devices.family` | Вход в раздел «Доступ для близких» |
 | `install.picker` | Выбор платформы и приложения |
 | `install.step` | Шаг инструкции |
 | `install.subscription` | Ссылка подписки с QR-кодом и копированием |
@@ -468,7 +468,7 @@ html.theme-key-my-theme [data-part-base="card"] {
 | --- | --- |
 | `data-sub` | `active` — подписка оплачена и идёт; `expiring` — закончится меньше чем через сутки (как надпись «Скоро закончится»; тема меняет порог — `data-sub-expiring`); `inactive` — была и закончилась; `trial` — идёт пробный период; `none` — подписки не было или посетитель не вошёл |
 | `data-traffic` | `ok` — меньше 80 % лимита или лимита нет; `low` — 80 % и больше (как порог докупки; тема меняет порог — `data-traffic-low`); `depleted` — лимит исчерпан |
-| `data-screen` | открытый экран кабинета: `home`, `devices`, `invite`, `support`, `settings`, `install`, `notifications`, `security`, `payment-history`, `partner`, `status`, `surveys`, `trial`, `admin` |
+| `data-screen` | открытый экран кабинета: `home`, `devices`, `family`, `invite`, `support`, `settings`, `install`, `notifications`, `security`, `payment-history`, `partner`, `status`, `surveys`, `trial`, `admin` |
 
 ```css
 [data-sub="expiring"] [data-part="home.subscription"] {

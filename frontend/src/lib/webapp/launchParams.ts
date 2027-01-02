@@ -5,7 +5,9 @@ export function referralStartParam(value: unknown): string {
   if (typeof value !== "string") return "";
   const raw = decodeInvitationPayload(value.trim());
   if (
-    /^(?:promo|plan|gift|family|ticket|admin|ext|page)_/i.test(raw) ||
+    /^(?:promo|plan|gift|ticket|admin|ext|page)_/i.test(raw) ||
+    // Only an invitation: a shop may have codes of its own with this word.
+    /^family_[a-z0-9_-]{43}$/i.test(raw) ||
     /^(?:home|plans|checkout|invite|partner|install|trial|devices|support|settings|notifications|payment-history|security|status|admin|extensions|balance|gifts)$/i.test(
       raw
     ) ||

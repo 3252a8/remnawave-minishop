@@ -385,7 +385,7 @@
               {#if usersStore.userDetailTab === "devices"}
                 {#key openedUser.user_id}
                   <UserDevicesTab {at} {fmtDate} userId={openedUser.user_id} />
-                  <UserFamilyCard {at} {fmtDate} userId={openedUser.user_id} />
+                  <UserFamilyCard {at} userId={openedUser.user_id} />
                 {/key}
               {/if}
             </Tabs.Content>

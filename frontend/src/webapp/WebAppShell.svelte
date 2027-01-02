@@ -155,7 +155,7 @@
   style:--side-pad={sidePad === undefined ? undefined : `${sidePad}px`}
 >
   <ThemeEffectSurface name="shell.background" />
-  {#if screen === "install" || screen === "invite" || screen === "partner" || screen === "devices" || screen === "support" || screen === "settings" || screen === "notifications" || screen === "payment-history" || screen === "security" || screen === "status" || screen === "surveys"}
+  {#if screen === "install" || screen === "invite" || screen === "partner" || screen === "devices" || screen === "family" || screen === "support" || screen === "settings" || screen === "notifications" || screen === "payment-history" || screen === "security" || screen === "status" || screen === "surveys"}
     <header class="app-header accent-title" data-part="shell.header">
       <div class="brand-row">
         <BrandMark {brand} />

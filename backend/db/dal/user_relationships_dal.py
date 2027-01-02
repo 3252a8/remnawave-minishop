@@ -1,4 +1,4 @@
-"""Read the complete referral/partner graph without traversing ORM relationships."""
+"""Read the complete graph of connected users without traversing ORM relationships."""
 
 from datetime import UTC, datetime
 
@@ -6,6 +6,8 @@ from sqlalchemy import CompoundSelect, case, func, literal, or_, select, union, 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from db.dal import family_dal
+from db.family_models import FamilyMember
 from db.models import Payment, Subscription, User, UserTelegramAvatar
 from db.partner_models import PartnerClient, PartnerProfile
 
@@ -36,7 +38,19 @@ def relationship_edges_query() -> CompoundSelect:
         .join(invitee, invitee.user_id == PartnerClient.client_user_id)
         .where(inviter.user_id != invitee.user_id)
     )
-    return union_all(referrals, partners)
+    # Access that waits for the owner's renewal is still active, and invitations name nobody yet.
+    families = (
+        select(
+            inviter.user_id.label("source"),
+            invitee.user_id.label("target"),
+            literal("family").label("kind"),
+        )
+        .select_from(FamilyMember)
+        .join(inviter, inviter.user_id == FamilyMember.owner_id)
+        .join(invitee, invitee.user_id == FamilyMember.member_id)
+        .where(FamilyMember.status == family_dal.ACTIVE, inviter.user_id != invitee.user_id)
+    )
+    return union_all(referrals, partners, families)
 
 
 async def has_user_relationships(session: AsyncSession, user_id: int) -> bool:

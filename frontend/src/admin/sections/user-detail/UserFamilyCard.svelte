@@ -11,17 +11,13 @@
   } from "$lib/webapp/adminUserPanelPaths";
   import { unwrap } from "$lib/webapp/publicApi";
   import FamilyMemberCells from "../family/FamilyMemberCells.svelte";
-  import type { DateFormatter, TranslateFn } from "./userDetailTypes";
+  import type { TranslateFn } from "./userDetailTypes";
 
   // Devices that this customer gave to others, or the person who gave theirs. Nothing is
   // drawn for a customer who takes no part in sharing.
   type Family = components["schemas"]["AdminUserFamilyOut"];
   type Member = components["schemas"]["AdminFamilyMemberOut"];
-  let {
-    at,
-    fmtDate,
-    userId,
-  }: { at: TranslateFn; fmtDate: DateFormatter; userId: number | string } = $props();
+  let { at, userId }: { at: TranslateFn; userId: number | string } = $props();
   const api = getAdminApi();
   const users = getUsersStore();
   const reads = new AbortController();
@@ -70,7 +66,11 @@
         title={at("payments_open_user", {}, "Open user card")}
         onopen={owner ? () => openUser(owner.user_id) : undefined}
       />
-      <span>{at("family_devices_given", { count: received.devices })}</span>
+      <span
+        >{received.devices
+          ? at("family_devices_given", { count: received.devices })
+          : at("family_devices_given_unlimited")}</span
+      >
       <AdminButton size="sm" variant="dangerSoft" onclick={() => (closing = received)}
         >{at("family_close")}</AdminButton
       >
@@ -86,14 +86,14 @@
           <th>{at("family_person")}</th>
           <th>{at("family_devices")}</th>
           <th>{at("status")}</th>
-          <th>{at("actions", {}, "Actions")}</th>
+          <th class="family-actions-heading">{at("actions", {}, "Actions")}</th>
         </tr>
       </thead>
       <tbody>
         {#each family.given as member (member.id)}
           <tr>
-            <FamilyMemberCells {member} {at} {fmtDate} onOpenUserCard={openUser} />
-            <td data-label={at("actions", {}, "Actions")}>
+            <FamilyMemberCells {member} {at} onOpenUserCard={openUser} />
+            <td class="admin-cell-actions" data-label={at("actions", {}, "Actions")}>
               <AdminButton size="sm" variant="dangerSoft" onclick={() => (closing = member)}
                 >{at("family_close")}</AdminButton
               >
@@ -116,7 +116,8 @@
   <p class="family-close-hint"
     >{at(closing?.status === "invited" ? "family_close_invitation_hint" : "family_close_hint", {
       name: closing?.name ?? "",
-    })}</p
+    })}
+    {closing?.returns_devices ? at("family_close_devices_hint") : ""}</p
   >
   {#if error}<p class="admin-field-error" role="alert">{error}</p>{/if}
   {#snippet footer()}
@@ -144,8 +145,15 @@
     align-items: center;
     gap: 10px 18px;
   }
+  .family-owner > span {
+    color: var(--admin-muted);
+    font-size: 13px;
+  }
   .family-owner > :global(:last-child) {
     margin-left: auto;
+  }
+  .family-actions-heading {
+    text-align: right;
   }
   .family-close-hint {
     margin: 0;

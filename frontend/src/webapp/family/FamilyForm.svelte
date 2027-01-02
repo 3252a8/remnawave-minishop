@@ -2,7 +2,7 @@
   import Button from "$components/ui/button.svelte";
   import Checkbox from "$components/ui/checkbox.svelte";
   import Input from "$components/ui/input.svelte";
-  import { Minus, Plus } from "$components/ui/icons.js";
+  import { Minus, Plus, Smartphone } from "$components/ui/icons.js";
   import {
     familyDevices,
     familyShares,
@@ -23,6 +23,7 @@
     members,
     member = null,
     busy = false,
+    deviceName = "",
     submitLabel,
     onsubmit,
     extra,
@@ -33,6 +34,8 @@
     members: readonly FamilyMember[];
     member?: FamilyMember | null;
     busy?: boolean;
+    /** The connected device the invitation was started from. */
+    deviceName?: string;
     submitLabel: string;
     onsubmit: (value: FamilyFormValue) => void;
     extra?: Snippet;
@@ -41,11 +44,27 @@
   } = $props();
 
   let name = $state(untrack(() => member?.name ?? ""));
-  let devices = $state(untrack(() => member?.devices ?? 1));
+  /** The plan gives every person a number, or the owner decides whether there is one. */
+  const numbered = $derived(Boolean(plan.capacity || plan.person_limit));
+  let limited = $state(untrack(() => Boolean(numbered || member?.devices)));
+  let chosen = $state(
+    untrack(() => member?.devices || plan.person_limit || Math.max(1, member?.occupied ?? 1))
+  );
+  const devices = $derived(limited ? chosen : 0);
   let sharePremium = $state(untrack(() => member?.share_premium ?? false));
 
+  const changed = $derived(
+    !member ||
+      name.trim() !== member.name ||
+      devices !== member.devices ||
+      sharePremium !== member.share_premium
+  );
+  const ready = $derived(!busy && Boolean(name.trim()) && changed);
+
   // Devices in use are not taken away here. Whoever has more in use than given keeps the number.
-  const least = $derived(member ? Math.min(member.devices, Math.max(1, member.occupied ?? 1)) : 1);
+  const least = $derived(
+    member ? Math.min(member.devices || plan.devices_left, Math.max(1, member.occupied ?? 1)) : 1
+  );
   const most = $derived(Math.max(member?.devices ?? 1, maxDevicesFor(plan, member)));
   const index = $derived(
     member ? members.findIndex((item) => item.id === member.id) + 1 : members.length + 1
@@ -69,35 +88,57 @@
   class="family-form"
   onsubmit={(event) => {
     event.preventDefault();
-    if (!busy && name.trim()) onsubmit({ name: name.trim(), devices, share_premium: sharePremium });
+    if (ready) onsubmit({ name: name.trim(), devices, share_premium: sharePremium });
   }}
 >
+  {#if deviceName}
+    <p class="family-device">
+      <Smartphone size={19} aria-hidden="true" />
+      <span>{t("wa_family_give_hint", { device: deviceName })}</span>
+    </p>
+  {/if}
   <label class="family-field">
     <span>{t("wa_family_name_label")}</span>
     <Input bind:value={name} maxlength={40} required autocomplete="off" />
   </label>
-  <div class="family-count">
-    <span id="family-devices-label">{t("wa_family_devices_label")}</span>
-    <div role="group" aria-labelledby="family-devices-label">
-      <Button
-        type="button"
-        variant="secondary"
-        size="icon"
-        aria-label={t("wa_family_fewer")}
-        disabled={devices <= least}
-        onclick={() => (devices -= 1)}><Minus size={18} /></Button
-      >
-      <output aria-live="polite">{devices}</output>
-      <Button
-        type="button"
-        variant="secondary"
-        size="icon"
-        aria-label={t("wa_family_more")}
-        disabled={devices >= most}
-        onclick={() => (devices += 1)}><Plus size={18} /></Button
-      >
+  {#if !numbered}
+    <label class="family-check">
+      <Checkbox bind:checked={limited} />
+      <span>
+        <strong>{t("wa_family_limit")}</strong>
+        <small>{t("wa_family_limit_hint")}</small>
+      </span>
+    </label>
+  {/if}
+  {#if limited}
+    <div class="family-count">
+      <span id="family-devices-label">{t("wa_family_devices_label")}</span>
+      <div role="group" aria-labelledby="family-devices-label">
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          aria-label={t("wa_family_fewer")}
+          disabled={chosen <= least}
+          onclick={() => (chosen -= 1)}><Minus size={18} /></Button
+        >
+        <output aria-live="polite">{chosen}</output>
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          aria-label={t("wa_family_more")}
+          disabled={chosen >= most}
+          onclick={() => (chosen += 1)}><Plus size={18} /></Button
+        >
+      </div>
     </div>
-  </div>
+  {/if}
+  {#if plan.person_limit}
+    <p>
+      {t("wa_family_person_limit", { devices: familyDevices(t, language, plan.person_limit) })}
+    </p>
+  {/if}
   {#if plan.capacity}
     <div class="family-split">
       <FamilyBar {parts} label={t("wa_family_devices_label")} />
@@ -106,7 +147,7 @@
     </div>
   {/if}
   {#if plan.premium_title}
-    <label class="family-premium">
+    <label class="family-check">
       <Checkbox bind:checked={sharePremium} />
       <span>
         <strong>{t("wa_family_premium", { title: plan.premium_title })}</strong>
@@ -114,7 +155,8 @@
       </span>
     </label>
   {/if}
-  <Button type="submit" class="wide" disabled={busy || !name.trim()}>{submitLabel}</Button>
+  {#if plan.shares_traffic}<p>{t("wa_family_fact_traffic")}</p>{/if}
+  <Button type="submit" class="wide" disabled={!ready}>{submitLabel}</Button>
   {@render extra?.()}
 </form>
 
@@ -161,20 +203,30 @@
     font-size: 13px;
     line-height: 1.45;
   }
-  .family-premium {
+  .family-device {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  .family-device :global(svg) {
+    flex: none;
+    color: var(--accent);
+  }
+  .family-check {
     display: flex;
     align-items: flex-start;
     gap: 12px;
     cursor: pointer;
   }
-  .family-premium span {
+  .family-check span {
     display: grid;
     gap: 2px;
   }
-  .family-premium strong {
+  .family-check strong {
     font-size: 14px;
   }
-  .family-premium small {
+  .family-check small {
     color: var(--muted);
     font-size: 13px;
     line-height: 1.45;

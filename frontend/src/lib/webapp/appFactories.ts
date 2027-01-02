@@ -408,10 +408,10 @@ export function createAppFactories({
           gift: true,
           renew_hwid_devices: false,
           gift_recipient_email: giftState.recipientEmail.trim() || null,
+          gift_show_sender: giftState.showSender,
         });
         if (response.ok) {
           giftState.receiptId = Number(response.payment_id || 0);
-          giftState.incoming = false;
           giftState.open = true;
         }
         return response;

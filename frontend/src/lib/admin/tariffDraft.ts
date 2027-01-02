@@ -60,6 +60,7 @@ export interface TariffDraft extends UnknownRecord {
   premium_traffic_limit_strategy: string;
   hwid_device_limit: string | number;
   family_members: string | number;
+  family_member_devices: string | number;
   conversion_rate_rub_per_gb: string | number;
   day_conversion_from_cheaper: string | number;
   day_conversion_from_dearer: string | number;
@@ -169,6 +170,7 @@ export function emptyTariffDraft(): TariffDraft {
     premium_traffic_limit_strategy: "",
     hwid_device_limit: "",
     family_members: "",
+    family_member_devices: "",
     conversion_rate_rub_per_gb: "",
     day_conversion_from_cheaper: "",
     day_conversion_from_dearer: "",
@@ -451,6 +453,7 @@ export function draftFromTariff(tariff: UnknownRecord, defaultCurrency = "rub"):
     premium_traffic_limit_strategy: String(tariff.premium_traffic_limit_strategy || ""),
     hwid_device_limit: scalarDraftValue(tariff.hwid_device_limit),
     family_members: Number(tariff.family_members) || "",
+    family_member_devices: Number(tariff.family_member_devices) || "",
     conversion_rate_rub_per_gb: scalarDraftValue(tariff.conversion_rate_rub_per_gb),
     day_conversion_from_cheaper: scalarDraftValue(tariff.day_conversion_from_cheaper),
     day_conversion_from_dearer: scalarDraftValue(tariff.day_conversion_from_dearer),
@@ -647,8 +650,12 @@ export function tariffFromDraft(draft: TariffDraft, fallbackCurrency = "rub"): U
   const hwidLimit = parseIntNumber(draft.hwid_device_limit);
   if (hwidLimit !== null) tariff.hwid_device_limit = hwidLimit;
   const familyMembers = parseIntNumber(draft.family_members);
-  if (familyMembers && draft.billing_model === "period" && !parseNumber(draft.monthly_gb, 0))
-    tariff.family_members = familyMembers;
+  const personDevices = parseIntNumber(draft.family_member_devices);
+  if (draft.billing_model === "period") {
+    if (familyMembers) tariff.family_members = familyMembers;
+    // Kept without places too: people invited earlier still live by it until they leave.
+    if (personDevices) tariff.family_member_devices = personDevices;
+  }
   const hwidPackages = packageSetFromRows(draft.hwidRows, "count", defaultCurrency, {
     sharedNumberKeys: ["traffic_bonus_gb"],
   });

@@ -71,15 +71,21 @@ async def prepare(
             await family_access.close_membership(session, service, member, "account_merged")
         elif await _has_own_subscription(session, other_id):
             await family_access.close_membership(session, service, member, "own_subscription")
-    if source is not None and source.status == family_dal.ACTIVE:
-        if target is not None and target.status == family_dal.ACTIVE:
-            await family_access.close_membership(session, service, source, "account_merged")
-        elif (
-            source.paused_at is None
-            and await _has_profile(session, target_user_id)
-            and not await service.end_family_access(session, source_user_id)
-        ):
-            raise family_access.FamilyAccessError("family_panel_unavailable", 502)
+    both = [member for member in (source, target) if member and member.status == family_dal.ACTIVE]
+    if len(both) > 1:
+        # One person keeps one access: the one that works now, else the surviving account's.
+        works = both[1].paused_at is None or both[0].paused_at is not None
+        await family_access.close_membership(
+            session, service, both[0] if works else both[1], "account_merged"
+        )
+    if (
+        source is not None
+        and source.status == family_dal.ACTIVE
+        and source.paused_at is None
+        and await _has_profile(session, target_user_id)
+        and not await service.end_family_access(session, source_user_id)
+    ):
+        raise family_access.FamilyAccessError("family_panel_unavailable", 502)
 
 
 async def finish(session: AsyncSession, service: SubscriptionService, owners: set[int]) -> None:

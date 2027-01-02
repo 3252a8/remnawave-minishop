@@ -52,6 +52,8 @@ def _settings(**overrides):
         "PANEL_API_URL": "https://panel.example.com/api",
         "PANEL_API_KEY": "panel-key",
         "trusted_proxies": ["127.0.0.1", "172.16.0.0/12"],
+        "FAMILY_ACCESS_ENABLED": False,
+        "tariffs_config": None,
     }
     base.update(overrides)
     return _SettingsNamespace(**base)
@@ -275,6 +277,43 @@ class SettingsAlertsTests(unittest.TestCase):
             )
         )
         self.assertNotIn("smtp_incomplete", _alert_ids(alerts))
+
+
+class FamilyAccessAlertsTests(unittest.TestCase):
+    def _sharing(self, *tariffs, enabled=True):
+        catalog = SimpleNamespace(
+            enabled_tariffs=[SimpleNamespace(family_members=places) for places in tariffs]
+        )
+        return health.family_access_alerts(
+            _settings(FAMILY_ACCESS_ENABLED=enabled, tariffs_config=catalog)
+        )
+
+    def test_sharing_without_places_in_any_enabled_tariff_reported(self):
+        for alerts in (
+            self._sharing(0, 0),
+            self._sharing(),
+            health.family_access_alerts(_settings(FAMILY_ACCESS_ENABLED=True, tariffs_config=None)),
+        ):
+            self.assertEqual(_alert_ids(alerts), ["family_access_no_places"])
+            self.assertEqual(alerts[0].severity, "warning")
+            self.assertEqual(alerts[0].sections, ("settings", "tariffs"))
+
+    def test_sharing_with_places_or_switched_off_not_reported(self):
+        self.assertEqual(self._sharing(0, 2), [])
+        self.assertEqual(self._sharing(0, enabled=False), [])
+
+    def test_unreadable_tariffs_leave_it_to_their_own_alert(self):
+        class Broken(_SettingsNamespace):
+            @property
+            def tariffs_config(self):
+                raise ValueError("tariffs")
+
+        self.assertEqual(health.family_access_alerts(Broken(FAMILY_ACCESS_ENABLED=True)), [])
+
+    def test_reported_with_the_other_local_checks(self):
+        request = SimpleNamespace(remote=None, headers={})
+        alerts = health.local_alerts(request, _settings(FAMILY_ACCESS_ENABLED=True), {})
+        self.assertIn("family_access_no_places", _alert_ids(alerts))
 
 
 class ProxyAlertsTests(unittest.TestCase):
@@ -539,6 +578,7 @@ class HealthLocaleKeysTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             local = health.data_dir_alerts(_settings(), app_root=Path(tmpdir))
         local += health.settings_alerts(_settings(SUBSCRIPTION_MINI_APP_URL=None, REDIS_URL=None))
+        local += health.family_access_alerts(_settings(FAMILY_ACCESS_ENABLED=True))
         for alert in local:
             self.assertIn(alert.message_key or alert.id, known)
 

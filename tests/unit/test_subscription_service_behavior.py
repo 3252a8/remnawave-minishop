@@ -3485,6 +3485,14 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SubscriptionServiceActiveDetailsTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        alone = patch(
+            "bot.services.family_traffic_pool.family_dal.shares_traffic",
+            AsyncMock(return_value=False),
+        )
+        alone.start()
+        self.addCleanup(alone.stop)
+
     def _local_active_sub(self) -> SimpleNamespace:
         return SimpleNamespace(
             subscription_id=7,

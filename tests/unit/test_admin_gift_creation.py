@@ -108,6 +108,8 @@ class AdminGiftCreationTests(IsolatedAsyncioTestCase):
         self.assertEqual(result["link"], "https://shop.example.test/?gift=" + "R" * 43)
         self.assertEqual(result["telegram_link"], "https://t.me/example_bot?start=gift_" + "R" * 43)
         self.assertEqual(result["delivery_status"], "pending")
+        # A gift of the shop itself does not name the administrator.
+        self.assertIs(self.gift.show_sender, False)
         self.assertEqual(result["devices"], 3)
         self.assertEqual(self.payment.funding_source, "admin_grant")
         self.assertEqual(self.payment.fulfilled_by_admin_id, 10)

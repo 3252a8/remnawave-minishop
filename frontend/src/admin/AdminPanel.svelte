@@ -12,6 +12,7 @@
     isAdminSectionVisible,
     requiredFeatureForAdminSection,
     resolveAdminSectionId,
+    sectionHeadings,
   } from "./sections/registry";
   import { createAdminSectionComponentLoader, type DynamicComponent } from "./adminLazyComponents";
   import { createAdminStores, type AdminApi } from "./adminStores";
@@ -69,7 +70,6 @@
   type SettingsPath = string[];
   type LanguageOption = { value: string; label: string; flag?: string };
   type LanguageChangeMeta = { section: "admin"; adminSection: string };
-  type SectionMeta = { title: string; subtitle: string };
   type NavGroup = {
     id: string;
     order: number;
@@ -191,7 +191,9 @@
       (section) => !section.hideInNavigation && isAdminSectionVisible(section, featureSet)
     );
   });
-  const mainSections = $derived(visibleSections.filter((section) => !standsInSettings(section)));
+  const mainSections = $derived(
+    visibleSections.filter((section) => !standsInSettings(section) && !section.tabOf)
+  );
   const settingsMenuGroups = $derived(settingsMenu(at, visibleSections));
   const NAV_GROUPS: NavGroup[] = $derived.by(() => {
     void $adminExtensionRevision;
@@ -208,17 +210,9 @@
         })),
     })).filter((group) => group.items.length);
   });
-  const SECTION_META: Record<string, SectionMeta> = $derived.by(() => {
+  const SECTION_META = $derived.by(() => {
     void $adminExtensionRevision;
-    return Object.fromEntries(
-      ADMIN_SECTIONS.map((section) => [
-        section.id,
-        {
-          title: at(section.titleI18nKey, {}, section.fallbackTitle),
-          subtitle: at(section.subtitleI18nKey, {}, section.fallbackSubtitle),
-        },
-      ])
-    );
+    return sectionHeadings(at);
   });
   const SECTION_BY_ID = $derived.by(() => {
     void $adminExtensionRevision;

@@ -90,6 +90,7 @@ class WebAppRouteContractTests(unittest.TestCase):
             ("GET", "/invite/{subsection}"): "index_route",
             ("GET", "/partner/{subsection}"): "index_route",
             ("GET", "/devices"): "index_route",
+            ("GET", "/family"): "index_route",
             ("GET", "/settings"): "index_route",
             ("GET", "/settings/notifications"): "index_route",
             ("GET", "/settings/payments"): "index_route",

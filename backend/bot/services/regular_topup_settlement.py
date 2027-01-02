@@ -119,6 +119,7 @@ async def _current_period(
     strategy: str,
     now: datetime,
     previous: RegularTopupPeriod | None = None,
+    people_used: int = 0,
 ) -> RegularTopupPeriod:
     summary = await tariff_dal.get_hwid_device_entitlement_summary(
         session, subscription_id=sub.subscription_id, at=now, include_future=False
@@ -133,12 +134,14 @@ async def _current_period(
         traffic_used_bytes=0,
         hwid_device_bonus_bytes=source._hwid_traffic_bonus_bytes_from_summary(summary),
     )
+    # Traffic of the people this customer shares with comes out of the same quota.
+    served = used + people_used
     observed_overflow = previous.observed_overflow_bytes if previous else 0
     if previous is not None and allowance > 0:
         # A quota reduction cannot retroactively charge traffic served under a
         # larger (or unlimited) quota, including traffic since the last poll.
         # Only the served part survives; unused expired quota is not retained.
-        possibly_served = max(0, used - observed_overflow)
+        possibly_served = max(0, served - observed_overflow)
         if previous.allowance_bytes > 0:
             possibly_served = min(previous.allowance_bytes, possibly_served)
         allowance = max(
@@ -147,7 +150,7 @@ async def _current_period(
     if allowance > 0:
         observed_overflow = max(
             observed_overflow,
-            min(max(0, int(sub.topup_balance_bytes or 0)), max(0, used - allowance)),
+            min(max(0, int(sub.topup_balance_bytes or 0)), max(0, served - allowance)),
         )
     return RegularTopupPeriod(
         period_start_at=period_start,
@@ -272,8 +275,12 @@ async def settle_regular_topup(
     now: datetime,
     usage_source: RegularUsageSource | None = None,
     manual_reset: bool = False,
+    people_used_bytes: int = 0,
 ) -> int:
-    """Close regular periods using their own quotas; keep unconfirmed history safe."""
+    """Close regular periods using their own quotas; keep unconfirmed history safe.
+
+    ``people_used_bytes`` is what people with shared access spent in the period of ``sub``.
+    """
     lifetime_used = subscription_service._extract_lifetime_used_traffic(panel_user_data)
     balance = max(0, int(getattr(sub, "topup_balance_bytes", 0) or 0))
     current_start = _period_lifetime_start(used_bytes, lifetime_used)
@@ -309,6 +316,14 @@ async def settle_regular_topup(
         if used_bytes < state.observed_used_bytes:
             return 0  # stale/out-of-order panel statistics must not restore usage
         zero_period_ended = used_bytes == 0 and current_date > state.period_start_at
+        spent_by_people = 0
+        if zero_period_ended and state.allowance_bytes > 0:
+            # Only other people used the subscription, but the pack pays for their excess too.
+            spent_by_people = min(
+                balance,
+                max(state.observed_overflow_bytes, people_used_bytes - state.allowance_bytes, 0),
+            )
+            sub.topup_balance_bytes = balance - spent_by_people
         _save_period(
             sub,
             await _current_period(
@@ -322,9 +337,10 @@ async def settle_regular_topup(
                 strategy,
                 now,
                 previous=None if zero_period_ended else state,
+                people_used=0 if zero_period_ended else people_used_bytes,
             ),
         )
-        return 0
+        return spent_by_people
     ended_used = current_start - state.lifetime_start_bytes
     if ended_used < state.observed_used_bytes:
         return 0  # an incoherent reset snapshot is not evidence of a closed period
@@ -336,7 +352,9 @@ async def settle_regular_topup(
         # allowance. A manual reset need not align with the scheduled calendar.
         overflow = max(
             state.observed_overflow_bytes,
-            max(0, ended_used - state.allowance_bytes) if state.allowance_bytes > 0 else 0,
+            max(0, ended_used + people_used_bytes - state.allowance_bytes)
+            if state.allowance_bytes > 0
+            else 0,
         )
         consumed = min(balance, overflow)
     elif same_strategy and periods == 1:
@@ -359,7 +377,7 @@ async def settle_regular_topup(
             )
         overflow = max(
             state.observed_overflow_bytes,
-            max(0, ended_used - allowance) if allowance > 0 else 0,
+            max(0, ended_used + people_used_bytes - allowance) if allowance > 0 else 0,
         )
         consumed = consume_topup_overflow(
             balance_bytes=balance, traffic_used_bytes=overflow, allowance_bytes=0

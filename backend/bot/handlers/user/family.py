@@ -2,6 +2,7 @@
 
 import logging
 import re
+from collections.abc import Callable
 
 from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
@@ -16,6 +17,7 @@ from bot.services.family_links import FAMILY_TOKEN_PATTERN
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.utils.callback_answer import callback_message, safe_answer_callback
 from bot.utils.plurals import integer_plural_form
+from bot.utils.text_sanitizer import name_for_others
 from config.settings import Settings
 from db.dal import user_dal
 from db.models import User
@@ -26,6 +28,17 @@ router = Router(name="user_family")
 logger = logging.getLogger(__name__)
 
 ACCEPT_PREFIX = "family:accept:"
+# In the cabinet these two refusals are the second line under a heading.
+_HEADINGS = {
+    "family_own_link": "wa_arrival_own_link",
+    "family_already_open": "wa_arrival_already_open",
+}
+
+
+def _refusal(translate: Callable[..., str], code: str) -> str:
+    text = translate(f"wa_{code}")
+    heading = _HEADINGS.get(code)
+    return f"{translate(heading)}. {text}" if heading else text
 
 
 async def show_family_invitation(
@@ -35,6 +48,7 @@ async def show_family_invitation(
     user: User,
     settings: Settings,
     i18n_data: dict,
+    subscription_service: SubscriptionService,
     session: AsyncSession,
 ) -> None:
     i18n: JsonI18n | None = i18n_data.get("i18n_instance")
@@ -44,23 +58,32 @@ async def show_family_invitation(
         await message.answer(_("user_is_banned"))
         return
     try:
-        member = await family_access.invitation(session, token, int(user.user_id))
+        member = await family_access.invitation(session, settings, token, int(user.user_id))
     except FamilyAccessError as exc:
-        await message.answer(_(f"wa_{exc.code}"))
+        await message.answer(_refusal(_, exc.code))
         return
     conflict, _ends_at = await family_access.acceptance_conflict(session, int(user.user_id))
+    owner_id = int(member.owner_id)
+    conflict = conflict or await family_access.owner_conflict(
+        session, subscription_service, owner_id
+    )
     if conflict:
         await message.answer(_(f"wa_{conflict}"))
         return
-    owner = await user_dal.get_user_by_id(session, int(member.owner_id))
-    name = str(getattr(owner, "first_name", "") or getattr(owner, "username", "") or "")
-    form = integer_plural_form(member.devices, language)
+    owner = await user_dal.get_user_by_id(session, owner_id)
+    name = name_for_others(owner.first_name, owner.username) if owner else ""
+    plan = await family_access.owner_plan(session, subscription_service, owner_id)
+    devices = plan.devices_of(member)
+    form = integer_plural_form(devices, language) if devices else "unlimited"
+    terms = _(f"family_invitation_devices_{form}", count=devices)
+    if plan.tariff is not None and plan.tariff.monthly_gb:
+        terms += " " + _("family_invitation_traffic")
     text = "\n\n".join(
         [
             _("family_invitation_title", name=hd.quote(name))
             if name
             else _("family_invitation_title_unnamed"),
-            _(f"family_invitation_devices_{form}", count=member.devices),
+            terms,
         ]
     )
     await message.answer(
@@ -115,7 +138,7 @@ async def accept_family_callback(
     except FamilyAccessError as exc:
         await session.rollback()
         known = exc.code.startswith("family_")
-        await message.answer(_(f"wa_{exc.code}" if known else "user_is_banned"))
+        await message.answer(_refusal(_, exc.code) if known else _("user_is_banned"))
         return
     except Exception:
         await session.rollback()

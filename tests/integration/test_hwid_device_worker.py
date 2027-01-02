@@ -77,6 +77,7 @@ class HwidDeviceWorkerTests(unittest.IsolatedAsyncioTestCase):
         )
         sub = SimpleNamespace(
             subscription_id=15,
+            user_id=42,
             panel_user_uuid="panel-user",
             end_date=datetime(2099, 1, 1, tzinfo=UTC),
             hwid_device_limit=3,
@@ -137,6 +138,7 @@ class HwidDeviceWorkerTests(unittest.IsolatedAsyncioTestCase):
         )
         sub = SimpleNamespace(
             subscription_id=16,
+            user_id=42,
             panel_user_uuid="panel-user",
             end_date=datetime(2099, 1, 1, tzinfo=UTC),
             hwid_device_limit=3,
@@ -191,6 +193,7 @@ class HwidDeviceWorkerTests(unittest.IsolatedAsyncioTestCase):
         )
         sub = SimpleNamespace(
             subscription_id=10,
+            user_id=42,
             panel_user_uuid="panel-user",
             end_date=datetime(2099, 1, 1, tzinfo=UTC),
             hwid_device_limit=2,
@@ -236,6 +239,7 @@ class HwidDeviceWorkerTests(unittest.IsolatedAsyncioTestCase):
         )
         sub = SimpleNamespace(
             subscription_id=13,
+            user_id=42,
             panel_user_uuid="panel-user",
             end_date=datetime(2099, 1, 1, tzinfo=UTC),
             hwid_device_limit=0,
@@ -280,6 +284,7 @@ class HwidDeviceWorkerTests(unittest.IsolatedAsyncioTestCase):
         )
         sub = SimpleNamespace(
             subscription_id=14,
+            user_id=42,
             panel_user_uuid="panel-user",
             end_date=datetime(2099, 1, 1, tzinfo=UTC),
             hwid_device_limit=3,
@@ -324,6 +329,7 @@ class HwidDeviceWorkerTests(unittest.IsolatedAsyncioTestCase):
         )
         sub = SimpleNamespace(
             subscription_id=11,
+            user_id=42,
             panel_user_uuid="panel-user",
             end_date=datetime(2099, 1, 1, tzinfo=UTC),
             hwid_device_limit=3,
@@ -370,6 +376,7 @@ class HwidDeviceWorkerTests(unittest.IsolatedAsyncioTestCase):
         )
         sub = SimpleNamespace(
             subscription_id=12,
+            user_id=42,
             panel_user_uuid="panel-user",
             end_date=datetime(2099, 1, 1, tzinfo=UTC),
             hwid_device_limit=3,

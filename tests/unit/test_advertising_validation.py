@@ -9,7 +9,12 @@ from pydantic import ValidationError
 
 from bot.app.web.admin_api_impl.activity_schemas import AdCreateBody, AdToggleBody
 from bot.services.advertising.imports import export_csv, normalize_csv
-from bot.services.advertising.validation import landing_path, minor_units, start_code
+from bot.services.advertising.validation import (
+    is_reserved,
+    landing_path,
+    minor_units,
+    start_code,
+)
 
 
 @pytest.mark.parametrize(
@@ -20,6 +25,7 @@ from bot.services.advertising.validation import landing_path, minor_units, start
         "promo_code",
         "plan_basic",
         "gift_a",
+        "family_sale",
         "admin_x",
         "ticket_a",
         "webapp_auth_x",
@@ -33,6 +39,15 @@ from bot.services.advertising.validation import landing_path, minor_units, start
 def test_codes_reject_reserved_or_nonportable_payloads(value: str) -> None:
     with pytest.raises(ValueError):
         start_code(value)
+
+
+def test_a_published_family_code_works_but_an_invitation_is_not_a_code() -> None:
+    assert start_code("family_sale", published=True) == "family_sale"
+    assert not is_reserved("family_sale")
+    for code in ("family_" + "R" * 43, "gift_a"):
+        assert is_reserved(code)
+        with pytest.raises(ValueError):
+            start_code(code, published=True)
 
 
 @pytest.mark.parametrize("cost", [math.nan, math.inf, -1, 100000001])

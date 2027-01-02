@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Literal
 
@@ -14,10 +13,10 @@ from bot.infra.invite_policies import (
     decide_invite,
     has_invite_policies,
 )
+from bot.services.family_links import family_link_token
 from bot.utils.invite_links import decode_invitation_payload, invitation_link_prefix
-from bot.utils.traffic_reset import aware_utc
 from config.settings import Settings
-from db.dal import family_dal, gift_dal, partner_dal, payment_dal, user_dal
+from db.dal import gift_dal, partner_dal, payment_dal, user_dal
 from db.models import User
 
 ReferralLookupSource = Literal["webapp", "telegram_start"]
@@ -258,7 +257,7 @@ async def _lookup_referrer(
     value = decode_invitation_payload(raw_referral_param, invitation_link_prefix(settings))
     if not value:
         return _ReferralLookupResult(RegistrationInviteStatus.MISSING)
-    if value.startswith(("gift_", "family_")):
+    if value.startswith("gift_") or family_link_token(value):
         return _ReferralLookupResult(RegistrationInviteStatus.INVALID)
     if not referral_program_enabled(settings):
         return _ReferralLookupResult(RegistrationInviteStatus.INVALID)
@@ -441,6 +440,19 @@ async def _apply_invite_policy(context: InvitePolicyContext) -> RegistrationInvi
     )
 
 
+async def _opens_shared_access(
+    session: AsyncSession, settings: Settings, token: str, current_user_id: int | None
+) -> bool:
+    # The service reads order terms, which are built on this module.
+    from bot.services.family_access import FamilyAccessError, invitation
+
+    try:
+        await invitation(session, settings, token, current_user_id)
+    except FamilyAccessError:
+        return False
+    return True
+
+
 async def _evaluate_core_invite(
     session: AsyncSession,
     raw_value: str,
@@ -474,22 +486,11 @@ async def _evaluate_core_invite(
             if payment is not None and payment.status == "succeeded"
             else RegistrationInviteStatus.INVALID,
         )
-    if raw_value.startswith("family_"):
-        token = raw_value.removeprefix("family_")
-        invited = (
-            await family_dal.by_token(session, token)
-            if re.fullmatch(r"[A-Za-z0-9_-]{43}", token)
-            else None
-        )
-        expires_at = aware_utc(invited.invite_expires_at) if invited is not None else None
+    if token := family_link_token(raw_value):
         return RegistrationInviteCheck(
             enabled=registration_invite_only_enabled(settings),
             status=RegistrationInviteStatus.VALID
-            if invited is not None
-            and invited.status == family_dal.INVITED
-            and invited.owner_id != current_user_id
-            and expires_at is not None
-            and expires_at > datetime.now(UTC)
+            if await _opens_shared_access(session, settings, token, current_user_id)
             else RegistrationInviteStatus.INVALID,
         )
     if raw_value.lower().startswith("p_"):

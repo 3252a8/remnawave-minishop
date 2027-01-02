@@ -48,6 +48,7 @@ DOCUMENT_RESERVED_ROOTS = frozenset(
         "auth",
         "checkout",
         "devices",
+        "family",
         "extensions",
         "docs",
         "fonts",

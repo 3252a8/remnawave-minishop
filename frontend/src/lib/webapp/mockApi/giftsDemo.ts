@@ -6,7 +6,11 @@ import { DEV_MOCK } from "../previewMock.js";
 import { jsonBody } from "../demoMockRuntime.js";
 import { PAYMENT_PROVIDER_DEMO_METHODS } from "../previewMock/paymentProviders";
 
-const gift = (id: number, status = "ready"): GiftView => ({
+/** The links of the demo: an anonymous gift, and one whose buyer allowed the name. */
+const ANONYMOUS = "R".repeat(43);
+const NAMED = "N".repeat(43);
+const SENDER = "Анна";
+const gift = (id: number, status = "ready", token = ANONYMOUS): GiftView => ({
   gift_id: id,
   payment_id: id,
   status,
@@ -19,9 +23,8 @@ const gift = (id: number, status = "ready"): GiftView => ({
   created_at: "2026-09-05T12:00:00Z",
   activated_at: status === "activated" ? "2026-09-05T13:00:00Z" : null,
   activation_end_at: null,
-  link: status === "ready" ? `https://example.com/?gift=${"R".repeat(43)}` : null,
-  telegram_link:
-    status === "ready" ? `https://t.me/minishop_demo_bot?start=gift_${"R".repeat(43)}` : null,
+  link: status === "ready" ? `https://example.com/?gift=${token}` : null,
+  telegram_link: status === "ready" ? `https://t.me/minishop_demo_bot?start=gift_${token}` : null,
   owned: true,
   claimed_by_me: false,
   conflict: "",
@@ -32,6 +35,7 @@ const gift = (id: number, status = "ready"): GiftView => ({
   delivery_status: "sent",
   delivered_at: "2026-09-05T12:01:00Z",
   extends_subscription: false,
+  sender_name: null,
 });
 let gifts = [gift(4101), gift(4100, "activated")];
 /** Of every kind (`?gift_demo=several`): a long name, one opened, one taken back. */
@@ -292,6 +296,7 @@ export function giftsDemoResponse(path: string, options: RequestInit, fullPath =
       ok: true,
       email_available: demo !== "no-email",
       enabled: demoGiftsEnabled && demo !== "disabled",
+      sender_name: demo === "no-name" ? null : String(DEV_MOCK.data.user?.first_name || SENDER),
       plans: (DEV_MOCK.data.plans as DemoRecord[]).filter(
         (plan) => !plan.sale_mode || plan.sale_mode === "subscription"
       ),
@@ -307,7 +312,7 @@ export function giftsDemoResponse(path: string, options: RequestInit, fullPath =
           Number(body.duration_days || Number(body.months) * 30)
     );
     const created = {
-      ...gift(++nextId),
+      ...gift(++nextId, "ready", body.gift_show_sender ? NAMED : ANONYMOUS),
       tariff_title: String(plan?.tariff_name || "Premium"),
       duration_days: Number(body.duration_days || Number(body.months) * 30 || 90),
       recipient_email: String(body.gift_recipient_email || "") || null,
@@ -359,6 +364,7 @@ export function giftsDemoResponse(path: string, options: RequestInit, fullPath =
         ...gift(5100, status),
         owned: token.startsWith("O"),
         extends_subscription: token.startsWith("E"),
+        sender_name: token.startsWith("N") ? SENDER : null,
         recipient_email: null,
         delivery_status: null,
         link: null,

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { setTrafficUnitLabel } from "$lib/webapp/trafficUnit.svelte";
   import { onMount, tick, untrack } from "svelte";
+  import { cameForArrival } from "./lib/webapp/arrival.svelte";
   import { startCheckoutTemplate } from "./webapp/checkout/checkoutTemplate.svelte.js";
   import CheckoutWaiting from "./webapp/checkout/CheckoutWaiting.svelte";
   import { createShellTheme } from "./webapp/shellTheme.svelte";
@@ -672,8 +673,9 @@
       topupModalOpen,
     }),
     getWindowSearch: () => window.location.search,
-    hasCheckoutEntry: () =>
-      Boolean(initialCheckoutDeeplink || readCheckoutDeeplink() || readCheckoutPromoDeeplink()),
+    hasDestination: () =>
+      Boolean(initialCheckoutDeeplink || readCheckoutDeeplink() || readCheckoutPromoDeeplink()) ||
+      cameForArrival(),
     hydrateSupportUnread,
     initialAdminSectionFromLocation,
     isDocsDemo: () => isDocsDemo,

@@ -1,42 +1,33 @@
 import type { components } from "$lib/api/openapi.generated.js";
 import type { PendingPaymentView } from "$lib/webapp/types.js";
+import { cameByLink, dropArrivalLink, isArrivalToken, linkedArrivalToken } from "./arrivalLinks.js";
 import { GIFT_STORAGE_KEY as STORAGE_KEY } from "./session.js";
 
 export type GiftView = components["schemas"]["GiftView"];
+/** A gift as the person who has its link sees it, signed in or not. */
+export type GiftPreview = components["schemas"]["GiftPreviewView"];
 const QUEUE_KEY = "minishop.savedGifts";
 function savedTokens(): string[] {
   const raw: unknown = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
-  return Array.isArray(raw)
-    ? raw.filter(
-        (token): token is string => typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token)
-      )
-    : [];
+  return Array.isArray(raw) ? raw.filter(isArrivalToken) : [];
 }
 
 function readGiftToken(): { token: string; entryIntent: boolean } {
   if (typeof window === "undefined") return { token: "", entryIntent: false };
+  const linked = linkedArrivalToken("gift");
   try {
-    const query = new URLSearchParams(window.location.search);
-    const queryToken = query.get("gift") || "";
     const saved = savedTokens();
     const previous = localStorage.getItem(STORAGE_KEY) || "";
-    const token = queryToken || previous || saved[0] || "";
-    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
-      return { token: queryToken ? "X".repeat(43) : "", entryIntent: Boolean(queryToken) };
-    }
+    const token = linked || previous || saved[0] || "";
+    if (!isArrivalToken(token)) return { token: "", entryIntent: false };
     localStorage.setItem(STORAGE_KEY, token);
     localStorage.setItem(
       QUEUE_KEY,
-      JSON.stringify([
-        ...new Set(
-          [token, ...saved, previous].filter((value) => /^[A-Za-z0-9_-]{43}$/.test(value))
-        ),
-      ])
+      JSON.stringify([...new Set([token, ...saved, previous].filter(isArrivalToken))])
     );
-    return { token, entryIntent: Boolean(queryToken) };
+    return { token, entryIntent: cameByLink("gift", token, Boolean(linked)) };
   } catch {
-    const queryToken = new URLSearchParams(window.location.search).get("gift") || "";
-    return { token: queryToken, entryIntent: Boolean(queryToken) };
+    return { token: linked, entryIntent: Boolean(linked) };
   }
 }
 
@@ -44,7 +35,6 @@ const initialGift = readGiftToken();
 export const giftState = $state({
   token: initialGift.token,
   entryIntent: initialGift.entryIntent,
-  incoming: true,
   open: false,
   purchaseRequested: false,
   enabled: false,
@@ -55,6 +45,7 @@ export const giftState = $state({
   pending: null as PendingPaymentView | null,
   receiptId: 0,
   recipientEmail: "",
+  showSender: false,
 });
 
 export function forgetGift(): void {
@@ -69,7 +60,5 @@ export function forgetGift(): void {
   } catch {
     /* Storage may be unavailable in private browsing. */
   }
-  const url = new URL(window.location.href);
-  url.searchParams.delete("gift");
-  window.history.replaceState(window.history.state, "", url);
+  dropArrivalLink("gift");
 }

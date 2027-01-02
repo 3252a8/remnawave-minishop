@@ -47,4 +47,11 @@ describe("problems of the settings", () => {
     expect(problemTarget(alert("redis_not_configured"))).toBeNull();
     expect(problemScreen(alert("bot_token_invalid"))).toBeUndefined();
   });
+
+  it("leads to the tariffs when sharing is on without places for people", () => {
+    const places = { ...alert("family_access_no_places"), sections: ["settings", "tariffs"] };
+    expect(concernsSettings(places)).toBe(true);
+    expect(problemScreen(places)).toBe("connection");
+    expect(problemTarget(places)).toMatchObject({ path: ["connection"], section: "tariffs" });
+  });
 });

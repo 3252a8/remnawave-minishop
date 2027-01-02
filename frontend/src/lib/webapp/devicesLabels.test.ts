@@ -12,6 +12,7 @@ import {
 
 const t = (key: string, vars: Record<string, unknown> = {}, fallback = ""): string => {
   if (key === "wa_devices_count") return `${String(vars.current)}/${String(vars.max)}`;
+  if (key === "wa_devices_count_unlimited") return `Connected: ${String(vars.current)}`;
   if (key === "wa_devices_unlimited") return "Unlimited";
   return fallback || key;
 };
@@ -29,6 +30,7 @@ describe("devicesLabels", () => {
 
   it("treats a zero limit as unlimited", () => {
     expect(devicesLimitLabel({ max_devices: 0 }, t)).toBe("Unlimited");
+    expect(devicesCountLabel({ current_devices: 2, max_devices: 0 }, t)).toBe("Connected: 2");
     expect(devicesPercent({ current_devices: 2, max_devices: 0 })).toBe(100);
   });
 

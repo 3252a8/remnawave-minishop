@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from bot.middlewares.i18n import JsonI18n
 from bot.services.email_auth_service import EmailAuthService
 from bot.services.gift_email import render_gift_email
+from bot.services.gift_sender import gift_sender_name
 from bot.services.subscription_gifts import gift_url
 from config.settings import Settings
 from db.dal import gift_dal, message_log_dal, payment_dal, user_dal
@@ -42,7 +43,11 @@ async def deliver_gift_email(
     language = user.language_code if user is not None else settings.DEFAULT_LANGUAGE
     link = gift_url(settings.SUBSCRIPTION_MINI_APP_URL, str(gift.token))
     content = render_gift_email(
-        settings, i18n, language=language or settings.DEFAULT_LANGUAGE, link=link
+        settings,
+        i18n,
+        language=language or settings.DEFAULT_LANGUAGE,
+        link=link,
+        sender_name=await gift_sender_name(session, gift),
     )
     try:
         await EmailAuthService(settings, i18n).send_rendered_email(

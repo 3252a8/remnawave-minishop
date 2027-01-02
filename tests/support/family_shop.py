@@ -5,15 +5,33 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
+import warnings
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+from aiohttp.web_exceptions import NotAppKeyWarning
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from bot.app.web.admin_api_impl import family as admin_family
+from bot.app.web.admin_api_impl.auth import admin_auth_middleware
+from bot.app.web.admin_api_impl.users_traffic_reset import admin_user_traffic_reset_route
+from bot.app.web.context import (
+    BOT_USERNAME,
+    SESSION_FACTORY,
+    SETTINGS,
+    SUBSCRIPTION_SERVICE,
+    WEBAPP_RATE_LIMIT_BUCKETS,
+    WEBAPP_RATE_LIMIT_LOCK,
+)
+from bot.app.web.webapp import family
+from bot.app.web.webapp.family_avatar import family_avatar_route
+from bot.app.web.webapp_auth import create_webapp_session_token
 from bot.services import family_access
 from bot.services.account_checkout_merge import merge_confirmed_accounts
 from bot.services.family_access import FamilyAccessError
@@ -21,19 +39,31 @@ from bot.services.family_access_worker import family_access_tick
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import get_settings
 from config.tariffs_config import TariffsConfig
-from db.dal import subscription_dal
+from db.dal import family_dal, subscription_dal
 from db.family_models import FamilyMember
-from db.models import Subscription, User
+from db.models import Payment, Subscription, User
 
 URL = os.environ.get("CORE_PERFORMANCE_TEST_DATABASE_URL", "")
 needs_postgres = pytest.mark.skipif(not URL, reason="Disposable PostgreSQL URL is required")
 
 OWNER, MOM, FRIEND, FATHER = 101, 102, 103, 104
-MAIN, PREMIUM = str(uuid.uuid4()), str(uuid.uuid4())
+MAIN, PREMIUM, EXTRA = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+GIB = 1024**3
+LIMITS = {
+    "basic": 5,
+    "plus": 10,
+    "unlimited": 0,
+    "lite": 1,
+    "extra": 5,
+    "endless": 5,
+    "quota": 5,
+    "small": 5,
+    "capped": 0,
+}
 
 
 def _catalog() -> TariffsConfig:
-    def tariff(key: str, devices: int, people: int) -> dict[str, Any]:
+    def tariff(key: str, devices: int, people: int, **values: Any) -> dict[str, Any]:
         return {
             "key": key,
             "names": {"en": key},
@@ -48,15 +78,27 @@ def _catalog() -> TariffsConfig:
             "premium_monthly_gb": 65,
             "hwid_device_limit": devices,
             "family_members": people,
+            **values,
         }
 
+    no_premium: dict[str, Any] = {"premium_squad_uuids": [], "premium_monthly_gb": None}
     return TariffsConfig.model_validate(
         {
             "default_tariff": "basic",
             "tariffs": [
-                tariff("basic", 5, 2),
-                tariff("plus", 10, 4),
-                tariff("lite", 1, 0),
+                tariff("basic", LIMITS["basic"], 2),
+                tariff("plus", LIMITS["plus"], 4),
+                # Without a device limit there is nothing to divide.
+                tariff("unlimited", LIMITS["unlimited"], 3),
+                tariff("lite", LIMITS["lite"], 0),
+                tariff("metered", 5, 0, monthly_gb=100),
+                # A server that no other tariff has.
+                tariff("extra", LIMITS["extra"], 2, squad_uuids=[MAIN, EXTRA]),
+                # Only regular traffic: without a limit, then with one.
+                tariff("endless", LIMITS["endless"], 2, **no_premium),
+                tariff("quota", LIMITS["quota"], 2, monthly_gb=100, **no_premium),
+                tariff("small", LIMITS["small"], 2, monthly_gb=40, **no_premium),
+                tariff("capped", LIMITS["capped"], 2, family_member_devices=3),
                 {
                     "key": "packs",
                     "names": {"en": "packs"},
@@ -78,6 +120,11 @@ class FakePanel:
         self.available = True
         # Profiles the panel refuses to change.
         self.broken: set[str] = set()
+        # Connected devices by profile; the panel does not answer for an unknown one.
+        self.devices: dict[str, list[str]] = {}
+        # Profiles for which the request for devices never ends, so the client gives up.
+        self.hanging: set[str] = set()
+        self.asked_together = self._asking = 0
 
     async def create_panel_user(self, **kwargs: Any) -> dict[str, Any]:
         reference = str(uuid.uuid4())
@@ -95,6 +142,7 @@ class FakePanel:
             "telegramId": kwargs["telegram_id"],
             "description": kwargs["description"],
             "tag": kwargs["tag"],
+            "userTraffic": {"usedTrafficBytes": 0, "lifetimeUsedTrafficBytes": 0},
         }
         return {"response": dict(self.users[reference])}
 
@@ -113,11 +161,85 @@ class FakePanel:
     async def get_user_by_uuid(self, reference: str, **_: Any) -> dict[str, Any] | None:
         return dict(self.users[reference]) if reference in self.users else None
 
+    async def get_user_by_uuid_lookup(self, reference: str) -> dict[str, Any]:
+        user = self.users.get(reference)
+        return {"ok": user is not None, "user": user, "not_found": self.available and user is None}
+
+    async def reset_user_traffic(self, reference: str) -> bool:
+        if not self.available or reference in self.broken:
+            return False
+        self.restart(reference)
+        return True
+
+    async def get_user_devices(
+        self, reference: str, *, force_refresh: bool = False
+    ) -> list[dict[str, Any]] | None:
+        self._asking += 1
+        self.asked_together = max(self.asked_together, self._asking)
+        await asyncio.sleep(0.01)
+        self._asking -= 1
+        if reference in self.hanging:
+            raise TimeoutError
+        if not self.available or reference not in self.devices:
+            return None
+        return [{"hwid": hwid} for hwid in self.devices[reference]]
+
+    def spend(self, reference: str, used: int) -> None:
+        """Set the counter of regular traffic."""
+        self.users[reference]["userTraffic"] = {
+            "usedTrafficBytes": used,
+            "lifetimeUsedTrafficBytes": 500 * GIB,
+        }
+
+    def use(self, reference: str, count: int) -> None:
+        """Spend regular traffic as a device does: both counters grow."""
+        traffic = self.users[reference]["userTraffic"]
+        self.users[reference]["userTraffic"] = {key: traffic[key] + count for key in traffic}
+
+    def restart(self, reference: str) -> None:
+        """A new period of the profile: only the counter of the period starts from zero."""
+        user = self.users[reference]
+        user["userTraffic"] = {**user["userTraffic"], "usedTrafficBytes": 0}
+        user["lastTrafficResetAt"] = datetime.now(UTC).isoformat()
+
     async def get_users_by_filter(self, **_: Any) -> list[dict[str, Any]]:
         return []
 
     def squads(self, reference: str) -> set[str]:
         return {item["uuid"] for item in self.users[reference]["activeInternalSquads"]}
+
+
+class Site:
+    """Requests to the web part of the shop, signed in as a customer or not at all."""
+
+    def __init__(self, client: TestClient[Any, Any], shop: FamilyShop) -> None:
+        self.client = client
+        self.shop = shop
+
+    def _headers(self, user_id: int | None) -> dict[str, str]:
+        if user_id is None:
+            return {}
+        token = create_webapp_session_token(self.shop.service.settings, user_id)
+        return {"Authorization": f"Bearer {token}"}
+
+    async def get(self, path: str, user_id: int | None = None) -> tuple[int, dict[str, Any]]:
+        async with self.client.get(path, headers=self._headers(user_id)) as response:
+            return response.status, await response.json()
+
+    async def post(
+        self, path: str, user_id: int | None = None, **body: Any
+    ) -> tuple[int, dict[str, Any]]:
+        async with self.client.post(path, headers=self._headers(user_id), json=body) as response:
+            return response.status, await response.json()
+
+    async def picture(self, path: str, user_id: int | None = None) -> tuple[int, str, bytes]:
+        async with self.client.get(path, headers=self._headers(user_id)) as response:
+            return response.status, response.content_type, await response.read()
+
+    async def family(self, user_id: int = OWNER) -> dict[str, Any]:
+        status, payload = await self.get("/api/family", user_id)
+        assert (status, payload["ok"]) == (200, True)
+        return payload
 
 
 class FamilyShop:
@@ -130,6 +252,8 @@ class FamilyShop:
                 "FAMILY_ACCESS_INVITE_DAYS": 3,
                 "FAMILY_ACCESS_CHOICE_DAYS": 7,
                 "REDIS_URL": "",
+                "SUBSCRIPTION_MINI_APP_URL": "https://shop.test",
+                "WEBAPP_SESSION_SECRET": "family-session-secret",
             }
         )
         # A class of its own: the shop of these tests must not change the settings of others.
@@ -150,7 +274,7 @@ class FamilyShop:
     ) -> None:
         end_at = datetime.now(UTC) + timedelta(days=days)
         reference = str(uuid.uuid4())
-        devices = {"basic": 5, "plus": 10, "lite": 1}[tariff]
+        devices = LIMITS[tariff]
         self.panel.users[reference] = {
             "uuid": reference,
             "shortUuid": reference[:8],
@@ -160,6 +284,7 @@ class FamilyShop:
             "trafficLimitBytes": 0,
             "activeInternalSquads": [{"uuid": MAIN}, {"uuid": PREMIUM}],
             "telegramId": user_id,
+            "userTraffic": {"usedTrafficBytes": 0, "lifetimeUsedTrafficBytes": 0},
         }
 
         async def add(session: AsyncSession) -> None:
@@ -183,8 +308,48 @@ class FamilyShop:
 
         await self.run(add)
 
+    async def buy(self, user_id: int, tariff: str) -> dict[str, Any] | None:
+        """A paid month, with everything that the payment brings about."""
+
+        async def pay(session: AsyncSession) -> dict[str, Any] | None:
+            payment = Payment(
+                user_id=user_id,
+                amount=200,
+                currency="RUB",
+                status="succeeded",
+                provider="platega",
+                sale_mode=f"subscription@{tariff}",
+                tariff_key=tariff,
+                subscription_duration_months=1,
+            )
+            session.add(payment)
+            await session.flush()
+            result: dict[str, Any] | None = await self.service.activate_subscription(
+                session,
+                user_id,
+                1,
+                200,
+                payment.payment_id,
+                provider="platega",
+                sale_mode=f"subscription@{tariff}",
+                tariff_key=tariff,
+            )
+            return result
+
+        result: dict[str, Any] | None = await self.run(pay)
+        return result
+
+    async def move(self, user_id: int, tariff: str, **values: Any) -> None:
+        """What a change of the tariff leaves on the row."""
+        await self.edit(user_id, tariff_key=tariff, hwid_device_limit=LIMITS[tariff], **values)
+
+    async def connect(self, user_id: int, *hwids: str) -> str:
+        reference = str((await self.need(user_id)).panel_user_uuid)
+        self.panel.devices[reference] = list(hwids)
+        return reference
+
     async def invite(
-        self, name: str, devices: int, *, premium: bool = False, used: int = 1
+        self, name: str, devices: int, *, premium: bool = False, used: int | None = 1
     ) -> FamilyMember:
         return await self.run(
             lambda s: family_access.invite(
@@ -204,6 +369,12 @@ class FamilyShop:
                 s, self.service, token=str(member.token), user_id=user_id
             )
         )
+
+    async def service_subscription(self, session: AsyncSession, user_id: int) -> Subscription:
+        """The row itself, to change within ``run``."""
+        sub = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
+        assert sub is not None
+        return sub
 
     async def active(self, user_id: int) -> Subscription | None:
         return await self.run(
@@ -257,6 +428,54 @@ class FamilyShop:
 
     async def tick(self, *, full: bool = False) -> None:
         await family_access_tick(self.factory, self.service, full=full)
+
+    async def end_of_excess(self) -> None:
+        """The day by which the owner had to free places has come."""
+
+        async def apply(session: AsyncSession) -> None:
+            for member in await family_dal.open_for_owner(session, OWNER):
+                if member.choose_until is not None:
+                    member.choose_until = datetime.now(UTC) - timedelta(seconds=1)
+
+        await self.run(apply)
+
+    @asynccontextmanager
+    async def site(self) -> AsyncIterator[Site]:
+        app = web.Application(middlewares=[admin_auth_middleware])
+        app[SETTINGS] = self.service.settings
+        # Looked up with every request: a test may replace the factory.
+        app[SESSION_FACTORY] = cast(Any, lambda: self.factory())
+        app[SUBSCRIPTION_SERVICE] = self.service
+        app[BOT_USERNAME] = "shop_bot"
+        app[WEBAPP_RATE_LIMIT_BUCKETS] = {}
+        app[WEBAPP_RATE_LIMIT_LOCK] = asyncio.Lock()
+        app.router.add_get("/api/family", family.family_route)
+        app.router.add_get("/api/family/avatar", family_avatar_route)
+        for action, handler in {
+            "invite": family.family_invite_route,
+            "member": family.family_member_route,
+            "close": family.family_close_route,
+            "leave": family.family_leave_route,
+            "invitation": family.family_invitation_route,
+            "accept": family.family_accept_route,
+        }.items():
+            app.router.add_post(f"/api/family/{action}", handler)
+        app.router.add_get("/api/admin/family", admin_family.admin_families_route)
+        app.router.add_get(
+            r"/api/admin/users/{user_id:\d+}/family", admin_family.admin_user_family_route
+        )
+        app.router.add_post(
+            r"/api/admin/users/{user_id:\d+}/traffic-reset", admin_user_traffic_reset_route
+        )
+        app.router.add_post(
+            r"/api/admin/users/{user_id:\d+}/family/{member_id:\d+}/close",
+            admin_family.admin_family_close_route,
+        )
+        with warnings.catch_warnings():
+            # The check of the administrator's role keeps its answer under a plain string key.
+            warnings.simplefilter("ignore", NotAppKeyWarning)
+            async with TestClient(TestServer(app, host="127.0.0.1")) as client:
+                yield Site(client, self)
 
 
 @asynccontextmanager

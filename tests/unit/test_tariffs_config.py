@@ -1,7 +1,9 @@
 import json
 import unittest
 from copy import deepcopy
+from pathlib import Path
 
+from config.settings import Settings
 from config.tariffs_config import TariffsConfig, load_tariffs_config, normalize_currency_key
 
 
@@ -41,7 +43,6 @@ def _valid_config():
 class TariffsConfigTests(unittest.TestCase):
     def test_valid_tariffs_config_loads(self):
         import tempfile
-        from pathlib import Path
 
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "tariffs.json"
@@ -55,7 +56,6 @@ class TariffsConfigTests(unittest.TestCase):
 
     def test_tariffs_config_with_utf8_bom_loads(self):
         import tempfile
-        from pathlib import Path
 
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "tariffs.json"
@@ -485,7 +485,6 @@ class TariffsConfigTests(unittest.TestCase):
 
     def test_missing_config_returns_none(self):
         import tempfile
-        from pathlib import Path
 
         with tempfile.TemporaryDirectory() as tmpdir:
             self.assertIsNone(load_tariffs_config(Path(tmpdir) / "missing.json"))
@@ -791,3 +790,28 @@ class TariffsConfigTests(unittest.TestCase):
 
         self.assertEqual(tariff.premium_monthly_bytes, 0)
         self.assertFalse(tariff.has_premium_squad_limit())
+
+    def test_nobody_can_share_a_plan_until_the_shop_allows_it(self):
+        config = TariffsConfig.model_validate(_valid_config())
+        self.assertEqual(
+            [(item.family_members, item.family_member_devices) for item in config.tariffs],
+            [(0, None), (0, None)],
+        )
+        example = Path(__file__).parents[2] / "data" / "tariffs.example.json"
+        for item in load_tariffs_config(example).tariffs:
+            self.assertEqual(item.family_members, 0, item.key)
+        self.assertFalse(Settings.model_fields["FAMILY_ACCESS_ENABLED"].default)
+
+    def test_a_plan_with_a_traffic_limit_can_be_shared_and_packages_cannot(self):
+        data = _valid_config()
+        data["tariffs"][0].update(family_members=2, family_member_devices=3)
+        tariff = TariffsConfig.model_validate(data).require("standard")
+        self.assertEqual((tariff.family_members, tariff.family_member_devices), (2, 3))
+
+        data["tariffs"][0]["family_member_devices"] = 0
+        with self.assertRaises(ValueError):
+            TariffsConfig.model_validate(data)
+        data = _valid_config()
+        data["tariffs"][1]["family_members"] = 2
+        with self.assertRaisesRegex(ValueError, "period"):
+            TariffsConfig.model_validate(data)

@@ -9,15 +9,7 @@
 
   // The list of screens says that a screen needs attention: on the screen itself this says why
   // and leads to the setting.
-  let {
-    screen,
-    alerts,
-    onjump,
-  }: {
-    screen: SettingsScreenId;
-    alerts: readonly HealthAlert[];
-    onjump: (key: string) => void;
-  } = $props();
+  let { screen, alerts }: { screen: SettingsScreenId; alerts: readonly HealthAlert[] } = $props();
 
   const page = getSettingsPage();
   const at = $derived(page.tools.at);
@@ -31,11 +23,11 @@
       <li class="admin-settings-warning" data-severity={alert.severity}>
         <TriangleAlert size={18} aria-hidden="true" />
         <div class="admin-settings-warning-copy"><p>{problemText(alert, at)}</p></div>
-        {#if target && (target.setting || target.path.length > 1)}
+        {#if target && (target.section || target.setting || target.path.length > 1)}
           <AdminButton
             class="admin-settings-warning-action"
             size="sm"
-            onclick={() => (target.setting ? onjump(target.setting) : page.openPath(target.path))}
+            onclick={() => page.go(target)}
             >{at("settings_problem_show")}<ArrowRight size={14} aria-hidden="true" /></AdminButton
           >
         {/if}

@@ -84,6 +84,8 @@ export interface AdminSectionDescriptor extends FeatureBoundDescriptor {
    * its page and its address, and leaves the main menu.
    */
   settingsGroup?: string;
+  /** The section stands as a tab of this one: it keeps its address and leaves the main menu. */
+  tabOf?: string;
   /** The section is a part of a settings screen: its address opens that place. */
   settingsPath?: readonly string[];
   group: string;

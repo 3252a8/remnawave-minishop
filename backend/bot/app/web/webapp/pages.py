@@ -20,7 +20,7 @@ from .response_helpers import json_response
 # preserving their own handlers, this makes a request such as /admin/themes a
 # normal router 404 rather than a missing information page.
 INFORMATION_PAGE_ROUTE_PATTERN = (
-    r"(?!(?:admin|api|auth|checkout|devices|favicon\.ico|fonts|health|home|icon-192\.png|"
+    r"(?!(?:admin|api|auth|checkout|devices|family|favicon\.ico|fonts|health|home|icon-192\.png|"
     r"manifest\.webmanifest|webapp-sw\.js|icon-512\.png|install|invite|login|open-app|partner|plans|robots\.txt|s|settings|status|"
     r"subscription_webapp\.css|subscription_webapp\.js|support|trial|unsubscribe|"
     r"webapp-default-logo\.webp|webapp-favicon|webapp-logo|webapp-theme-assets|webapp-theme-css|"

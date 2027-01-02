@@ -14,7 +14,7 @@ from bot.infra.event_payloads import ReferralBonusGrantedPayload
 from bot.infra.invite_policies import has_invite_policies
 from bot.middlewares.i18n import JsonI18n
 from bot.services.behavior_events import BotStartedSource, emit_bot_started
-from bot.services.family_links import FAMILY_START_PREFIX, FAMILY_TOKEN_PATTERN
+from bot.services.family_links import FAMILY_START_PREFIX, family_link_token
 from bot.services.gift_links import GIFT_TOKEN_PATTERN
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
@@ -123,7 +123,7 @@ def _existing_user_referral_notice_key(
 @router.message(
     CommandStart(
         magic=F.args.regexp(
-            r"^(?!gift_|family_|ref_|p_|promo_|admin_user_|ticket_|notifications$|(?i:page_)|webapp_auth_)([A-Za-z0-9_\-]{2,64})$"
+            r"^(?!gift_|family_[A-Za-z0-9_\-]{43}$|ref_|p_|promo_|admin_user_|ticket_|notifications$|(?i:page_)|webapp_auth_)([A-Za-z0-9_\-]{2,64})$"
         ).as_("ad_param_match")
     )
 )
@@ -178,13 +178,9 @@ async def start_command_handler(
             await message.answer(_("wa_gift_not_found"))
             return
         await state.update_data(pending_gift_token=gift_token)
-    family_token = None
-    if start_param and start_param.startswith(FAMILY_START_PREFIX):
+    family_token = family_link_token(start_param)
+    if family_token:
         if message.chat.type != "private":
-            return
-        family_token = start_param.removeprefix(FAMILY_START_PREFIX)
-        if not re.fullmatch(FAMILY_TOKEN_PATTERN, family_token):
-            await message.answer(_("wa_family_link_used"))
             return
         await state.update_data(pending_family_token=family_token)
     if gift_token or family_token:
@@ -674,6 +670,7 @@ async def start_command_handler(
             user=db_user,
             settings=settings,
             i18n_data=i18n_data,
+            subscription_service=subscription_service,
             session=session,
         )
         return

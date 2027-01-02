@@ -1,14 +1,14 @@
 <script lang="ts">
   import "./gift-checkout.css";
   import { onMount } from "svelte";
-  import { Gift, CheckCircle2, Clock } from "$components/ui/icons.js";
+  import { Gift, Clock } from "$components/ui/icons.js";
   import Button from "$components/ui/button.svelte";
   import Input from "$components/ui/input.svelte";
   import Checkbox from "$components/ui/checkbox.svelte";
   import Dialog from "$components/ui/dialog.svelte";
   import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import { unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
-  import { giftState, forgetGift, type GiftView } from "$lib/webapp/gifts.svelte.js";
+  import { giftState } from "$lib/webapp/gifts.svelte.js";
   import { buildTariffCatalog, firstAvailableMethod } from "$lib/webapp/tariffs.js";
   import type { BillingStore } from "$lib/webapp/stores/billingStore.js";
   import type {
@@ -23,14 +23,12 @@
   import PaymentCheckoutDialog from "../payment-dialogs/PaymentCheckoutDialog.svelte";
   import GiftCard from "./GiftCard.svelte";
   import GiftEntry from "./GiftEntry.svelte";
+  import GiftSenderOption from "./GiftSenderOption.svelte";
 
   let {
     api,
     billing,
-    userId,
-    userLabel = userId,
     loggedIn,
-    guestPromptBlocked = false,
     enabled,
     methods,
     paymentMethodsDisplayMode = "dropdown",
@@ -40,38 +38,31 @@
     currentLang = "ru",
     t,
     termUnitLabel,
-    onactivated = () => {},
   }: {
     api: ApiClient["api"];
     billing: BillingStore;
-    userId: string;
-    userLabel?: string;
     loggedIn: boolean;
-    guestPromptBlocked?: boolean;
     enabled?: boolean;
     methods: PaymentMethodView[];
     paymentMethodsDisplayMode?: "dropdown" | "buttons" | string;
     t: Translate;
     termUnitLabel: TermUnitLabel;
-    onactivated?: () => unknown;
     pendingPayment?: PendingPaymentView | null;
     checkoutAddonValueAnimationEnabled?: boolean;
     checkoutAddonEditorExpandedByDefault?: boolean;
     currentLang?: string;
   } = $props();
   let plans = $state<PlanView[]>([]);
-  let preview = $state<GiftView | null>(null);
   let error = $state("");
   let busy = $state(false);
   let copied = $state(false);
-  let success = $state(false);
-  let previewLoading = $state(false);
   let sendEmail = $state(false);
   // What was typed stays here while the buyer looks at the other way to give it.
   let recipientEmail = $state("");
   let emailAvailable = $state(false);
+  // The buyer's name as the shop would show it; empty when the account has none.
+  let senderName = $state("");
   let listRequest = 0;
-  let previewRequest = 0;
   const catalog = $derived(buildTariffCatalog(plans));
   const tariffMode = $derived(plans.some((plan) => Boolean(plan.tariff_key)));
   const selectedTariff = $derived(
@@ -88,35 +79,9 @@
         !method.price_managed_externally
     )
   );
-  const incoming = $derived(Boolean(giftState.token && giftState.incoming));
   const receipt = $derived(
     giftState.gifts.find((gift) => gift.payment_id === giftState.receiptId) || null
   );
-  const claimBlocked = $derived(
-    preview?.owned && preview.status === "ready"
-      ? "gift_own"
-      : preview?.status === "revoked"
-        ? "gift_unavailable"
-        : preview && ["activated", "activating"].includes(preview.status) && !preview.claimed_by_me
-          ? "gift_used"
-          : preview?.conflict || ""
-  );
-
-  function errorKey(value: unknown): string {
-    const code = value && typeof value === "object" && "error" in value ? String(value.error) : "";
-    return [
-      "gift_not_found",
-      "gift_unavailable",
-      "gift_own",
-      "gift_used",
-      "gift_tariff_conflict",
-      "gift_recurring_conflict",
-      "gift_activation_retry",
-      "gift_other_activation_pending",
-    ].includes(code)
-      ? code
-      : "gift_activation_retry";
-  }
 
   async function refreshGifts() {
     const request = ++listRequest;
@@ -136,30 +101,11 @@
     }
   }
 
-  async function loadPreview(token: string) {
-    const request = ++previewRequest;
-    previewLoading = true;
-    preview = null;
-    error = "";
-    try {
-      const response = unwrap(
-        await api("/gifts/preview", { method: "POST", body: JSON.stringify({ token }) })
-      );
-      if (request === previewRequest) {
-        preview = response.gift;
-        success = preview.status === "activated" && preview.claimed_by_me;
-      }
-    } catch (value) {
-      if (request === previewRequest) error = errorKey(value);
-    } finally {
-      if (request === previewRequest) previewLoading = false;
-    }
-  }
-
   async function purchase() {
     giftState.purchaseRequested = false;
     sendEmail = false;
     recipientEmail = "";
+    giftState.showSender = false;
     busy = true;
     try {
       const options = unwrap(await api("/gifts/options"));
@@ -167,6 +113,7 @@
       if (!options.enabled) throw new Error("gift_purchase_unavailable");
       plans = options.plans as PlanView[];
       emailAvailable = options.email_available;
+      senderName = options.sender_name || "";
       giftState.open = false;
       billing.openPaymentModal(
         tariffMode,
@@ -180,29 +127,6 @@
     } catch {
       giftState.open = true;
       error = "gift_purchase_unavailable";
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function claim() {
-    if (busy || claimBlocked || !preview) return;
-    busy = true;
-    error = "";
-    try {
-      unwrap(
-        await api("/gifts/claim", {
-          method: "POST",
-          body: JSON.stringify({ token: giftState.token }),
-        })
-      );
-      success = true;
-      await loadPreview(giftState.token);
-      await onactivated();
-      forgetGift();
-      giftState.open = false;
-    } catch (value) {
-      error = errorKey(value);
     } finally {
       busy = false;
     }
@@ -226,17 +150,6 @@
       giftState.gifts = [];
       giftState.pending = null;
       giftState.receiptId = 0;
-    }
-  });
-  $effect(() => {
-    if (loggedIn && giftState.token) {
-      giftState.open = true;
-      giftState.incoming = true;
-      void loadPreview(giftState.token);
-    } else {
-      ++previewRequest;
-      preview = null;
-      success = false;
     }
   });
   $effect(() => {
@@ -265,84 +178,17 @@
   });
 </script>
 
-{#if !loggedIn && giftState.token && giftState.entryIntent && !guestPromptBlocked}
-  <aside class="gift-guest">
-    <Gift size={26} />
-    <div>
-      <strong>{t("wa_gift_received_title")}</strong>
-      <p>{t("wa_gift_login_description")}</p>
-    </div>
-  </aside>
-{/if}
-
 <Dialog
   class="gift-dialog"
   open={loggedIn && giftState.open}
-  title={incoming
-    ? t(success ? "wa_gift_activated_title" : "wa_gift_received_title")
-    : t("wa_gift_my_gifts")}
+  title={t("wa_gift_my_gifts")}
   closeLabel={t("wa_close")}
   onclose={() => {
-    if (
-      incoming &&
-      (success ||
-        error === "gift_not_found" ||
-        ["gift_own", "gift_used", "gift_unavailable"].includes(claimBlocked))
-    )
-      forgetGift();
     if (receipt) giftState.receiptId = 0;
     giftState.open = false;
   }}
 >
-  {#if incoming}
-    <div class="gift-receive">
-      <div class={["gift-hero", { success }]}>
-        {#if success}<CheckCircle2 size={44} />{:else}<Gift size={44} />{/if}
-      </div>
-      {#if !claimBlocked && !error && (success || preview)}<p class="gift-lead">
-          {t(success ? "wa_gift_activated_description" : "wa_gift_receive_description")}
-        </p>{/if}
-      {#if previewLoading}<p role="status">{t("wa_loading")}</p>{/if}
-      {#if preview && !["gift_used", "gift_unavailable"].includes(claimBlocked)}<GiftCard
-          gift={preview}
-          {t}
-          oncopy={copy}
-        />{/if}
-      {#if preview?.extends_subscription && !success}<p class="gift-hint">
-          {t("wa_gift_extension_note")}
-        </p>{/if}
-      {#if error || claimBlocked}<p class="gift-error" role="alert">
-          {t(`wa_${error || claimBlocked}`)}
-        </p>{/if}
-      {#if copied}<p role="status">{t("wa_link_copied")}</p>{/if}
-      {#if success}<Button
-          onclick={() => {
-            forgetGift();
-            giftState.open = false;
-          }}>{t("wa_gift_go_account")}</Button
-        >
-      {:else if preview && !claimBlocked}<p class="gift-hint">
-          {t("wa_gift_confirm_account", { account: userLabel })}
-        </p>
-        <Button disabled={busy} onclick={claim}
-          >{t(
-            busy
-              ? "wa_gift_activating"
-              : error === "gift_activation_retry"
-                ? "wa_gift_retry"
-                : "wa_gift_activate"
-          )}</Button
-        >
-      {:else if !preview && error}<Button
-          variant="secondary"
-          onclick={() => loadPreview(giftState.token)}>{t("wa_gift_retry")}</Button
-        >{/if}
-      {#if !success && !["gift_used", "gift_unavailable"].includes(claimBlocked) && error !== "gift_not_found"}<Button
-          variant="secondary"
-          onclick={() => (giftState.open = false)}>{t("wa_gift_later")}</Button
-        >{/if}
-    </div>
-  {:else if receipt}
+  {#if receipt}
     <div class="gift-receive">
       <div class="gift-hero"><Gift size={44} /></div>
       <h2 class="gift-ready-title">{t("wa_gift_ready_title")}</h2>
@@ -430,15 +276,17 @@
       {emailAvailable}
       bind:byEmail={sendEmail}
       bind:email={recipientEmail}
+      bind:showSender={giftState.showSender}
+      {senderName}
       note={t("wa_gift_purchase_note")}
       label={windows.localizedText(block.label, currentLang)}
       {t}
     />
-  {:else if emailAvailable}
+  {:else if emailAvailable || senderName}
     <div class="gift-email">
-      <label class="gift-email-toggle"
-        ><Checkbox bind:checked={sendEmail} />{t("wa_gift_send_email")}</label
-      >
+      {#if emailAvailable}<label class="gift-email-toggle"
+          ><Checkbox bind:checked={sendEmail} />{t("wa_gift_send_email")}</label
+        >{/if}
       {#if sendEmail}<Input
           id="gift-recipient-email"
           aria-label={t("wa_gift_recipient_email")}
@@ -449,6 +297,11 @@
           placeholder={t("wa_gift_recipient_email")}
         />
       {/if}
+      {#if senderName}<GiftSenderOption
+          bind:checked={giftState.showSender}
+          name={senderName}
+          {t}
+        />{/if}
     </div>
   {/if}
 {/snippet}
@@ -467,25 +320,6 @@
     align-items: center;
     gap: 10px;
     font-weight: 600;
-  }
-  .gift-guest {
-    margin: 20px auto 0;
-    box-sizing: border-box;
-    width: calc(100% - 32px);
-    max-width: 480px;
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    padding: 18px;
-    border-radius: var(--radius-card);
-    background: color-mix(in srgb, var(--accent) 10%, var(--role-surface-raised, var(--panel)));
-    color: var(--accent);
-  }
-  .gift-guest p {
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.5;
-    margin: 5px 0 0;
   }
   .gift-receive {
     display: grid;
@@ -526,9 +360,6 @@
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
-  .gift-hero.success {
-    color: var(--success);
-  }
   .gift-lead {
     text-align: center;
     color: var(--muted);
@@ -542,12 +373,6 @@
     border-radius: var(--radius-inner);
     font-size: 13px;
     line-height: 1.6;
-    margin: 0;
-  }
-  .gift-hint {
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--muted);
     margin: 0;
   }
 </style>

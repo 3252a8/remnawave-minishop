@@ -28,10 +28,11 @@ export function devicesCountLabel(
   maxDevicesOverride?: unknown
 ): string {
   const current = Number(devicesData?.current_devices ?? devicesCount(devicesData));
-  return t("wa_devices_count", {
-    current,
-    max: devicesLimitLabel(devicesData, t, maxDevicesOverride),
-  });
+  const max = devicesLimitLabel(devicesData, t, maxDevicesOverride);
+  // "2 of no limit" is not a phrase: without a limit only the connected ones are counted.
+  return max === t("wa_devices_unlimited")
+    ? t("wa_devices_count_unlimited", { current })
+    : t("wa_devices_count", { current, max });
 }
 
 export function devicesPercent(devicesData: DevicesData, maxDevicesOverride?: unknown): number {

@@ -45,6 +45,8 @@
     redis_not_configured:
       "REDIS_URL is not set — bot dialog states and caches will not survive a restart.",
     smtp_incomplete: "SMTP is partially configured — email login will not work.",
+    family_access_no_places:
+      "Customers are allowed to share a subscription, but no enabled plan has places for other people.",
     proxy_not_trusted:
       "Requests arrive through proxy {remote} which is not in TRUSTED_PROXIES — payment provider webhooks may be rejected by IP.",
     bot_token_invalid: "Telegram rejected BOT_TOKEN — the bot is not working.",

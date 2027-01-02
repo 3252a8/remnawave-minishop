@@ -27,6 +27,8 @@ describe("Mini App start routes", () => {
     ["page_codes", "/invite/codes"],
     ["page_support-new", "/support/new"],
     ["page_security", "/settings/security"],
+    ["page_family", "/family"],
+    ["page_Family", "/family"],
     ["page_status", "/status"],
     ["page_partner-commissions", "/partner/commissions"],
     ["ext_sample__tools__services", "/extensions/sample__tools/services"],
@@ -52,6 +54,14 @@ describe("Mini App start routes", () => {
     expect(miniAppPathFromStartParam("admin")).toBeNull();
     expect(miniAppPathFromStartParam("page_admin")).toBeNull();
     expect(miniAppPathFromStartParam("page_toString")).toBeNull();
+  });
+
+  it("leaves the word family to the shop's own links", () => {
+    // It may already be an invitation or advertising code, and the longer one is a secret.
+    for (const code of ["family", "Family", "family_sale", `family_${"F".repeat(43)}`]) {
+      expect(miniAppPathFromStartParam(code)).toBeNull();
+      expect(miniAppPathFromSearch(`?startapp=${code}`)).toBeNull();
+    }
   });
 
   it("reads the Telegram launch data without losing the nested section", () => {

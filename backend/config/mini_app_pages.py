@@ -8,6 +8,7 @@ SECTION_PATHS = {
     "invite": "invite",
     "partner": "partner",
     "devices": "devices",
+    "family": "family",
     "support": "support",
     "settings": "settings",
     "notifications": "settings/notifications",
@@ -28,7 +29,10 @@ SECTION_PATHS = {
 
 
 def section_start_parameter(section: str) -> str:
-    """Keep existing button payloads and use the page namespace for nested destinations."""
-    if section in {"notifications", "payment-history"} or "/" not in SECTION_PATHS[section]:
+    """Keep existing button payloads and use the page namespace for the others."""
+    if section in {"notifications", "payment-history"}:
+        return section
+    # A shop may already have an invitation or advertising code with the word "family".
+    if section != "family" and "/" not in SECTION_PATHS[section]:
         return section
     return f"page_{section}"

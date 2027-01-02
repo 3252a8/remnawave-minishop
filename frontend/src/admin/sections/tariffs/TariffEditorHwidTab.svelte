@@ -39,8 +39,16 @@
       ? Number(tariffsState.userHwidDeviceLimit || 0)
       : Number(tariffDraft.hwid_device_limit || 0)
   );
-  /** A traffic limit is counted per person, so sharing would hand it out again to each. */
-  const familyAllowed = $derived(!Number(tariffDraft.monthly_gb || 0));
+  const familyHint = $derived(
+    [
+      at(
+        effectiveHwidDeviceLimit
+          ? "tariff_hint_family_members"
+          : "tariff_hint_family_members_unlimited"
+      ),
+      ...(Number(tariffDraft.monthly_gb || 0) ? [at("tariff_hint_family_members_traffic")] : []),
+    ].join(" ")
+  );
   const moveHwidRow: ReorderHandler = moveDraftRowHandler(tariffsStore, "hwidRows");
 
   function addHwidPackageRow(): void {
@@ -80,23 +88,32 @@
       />
     </AdminSettingCard>
     {#if tariffDraft.billing_model !== "traffic"}
-      <AdminSettingCard
-        title={at("tariff_label_family_members")}
-        description={at(
-          familyAllowed ? "tariff_hint_family_members" : "tariff_hint_family_members_traffic"
-        )}
-      >
+      <AdminSettingCard title={at("tariff_label_family_members")} description={familyHint}>
         <Input
           class="input"
           type="number"
           min="0"
           max="50"
           placeholder="0"
-          disabled={!familyAllowed}
-          value={familyAllowed ? tariffDraft.family_members : ""}
+          value={tariffDraft.family_members}
           oninput={draftInputHandler(tariffsStore, "family_members")}
         />
       </AdminSettingCard>
+      {#if !effectiveHwidDeviceLimit && Number(tariffDraft.family_members || 0)}
+        <AdminSettingCard
+          title={at("tariff_label_family_member_devices")}
+          description={at("tariff_hint_family_member_devices")}
+        >
+          <Input
+            class="input"
+            type="number"
+            min="1"
+            max="1000"
+            value={tariffDraft.family_member_devices}
+            oninput={draftInputHandler(tariffsStore, "family_member_devices")}
+          />
+        </AdminSettingCard>
+      {/if}
     {/if}
   </AdminSettingsGroup>
 

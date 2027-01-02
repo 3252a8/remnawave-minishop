@@ -142,6 +142,7 @@ export const APP_SECTION_PATHS = {
   invite: "/invite",
   partner: "/partner",
   devices: "/devices",
+  family: "/family",
   support: "/support",
   settings: "/settings",
   "payment-history": "/settings/payments",

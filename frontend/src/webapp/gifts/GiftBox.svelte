@@ -6,6 +6,7 @@
   import { ArrowRight, Ban, CheckCircle2, Clock, Gift, Mail } from "$components/ui/icons.js";
   import type { CopyTextAction, Translate } from "$lib/webapp/types.js";
   import type { GiftView } from "$lib/webapp/gifts.svelte.js";
+  import { openArrival } from "$lib/webapp/arrival.svelte";
   import { giftState as store } from "$lib/webapp/gifts.svelte.js";
   import LinkActions from "../bonuses/LinkActions.svelte";
   import { fitWords } from "../home/fitWords.js";
@@ -60,8 +61,8 @@
 
   const buy = () => (store.purchaseRequested = true);
   function openWindow(incoming: boolean) {
-    store.incoming = incoming;
-    store.open = true;
+    if (incoming) openArrival("gift");
+    else store.open = true;
   }
   /** The gift the card tells of, unless it is of one received or being paid for. */
   const gift = $derived(received || pending ? null : main);

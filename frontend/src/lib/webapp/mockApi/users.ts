@@ -90,6 +90,23 @@ export function demoInviteesForUser(userId: unknown): DemoAdminUser[] {
     .sort((a, b) => stringDate(b.registration_date) - stringDate(a.registration_date));
 }
 
+/** Owner and person by their places in the users list: the same families as in `familyDemo.ts`. */
+const DEMO_FAMILIES = [
+  [7, 10],
+  [8, 11],
+  [8, 12],
+  [9, 13],
+] as const;
+
+export function demoFamilyRelationships() {
+  const ids = (DATASET.adminUsers || []).map((user) => Number(user.user_id));
+  return DEMO_FAMILIES.flatMap(([owner, person]) =>
+    ids[owner] && ids[person]
+      ? [{ source: ids[owner], target: ids[person], kind: "family" as const }]
+      : []
+  );
+}
+
 function demoDeviceSummary(detail: DemoUserDetail) {
   if (detail.hwid_devices) return detail.hwid_devices;
   const user = detail.user || {};
@@ -130,7 +147,7 @@ export function withDemoReferralSummary(detail: DemoUserDetail): DemoUserDetail 
     has_relationships: Boolean(
       inviter ||
       invitees.length ||
-      demoPartnerRelationships().some(
+      [...demoPartnerRelationships(), ...demoFamilyRelationships()].some(
         (edge) => edge.source === Number(user.user_id) || edge.target === Number(user.user_id)
       )
     ),

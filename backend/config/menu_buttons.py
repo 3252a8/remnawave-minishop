@@ -226,15 +226,19 @@ def validate_menu_button_languages(buttons: list[MenuButton], languages: set[str
 
 
 def configured_menu_buttons(raw: Any) -> list[MenuButton]:
+    """The saved buttons; one that is no longer valid does not take the others with it.
+
+    An update may reserve an address that a shop has used for a page of its own.
+    """
     try:
         return parse_menu_buttons(raw)
     except ValueError as exc:
-        logger.warning("Ignoring invalid MENU_BUTTONS_JSON: %s", exc)
-        return []
+        logger.warning("MENU_BUTTONS_JSON has invalid buttons, they are left out: %s", exc)
+        return valid_menu_buttons(raw)
 
 
-def draft_menu_buttons(raw: Any) -> list[MenuButton]:
-    """The buttons of an editor's draft that are ready; an unfinished one is left out."""
+def valid_menu_buttons(raw: Any) -> list[MenuButton]:
+    """Only the buttons that are valid: also of an editor's draft with an unfinished one."""
     try:
         payload = json.loads(raw) if isinstance(raw, str) else raw
     except (ValueError, RecursionError):

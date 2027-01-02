@@ -1,5 +1,7 @@
 <script lang="ts">
   import { familyState } from "$lib/webapp/family.svelte";
+  import { isTrialSubscription } from "$lib/webapp/subscriptionSources";
+  import FamilyWaiting from "../family/FamilyWaiting.svelte";
   import SharedAccessLine from "../family/SharedAccessLine.svelte";
   import type { ApiClient } from "$lib/webapp/publicApi";
   import { createHomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
@@ -107,6 +109,7 @@
     openPremiumTopupModal = () => {},
     openTariffChangeModal = () => {},
     goSecurity = () => {},
+    goFamily = () => {},
     goStatus = () => {},
     openExternalLink = () => {},
     serverStatusShowOnHome = false,
@@ -165,6 +168,7 @@
     openPremiumTopupModal?: VoidAction;
     openTariffChangeModal?: VoidAction;
     goSecurity?: VoidAction;
+    goFamily?: VoidAction;
     goStatus?: VoidAction;
     openExternalLink?: OpenLinkAction;
     serverStatusShowOnHome?: boolean;
@@ -354,7 +358,12 @@
       {t}
     />
   {:else if block === "subscription"}
-    {#if familyState.shared}<SharedAccessLine access={familyState.shared} {t} />{/if}
+    {#if familyState.shared}
+      <SharedAccessLine access={familyState.shared} onopen={goFamily} {t} />
+    {:else if familyState.token && (!subscription?.active || isTrialSubscription(subscription))}
+      <!-- Whoever has paid cannot take another subscription: for them it is not news. -->
+      <FamilyWaiting {t} />
+    {/if}
     <HomeSubscriptionBlock
       {home}
       {compact}

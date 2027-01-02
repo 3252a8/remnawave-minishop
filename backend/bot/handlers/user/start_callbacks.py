@@ -136,6 +136,7 @@ async def verify_channel_subscription_callback(
             user=db_user,
             settings=settings,
             i18n_data=i18n_data,
+            subscription_service=subscription_service,
             session=session,
         )
         return

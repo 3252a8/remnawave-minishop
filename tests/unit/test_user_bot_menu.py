@@ -64,6 +64,9 @@ class UserBotMenuTests(unittest.TestCase):
             PANEL_API_URL="https://panel.example.com",
             PANEL_API_KEY="token",
             ADMIN_IDS=[42],
+            GIFTS_ENABLED=True,
+            FAMILY_ACCESS_ENABLED=False,
+            FAMILY_ACCESS_ADMIN_ONLY=False,
         )
 
     def _callback_data(self, markup):
@@ -408,6 +411,36 @@ class UserBotMenuTests(unittest.TestCase):
         )
         self.settings.SUBSCRIPTION_MINI_APP_URL = ""
         self.assertFalse(urls(get_admin_panel_keyboard(self.i18n, "en", self.settings)))
+
+    def test_shared_access_is_offered_while_customers_may_use_it(self):
+        self.settings.SUBSCRIPTION_MINI_APP_URL = "https://app.example.com/webapp?lang=en"
+        for enabled, admin_only, offered in (
+            (True, False, True),
+            (True, True, False),
+            (False, False, False),
+            (False, True, False),
+        ):
+            with self.subTest(enabled=enabled, admin_only=admin_only):
+                self.settings.FAMILY_ACCESS_ENABLED = enabled
+                self.settings.FAMILY_ACCESS_ADMIN_ONLY = admin_only
+                markup = get_bot_app_sections_keyboard("en", self.i18n, self.settings)
+                buttons = {
+                    button.text: button.web_app.url
+                    for row in markup.inline_keyboard
+                    for button in row
+                    if button.web_app
+                }
+                self.assertEqual(
+                    buttons.get(self.i18n.gettext("en", "menu_account_family_button")),
+                    "https://app.example.com/webapp/family?lang=en" if offered else None,
+                )
+
+    def test_app_sections_have_a_caption_in_both_languages(self):
+        for language in ("ru", "en"):
+            texts = json.loads(Path(f"locales/{language}.json").read_text(encoding="utf-8"))
+            for section in ("settings", "security", "notifications", "gifts", "family", "partner"):
+                with self.subTest(language=language, section=section):
+                    self.assertTrue(texts[f"menu_account_{section}_button"])
 
     def test_bot_interface_hides_only_referral_action_for_partner_mode(self):
         markup = get_bot_interface_inline_keyboard(

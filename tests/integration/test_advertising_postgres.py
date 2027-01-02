@@ -17,6 +17,7 @@ from bot.services.advertising.capture import (
     claim_visit,
     merge_evidence,
     record_payment_state,
+    resolve_code,
 )
 from bot.services.advertising.imports import (
     build_candidates,
@@ -74,6 +75,18 @@ def scenario(run: Callable[[Any], Awaitable[None]]) -> None:
             await admin.dispose()
 
     asyncio.run(execute())
+
+
+def test_a_campaign_older_than_shared_access_keeps_its_link() -> None:
+    async def run(factory: Any) -> None:
+        async with factory() as session:
+            session.add(AdCampaign(source="Sale", start_param="family_sale", cost=0))
+            await session.flush()
+            campaign, _link = await resolve_code(session, "family_sale")
+            assert campaign is not None
+            assert campaign.source == "Sale"
+
+    scenario(run)
 
 
 def test_public_audience_filters_use_one_ranked_context_and_successful_orders() -> None:

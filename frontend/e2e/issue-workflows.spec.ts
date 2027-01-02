@@ -901,6 +901,9 @@ for (const [device, viewport] of devices) {
         new RegExp(ru.admin_demo_plugin_page)
       );
       await row.getByRole("combobox", { name: ru.admin_broadcast_button_section_select }).click();
+      await expect(
+        page.getByRole("option", { name: ru.admin_broadcast_button_section_family, exact: true })
+      ).toBeVisible();
       await page
         .getByRole("option", { name: ru.admin_broadcast_button_section_install, exact: true })
         .click();
@@ -945,6 +948,9 @@ for (const [device, viewport] of devices) {
     await snapshot(page, `plugin-menu-${device}`);
     await page.getByRole("option", { name: ru.admin_demo_plugin_page }).click();
     await row.getByRole("combobox", { name: ru.admin_menu_buttons_webapp_section }).click();
+    await expect(
+      page.getByRole("option", { name: ru.admin_menu_buttons_section_family, exact: true })
+    ).toBeVisible();
     await page
       .getByRole("option", { name: ru.admin_menu_buttons_section_install, exact: true })
       .click();

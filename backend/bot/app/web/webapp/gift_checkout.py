@@ -21,6 +21,9 @@ def attach_gift_delivery(
     snapshot["gift_recipient_email"] = (
         str(payload.gift_recipient_email or "").strip().lower() or None
     )
+    # Absent in an anonymous gift, as in every gift bought before this choice existed.
+    if payload.gift_show_sender:
+        snapshot["gift_show_sender"] = True
     snapshot.pop("active_context", None)
     snapshot["trial_days_strategy"] = trial_days_strategy
     encoded = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

@@ -133,6 +133,29 @@ class TelegramGiftTests(IsolatedAsyncioTestCase):
         self.assertEqual(data, f"gift:claim:{self.token}")
         self.assertLessEqual(len(data.encode()), 64)
 
+    async def test_preview_names_the_buyer_only_with_permission(self):
+        buyer = User(user_id=10, first_name="Anna & <b>Co", username="anna_k")
+        for allowed, purchaser_id, found, named in (
+            (False, 10, buyer, False),
+            (True, 10, buyer, True),
+            (True, 10, None, False),
+            (True, None, buyer, False),
+        ):
+            with (
+                self.subTest(allowed=allowed, purchaser_id=purchaser_id, found=bool(found)),
+                patch(
+                    "bot.services.gift_sender.user_dal.get_user_by_id",
+                    AsyncMock(return_value=found),
+                ),
+            ):
+                self.gift.show_sender, self.gift.purchaser_id = allowed, purchaser_id
+                await self.preview()
+                text = self.message.answer.await_args.args[0]
+                self.assertEqual("wa_gift_received_title" in text, not named)
+                self.assertEqual("Anna &amp; &lt;b&gt;Co" in text, named)
+                self.assertNotIn("<b>Co", text)
+                self.assertNotIn("anna_k", text)
+
     async def test_confirmation_uses_internal_account_even_when_purchase_disabled(self):
         await self.confirm()
         self.assertEqual(self.claim.await_args.kwargs["user_id"], 20)

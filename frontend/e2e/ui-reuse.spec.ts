@@ -1121,6 +1121,108 @@ for (const width of [1440, 768, 390, 320]) {
   }
 }
 
+for (const [width, theme] of [
+  [1440, "dark"],
+  [1440, "light"],
+  [390, "dark"],
+] as const) {
+  test(`relationship graph shows who shares a subscription at ${width}px ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+    // An owner without invitations of other kinds: the button is there because they share.
+    await page.goto(`/demo/runtime/admin/users/910009?theme_preview=${theme}`);
+    await page.locator('[data-admin-action="show-in-relationships-graph"]').click();
+    const graph = page.locator("[data-relationships-graph]");
+    const canvas = graph.locator(".relationships-canvas");
+    const ready = () =>
+      expect(graph.locator(".relationships-stage")).toHaveAttribute("aria-busy", "false");
+    const shared = graph.locator('.relationships-selection li[data-relationship-kind="family"]');
+    await ready();
+    await expect(shared).toHaveCount(2);
+    await expect(shared.first()).toContainText(/Пользуется подпиской|Uses the subscription/);
+
+    // Every kind has a colour and a line of its own.
+    const lines = await canvas.evaluate((element) => {
+      const { cy } = (element as RelationshipCanvas)._cyreg;
+      return ["referral", "partner", "family"].map((kind) => {
+        const edge = cy.edges(`[kind="${kind}"]`).not(".expired-target").first();
+        return [
+          edge.style("line-color"),
+          edge.style("target-arrow-color"),
+          edge.style("line-style"),
+          edge.style("line-cap"),
+        ];
+      });
+    });
+    expect(lines).toEqual([
+      ["rgb(59,130,246)", "rgb(59,130,246)", "solid", "butt"],
+      ["rgb(217,119,6)", "rgb(217,119,6)", "dashed", "butt"],
+      ["rgb(22,163,74)", "rgb(22,163,74)", "dashed", "round"],
+    ]);
+    const legend = graph.locator(".relationships-legend");
+    await expect(legend).toContainText(/Близкие|Shared access/);
+    await expect(legend.locator("i.family")).toHaveCSS("border-top-color", "rgb(22, 163, 74)");
+    await expect(legend.locator("i.family")).toHaveCSS("border-top-style", "dotted");
+    await graph
+      .locator(".relationships-stage")
+      .screenshot({ path: testInfo.outputPath(`relationships-family-${theme}-${width}.png`) });
+
+    // From the side of a person who uses the subscription.
+    await shared.first().getByRole("button").click();
+    await expect(page).toHaveURL(/focus=91001[23]/);
+    await expect(shared).toHaveCount(1);
+    await expect(shared).toContainText(/Делится подпиской|Shares the subscription/);
+
+    // The same two people can be connected twice: as a partner's client and through sharing.
+    const search = graph.locator('input[type="search"]');
+    await search.fill("910008");
+    await search.press("Enter");
+    await expect(graph.locator('[data-graph-user-id="910008"]')).toHaveClass(/selected/);
+    await expect(shared).toHaveCount(1);
+    const twice = await canvas.evaluate((element) => {
+      const { cy } = (element as RelationshipCanvas)._cyreg;
+      return cy
+        .edges('[source="910008"][target="910011"]')
+        .map((edge) => `${edge.data("kind")} ${Math.round(edge.sourceEndpoint().x)}`);
+    });
+    expect(twice.map((edge) => edge.split(" ")[0]).sort()).toEqual(["family", "partner"]);
+    expect(new Set(twice.map((edge) => edge.split(" ")[1])).size).toBe(2);
+
+    const filter = graph.getByRole("combobox", { name: /Связи|Connections/, exact: true });
+    await filter.click();
+    await page.getByRole("option", { name: /Близкие|Shared access/, exact: true }).click();
+    await expect(page).toHaveURL(/graph_kind=family/);
+    const visible = () =>
+      canvas.evaluate((element) => {
+        const { cy } = (element as RelationshipCanvas)._cyreg;
+        return {
+          people: cy.nodes(":visible").length,
+          kinds: cy.edges(":visible").map((edge) => edge.data("kind")),
+        };
+      });
+    const families = { people: 7, kinds: Array(4).fill("family") };
+    await expect.poll(visible).toEqual(families);
+    await expect(
+      graph.locator('.relationships-selection li:not([data-relationship-kind="family"])')
+    ).toHaveCount(0);
+    await page.reload();
+    await ready();
+    await expect(filter).toContainText(/Близкие|Shared access/);
+    await expect.poll(visible).toEqual(families);
+    await noOverflow(graph);
+    await page.locator(".admin-main").evaluate((element) => element.scrollTo({ top: 0 }));
+    await page.screenshot({
+      path: testInfo.outputPath(`relationships-family-screen-${theme}-${width}.png`),
+      fullPage: true,
+      animations: "disabled",
+    });
+    expect(errors).toEqual([]);
+  });
+}
+
 test("relationship graph omits isolated users and recovers from worker failures", async ({
   page,
 }, testInfo) => {
@@ -1586,9 +1688,8 @@ for (const [device, viewport] of [
     await expect(bonuses).toHaveCount(0);
 
     await page.goto(`${url("received")}&gift=${"R".repeat(43)}`);
-    await expect(page.locator(".gift-dialog")).toBeVisible();
     await expect(
-      page.locator(".gift-dialog").getByRole("button", { name: "Активировать подарок" })
+      page.locator(".arrival-screen").getByRole("button", { name: "Активировать подарок" })
     ).toBeVisible();
     expect(errors).toEqual([]);
   });

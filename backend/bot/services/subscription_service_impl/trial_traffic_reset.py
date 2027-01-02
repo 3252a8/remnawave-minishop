@@ -1,4 +1,4 @@
-"""Start the paid traffic counter independently of the preceding trial."""
+"""Start the paid traffic counter independently of a preceding trial or shared access."""
 
 import asyncio
 import logging
