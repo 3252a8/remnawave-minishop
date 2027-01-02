@@ -33,6 +33,14 @@ export function createUsersStoreSubscriptionActions({
   invalidateUsersQueries,
   refreshOpenedUserDetail,
   refreshUsersList,
+  reportUserActionError = (error: unknown) =>
+    onToast(
+      adminErrorMessage(
+        error,
+        at,
+        at("error_service_unavailable", {}, "The service is unavailable. Try again later.")
+      )
+    ),
 }: {
   api: AdminApi;
   onToast: ToastFn;
@@ -42,20 +50,19 @@ export function createUsersStoreSubscriptionActions({
   invalidateUsersQueries: InvalidateUsersQueries;
   refreshOpenedUserDetail: RefreshOpenedUserDetail;
   refreshUsersList: () => Promise<void> | undefined;
+  reportUserActionError?: (error: unknown) => void;
 }) {
   async function reissueSubscriptionUser() {
     const s = readStateSnapshot();
-    if (!s.openedUser) return;
+    if (!s.openedUser || s.userActionBusy) return;
+    const targetUserId = s.openedUser.user_id;
     applyState((st) => ({ ...st, userActionBusy: true }));
     try {
-      const res = await api(
-        buildAdminUserActionPath(s.openedUser.user_id, "subscription-reissue"),
-        {
-          method: "POST",
-        }
-      );
+      const res = await api(buildAdminUserActionPath(targetUserId, "subscription-reissue"), {
+        method: "POST",
+      });
       if (res?.ok) {
-        invalidateUsersQueries(s.openedUser.user_id);
+        invalidateUsersQueries(targetUserId);
         onToast(
           "email_sent" in res && res.email_sent
             ? at(
@@ -65,13 +72,21 @@ export function createUsersStoreSubscriptionActions({
               )
             : at("user_subscription_reissued", {}, "Subscription link reissued")
         );
-        await refreshOpenedUserDetail(preserveSubscriptionDrafts);
+        applyState((st) =>
+          st.openedUser?.user_id === targetUserId
+            ? { ...st, userSubscriptionReissueOpen: false }
+            : st
+        );
+        if (readStateSnapshot().openedUser?.user_id === targetUserId) {
+          await refreshOpenedUserDetail(preserveSubscriptionDrafts);
+        }
       } else onToast(adminErrorMessage(res, at));
+    } catch (error) {
+      reportUserActionError(error);
     } finally {
       applyState((st) => ({
         ...st,
         userActionBusy: false,
-        userSubscriptionReissueOpen: false,
       }));
     }
   }

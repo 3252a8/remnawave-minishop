@@ -12,6 +12,14 @@ export function createUsersStoreNotificationPreferenceActions({
   readStateSnapshot,
   applyState,
   invalidateUsersQueries,
+  reportUserActionError = (error: unknown) =>
+    onToast(
+      adminErrorMessage(
+        error,
+        at,
+        at("error_service_unavailable", {}, "The service is unavailable. Try again later.")
+      )
+    ),
 }: {
   api: AdminApi;
   onToast: ToastFn;
@@ -19,16 +27,18 @@ export function createUsersStoreNotificationPreferenceActions({
   readStateSnapshot: () => AdminStoreState;
   applyState: ApplyState;
   invalidateUsersQueries: (userId?: number | string) => void;
+  reportUserActionError?: (error: unknown) => void;
 }) {
   async function updateUserNotificationPreferences(
     preferences: NotificationPreferences
   ): Promise<void> {
     const snapshot = readStateSnapshot();
     if (!snapshot.openedUser || snapshot.userActionBusy) return;
+    const targetUserId = snapshot.openedUser.user_id;
     applyState((state) => ({ ...state, userActionBusy: true }));
     try {
       const response = await api(
-        buildAdminUserActionPath(snapshot.openedUser.user_id, "notification-preferences"),
+        buildAdminUserActionPath(targetUserId, "notification-preferences"),
         { method: "PATCH", body: JSON.stringify(preferences) }
       );
       if (!response?.ok) {
@@ -38,9 +48,9 @@ export function createUsersStoreNotificationPreferenceActions({
       const responsePreferences = (
         response as unknown as { notification_preferences: NotificationPreferences }
       ).notification_preferences;
-      invalidateUsersQueries(snapshot.openedUser.user_id);
+      invalidateUsersQueries(targetUserId);
       applyState((state) =>
-        state.openedUserDetail
+        state.openedUser?.user_id === targetUserId && state.openedUserDetail
           ? {
               ...state,
               openedUserDetail: {
@@ -51,6 +61,8 @@ export function createUsersStoreNotificationPreferenceActions({
           : state
       );
       onToast(at("user_notifications_saved", {}, "Notification preferences saved"));
+    } catch (error) {
+      reportUserActionError(error);
     } finally {
       applyState((state) => ({ ...state, userActionBusy: false }));
     }
@@ -77,6 +89,8 @@ export function createUsersStoreNotificationPreferenceActions({
         };
       });
       return true;
+    } catch {
+      return false;
     } finally {
       applyState((state) => ({ ...state, userActionBusy: false }));
     }

@@ -46,6 +46,14 @@ export function createUsersStoreSquadOverrideActions({
   readStateSnapshot,
   applyState,
   invalidateUsersQueries,
+  reportUserActionError = (error: unknown) =>
+    onToast(
+      adminErrorMessage(
+        error,
+        at,
+        at("error_service_unavailable", {}, "The service is unavailable. Try again later.")
+      )
+    ),
 }: {
   api: AdminApi;
   onToast: ToastFn;
@@ -53,24 +61,32 @@ export function createUsersStoreSquadOverrideActions({
   readStateSnapshot: ReadStateSnapshot;
   applyState: ApplyState;
   invalidateUsersQueries: InvalidateUsersQueries;
+  reportUserActionError?: (error: unknown) => void;
 }) {
   async function applySquadOverridesPatch(body: Record<string, unknown>, successMessage: string) {
     const s = readStateSnapshot();
-    if (!s.openedUser) return;
+    if (!s.openedUser || s.userActionBusy) return;
+    const targetUserId = s.openedUser.user_id;
     applyState((st) => ({ ...st, userActionBusy: true }));
     try {
-      const res = await api(buildAdminUserActionPath(s.openedUser.user_id, "squad-overrides"), {
+      const res = await api(buildAdminUserActionPath(targetUserId, "squad-overrides"), {
         method: "PATCH",
         body: JSON.stringify(body),
       });
       if (res?.ok) {
-        invalidateUsersQueries(s.openedUser.user_id);
+        invalidateUsersQueries(targetUserId);
         const panelSquadOverrides = panelSquadOverridesFromResponse(res);
-        applyState((st) => applySquadOverridesSnapshot(st, panelSquadOverrides));
+        applyState((st) =>
+          st.openedUser?.user_id === targetUserId
+            ? applySquadOverridesSnapshot(st, panelSquadOverrides)
+            : st
+        );
         onToast(successMessage);
       } else {
         onToast(adminErrorMessage(res, at));
       }
+    } catch (error) {
+      reportUserActionError(error);
     } finally {
       applyState((st) => ({ ...st, userActionBusy: false }));
     }
@@ -78,21 +94,27 @@ export function createUsersStoreSquadOverrideActions({
 
   async function refreshUserSquadOverrides() {
     const s = readStateSnapshot();
-    if (!s.openedUser) return;
+    if (!s.openedUser || s.userActionBusy) return;
+    const targetUserId = s.openedUser.user_id;
     applyState((st) => ({ ...st, userActionBusy: true }));
     try {
-      const res = await api(
-        buildAdminUserActionPath(s.openedUser.user_id, "squad-overrides/refresh"),
-        { method: "POST" }
-      );
+      const res = await api(buildAdminUserActionPath(targetUserId, "squad-overrides/refresh"), {
+        method: "POST",
+      });
       if (res?.ok) {
-        invalidateUsersQueries(s.openedUser.user_id);
+        invalidateUsersQueries(targetUserId);
         const panelSquadOverrides = panelSquadOverridesFromResponse(res);
-        applyState((st) => applySquadOverridesSnapshot(st, panelSquadOverrides));
+        applyState((st) =>
+          st.openedUser?.user_id === targetUserId
+            ? applySquadOverridesSnapshot(st, panelSquadOverrides)
+            : st
+        );
         onToast(at("user_squad_overrides_refreshed", {}, "Squads refreshed from panel"));
       } else {
         onToast(adminErrorMessage(res, at));
       }
+    } catch (error) {
+      reportUserActionError(error);
     } finally {
       applyState((st) => ({ ...st, userActionBusy: false }));
     }
@@ -101,7 +123,7 @@ export function createUsersStoreSquadOverrideActions({
   async function addUserInternalSquadOverride() {
     const s = readStateSnapshot();
     const squadUuid = String(s.userSquadOverrideDraft || "").trim();
-    if (!s.openedUser || !squadUuid) return;
+    if (!s.openedUser || s.userActionBusy || !squadUuid) return;
     await applySquadOverridesPatch(
       { add_internal_squad_uuids: [squadUuid], sync_panel: true },
       at("user_squad_override_added", {}, "Internal squad added")
@@ -111,7 +133,7 @@ export function createUsersStoreSquadOverrideActions({
   async function removeUserInternalSquadOverride(squadUuid: string) {
     const s = readStateSnapshot();
     const cleaned = String(squadUuid || "").trim();
-    if (!s.openedUser || !cleaned) return;
+    if (!s.openedUser || s.userActionBusy || !cleaned) return;
     await applySquadOverridesPatch(
       { remove_internal_squad_uuids: [cleaned], sync_panel: true },
       at("user_squad_override_removed", {}, "Internal squad removed")
@@ -120,7 +142,7 @@ export function createUsersStoreSquadOverrideActions({
 
   async function saveUserExternalSquadOverride() {
     const s = readStateSnapshot();
-    if (!s.openedUser) return;
+    if (!s.openedUser || s.userActionBusy) return;
     const mode = s.userExternalSquadModeDraft || "inherit";
     const externalUuid = String(s.userExternalSquadUuidDraft || "").trim();
     if (mode === "set" && !externalUuid) {
