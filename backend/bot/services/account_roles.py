@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 
 from sqlalchemy import and_, func, or_, select, text
@@ -15,6 +18,17 @@ ROLE_OWNER = "owner"
 ROLE_ADMIN = "admin"
 ADMIN_ROLES = (ROLE_OWNER, ROLE_ADMIN)
 _ROLE_LOCK_ID = 68533712981372
+_VIA_API_TOKEN: ContextVar[bool] = ContextVar("_account_roles_via_api_token", default=False)
+
+
+@contextmanager
+def api_token_actor_scope() -> Iterator[None]:
+    """Mark the current async task as acting through an admin API token."""
+    token = _VIA_API_TOKEN.set(True)
+    try:
+        yield
+    finally:
+        _VIA_API_TOKEN.reset(token)
 
 
 async def has_role(session: AsyncSession, user_id: int, role: str) -> bool:
@@ -50,15 +64,27 @@ async def active_admin_user_ids(session: AsyncSession) -> list[int]:
     return list(result.scalars().all())
 
 
-async def can_ban_account(session: AsyncSession, actor_id: int | None, target_id: int) -> bool:
-    """Serialize owner protection with role changes until the caller commits."""
+async def can_moderate_account(
+    session: AsyncSession,
+    actor_id: int | None,
+    target_id: int,
+    *,
+    via_api_token: bool = False,
+) -> bool:
+    """Serialize moderation of privileged accounts with role changes until commit."""
     await session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": _ROLE_LOCK_ID})
     if actor_id == target_id:
         return False
-    if not await has_role(session, target_id, ROLE_OWNER):
+    target_is_owner = await has_role(session, target_id, ROLE_OWNER)
+    target_is_admin = target_is_owner or await has_role(session, target_id, ROLE_ADMIN)
+    if not target_is_admin:
         return True
+    if via_api_token or _VIA_API_TOKEN.get():
+        return False
     if actor_id is None or not await has_role(session, actor_id, ROLE_OWNER):
         return False
+    if not target_is_owner:
+        return True
     accessible_owners = await session.scalar(
         select(func.count())
         .select_from(AccountRole)
@@ -71,6 +97,11 @@ async def can_ban_account(session: AsyncSession, actor_id: int | None, target_id
         )
     )
     return bool(accessible_owners)
+
+
+async def can_ban_account(session: AsyncSession, actor_id: int | None, target_id: int) -> bool:
+    """Serialize owner/admin protection with role changes until the caller commits."""
+    return await can_moderate_account(session, actor_id, target_id)
 
 
 def _verified_email_matches(email: str) -> ColumnElement[bool]:

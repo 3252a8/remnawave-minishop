@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import secrets
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 
 from aiohttp import web
@@ -12,7 +12,7 @@ from aiohttp import web
 from bot.app.web.context import ADMIN_API_TOKEN, get_session_factory, get_settings
 from bot.app.web.response_helpers import json_response
 from bot.plugins.loader import EXTERNAL_ADMIN_ROUTES
-from bot.services.account_roles import is_admin
+from bot.services.account_roles import api_token_actor_scope, is_admin
 from bot.services.admin_api_tokens import (
     DENIED_AREAS,
     LAST_USED_TOUCH_INTERVAL,
@@ -64,6 +64,11 @@ def _route_canonical(request: web.Request) -> str:
 def token_client_ip(request: web.Request) -> str | None:
     settings = get_settings(request)
     return request_client_ip(request, trusted_proxies=settings.trusted_proxies) or request.remote
+
+
+def is_api_token_request(request: web.Request) -> bool:
+    """Return whether ``request`` was authenticated by an admin API token."""
+    return isinstance(request, Mapping) and request.get(ADMIN_API_TOKEN) is not None
 
 
 async def authenticate_admin_api_token(
@@ -131,7 +136,8 @@ async def authenticate_admin_api_token(
     if owner_telegram_id is not None:
         request["admin_telegram_id"] = int(owner_telegram_id)
 
-    response = await handler(request)
+    with api_token_actor_scope():
+        response = await handler(request)
     if access == "write" and area != MCP_AREA and response.status < 400:
         await _audit_token_write(
             request,
