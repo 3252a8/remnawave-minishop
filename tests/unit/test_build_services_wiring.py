@@ -20,7 +20,10 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
-from bot.app.factories.build_services import build_core_services
+from bot.app.factories.build_services import (
+    build_core_services,
+    update_services_bot_username,
+)
 from bot.app.factories.core_services import CoreServices
 from bot.payment_providers.yookassa import YooKassaService
 from bot.services.panel_dry_run_api_service import PanelDryRunApiService
@@ -202,6 +205,62 @@ class BuildServicesWiringTests(unittest.TestCase):
         }
         self.assertEqual(set(services), expected_keys)
         self.assertIsInstance(services, dict)
+
+    def test_update_services_bot_username_propagates_to_notification_and_providers(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = _make_settings(tmpdir)
+            core_services = build_core_services(
+                settings=settings,
+                bot=MagicMock(),
+                async_session_factory=MagicMock(),
+                i18n=MagicMock(),
+                bot_username_for_default_return="your_bot_username",
+            )
+            services = core_services.as_dict()
+
+        self.assertEqual(core_services.notification_service.bot_username, "")
+        self.assertEqual(vars(services["yookassa_service"])["_bot_username_for_default_return"], "")
+        self.assertEqual(vars(services["rivarapay_service"])["_default_return_url"], "")
+        self.assertEqual(vars(services["rollypay_service"])["default_return_url"], "")
+
+        # Placeholder and blank updates are ignored.
+        self.assertEqual(update_services_bot_username(services, "YOUR_BOT_USERNAME"), "")
+        self.assertEqual(core_services.notification_service.bot_username, "")
+
+        resolved = update_services_bot_username(services, "@live_shop_bot")
+        self.assertEqual(resolved, "live_shop_bot")
+        self.assertEqual(core_services.notification_service.bot_username, "live_shop_bot")
+        self.assertEqual(
+            vars(services["yookassa_service"])["_bot_username_for_default_return"],
+            "live_shop_bot",
+        )
+        self.assertEqual(
+            vars(services["rivarapay_service"])["_default_return_url"],
+            "https://t.me/live_shop_bot",
+        )
+        self.assertEqual(
+            vars(services["rollypay_service"])["default_return_url"],
+            "https://t.me/live_shop_bot",
+        )
+        for key in (
+            "anore_service",
+            "cispay_service",
+            "cloudpayments_service",
+            "cryptomus_service",
+            "heleket_service",
+            "lava_service",
+            "overpay_service",
+            "oxapay_service",
+            "pally_service",
+            "paykilla_service",
+            "platega_service",
+            "severpay_service",
+            "stripe_service",
+            "wata_service",
+        ):
+            self.assertEqual(vars(services[key])["_default_return_url"], "live_shop_bot", key)
+        self.assertNotIn("bot_username", vars(core_services.subscription_service))
+        self.assertNotIn("_default_return_url", vars(core_services.subscription_service))
 
 
 if __name__ == "__main__":  # pragma: no cover

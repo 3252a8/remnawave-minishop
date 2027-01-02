@@ -15,6 +15,7 @@ from bot.app.controllers.dispatcher_context import (
     set_dispatcher_services,
 )
 from bot.app.controllers.dispatcher_controller import build_dispatcher
+from bot.app.factories.build_services import update_services_bot_username
 from bot.app.factories.runtime import build_core_runtime, build_runtime_bootstrap
 from bot.app.web.web_server import build_and_start_web_app
 from bot.infra.redis import close_redis
@@ -298,18 +299,7 @@ async def run_bot(settings_param: Settings):
         i18n_instance=i18n_instance,
     )
 
-    # Get bot username for YooKassa default return URL if needed
-    actual_bot_username = "your_bot_username"
-
-    async def _resolve_bot_username() -> None:
-        nonlocal actual_bot_username
-        bot_info = await bot.get_me()
-        if bot_info.username:
-            actual_bot_username = bot_info.username
-            set_dispatcher_bot_username(dp, actual_bot_username)
-            logger.info("Bot username resolved: @%s", actual_bot_username)
-        else:
-            logger.warning("Bot username is empty; Telegram Login Widget will be unavailable.")
+    actual_bot_username = ""
 
     core_runtime = build_core_runtime(runtime, bot_username=actual_bot_username, dispatcher=dp)
     plugin_context = core_runtime.plugin_context
@@ -319,6 +309,17 @@ async def run_bot(settings_param: Settings):
     register_core_reactions(plugin_context)
 
     set_dispatcher_services(dp, services)
+
+    async def _resolve_bot_username() -> None:
+        nonlocal actual_bot_username
+        bot_info = await bot.get_me()
+        resolved_username = update_services_bot_username(services, bot_info.username)
+        if resolved_username:
+            actual_bot_username = resolved_username
+            set_dispatcher_bot_username(dp, actual_bot_username)
+            logger.info("Bot username resolved: @%s", actual_bot_username)
+        else:
+            logger.warning("Bot username is empty; Telegram Login Widget will be unavailable.")
 
     # Aiogram invokes dispatcher startup while aiohttp runner.setup() is still
     # opening the listener. Configure the optional adapter in the background.
@@ -375,7 +376,7 @@ async def run_bot(settings_param: Settings):
             _run_telegram_startup_step(
                 "getting bot info from Telegram",
                 _resolve_bot_username,
-                f"Failed to get bot info; using fallback: {actual_bot_username}",
+                "Failed to get bot info; bot username will remain unavailable.",
             ),
             name="TelegramBotInfoTask",
         ),
