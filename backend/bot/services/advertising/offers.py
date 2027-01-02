@@ -108,7 +108,7 @@ async def version_bindings(session: AsyncSession, promo: PromoCode) -> None:
 
 
 async def record_offer_activation(session: AsyncSession, activation: PromoCodeActivation) -> None:
-    now = utc(activation.activated_at)
+    now = utc(activation.activated_at or datetime.now(UTC))
     binding = None
     evidence = "manual_code"
     if activation.payment_id:
@@ -128,6 +128,8 @@ async def record_offer_activation(session: AsyncSession, activation: PromoCodeAc
                 )
             ).scalars()
         )
+        if not bindings:
+            return
         touches = (
             await session.execute(
                 select(AdTouchpoint, AdCampaign)
