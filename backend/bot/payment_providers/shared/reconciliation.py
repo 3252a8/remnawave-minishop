@@ -4,6 +4,7 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,6 +44,8 @@ RECONCILABLE_PROVIDER_KEYS = (
     "platega_card",
     "platega_crypto",
     "platega_sbp",
+    "rivarapay_crypto",
+    "rivarapay_sbp",
     "rollypay",
     "rollypay_card",
     "rollypay_crypto",
@@ -76,6 +79,7 @@ _FAILED_STATUSES = {
         "payment_failed",
     },
     "platega": {"canceled", "cancelled", "chargebacked"},
+    "rivarapay": {"canceled", "cancelled", "expired", "failed"},
     "rollypay": {"canceled", "cancelled", "expired", "chargeback", "refunded"},
     "severpay": {"decline", "fail"},
 }
@@ -91,6 +95,7 @@ _SUCCESS_STATUSES = {
     "payhot": {"succeeded"},
     "paykilla": {"completed", "paid", "success"},
     "platega": {"confirmed"},
+    "rivarapay": {"paid", "succeeded"},
     "rollypay": {"paid"},
     "severpay": {"success"},
 }
@@ -114,6 +119,7 @@ _PENDING_STATUSES = {
     },
     "paykilla": {"created", "new", "pending", "processing"},
     "platega": {"pending"},
+    "rivarapay": {"created", "pending", "processing"},
     "rollypay": {"created", "processing"},
     "severpay": {"new", "process"},
 }
@@ -408,6 +414,33 @@ async def _inspect_provider_payment(service: Any, payment: Payment) -> ProviderL
                 allow_overpayment=True,
             )
         )
+    elif provider in {"rivarapay_sbp", "rivarapay_crypto"}:
+        success, data = await service.get_payment_intent(provider_id)
+        if (
+            not success
+            or not isinstance(data, dict)
+            or str(data.get("id") or "") != provider_id
+            or data.get("livemode") is not True
+            or str(data.get("merchantOrderId") or "") != str(payment.payment_id)
+        ):
+            return ProviderLifecycle("unknown")
+        status = data.get("status")
+        state_provider = "rivarapay"
+        if _state_for("rivarapay", status) == "succeeded":
+            money = data.get("amount")
+            minor = money.get("amount") if isinstance(money, dict) else None
+            payment_verified = bool(
+                isinstance(money, dict)
+                and isinstance(minor, str)
+                and minor.isascii()
+                and minor.isdecimal()
+                and payment_amount_and_currency_match(
+                    expected_amount=payment.amount,
+                    expected_currency=payment.currency,
+                    received_amount=Decimal(minor).scaleb(-2),
+                    received_currency=money.get("currency"),
+                )
+            )
     elif provider in {
         "rollypay",
         "rollypay_sbp",
