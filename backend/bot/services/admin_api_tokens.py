@@ -43,10 +43,13 @@ DENIED_AREAS = frozenset({"api-tokens", "roles", MCP_AREA})
 # Never covered by a wildcard; each must be granted by name.
 HIGH_RISK_PERMISSIONS: frozenset[tuple[str, Access]] = frozenset(
     {
+        ("appearance", "write"),
         ("backup-archives", "read"),
         ("backup-archives", "write"),
         ("backups", "write"),
+        ("checkout-layouts", "write"),
         ("core-updates", "write"),
+        ("partner-withdrawals", "write"),
         ("plugins", "write"),
         ("settings", "write"),
         ("themes", "write"),
