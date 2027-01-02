@@ -52,13 +52,18 @@ logger = logging.getLogger(__name__)
 
 _PAYMENT_STATUS_SUCCEEDED = "succeeded"
 _PAYMENT_STATUS_PENDING_FINALIZATION = "succeeded_pending_finalization"
-_PAYMENT_TERMINAL_STATUSES = frozenset(
+_PAYMENT_FAILURE_TERMINAL_STATUSES = frozenset(
     {
-        _PAYMENT_STATUS_SUCCEEDED,
         "failed",
         "canceled",
         "cancelled",
         "failed_creation",
+    }
+)
+_PAYMENT_TERMINAL_STATUSES = frozenset(
+    {
+        _PAYMENT_STATUS_SUCCEEDED,
+        *_PAYMENT_FAILURE_TERMINAL_STATUSES,
         "refunded",
         "reversed",
     }
@@ -909,9 +914,10 @@ async def transition_provider_payment_to_terminal(
         logger.warning("Payment record with DB ID %s not found for terminal update.", payment_db_id)
         return None, False
 
-    if _normalize_payment_status(payment.status) in _PAYMENT_TERMINAL_STATUSES:
+    normalized_current_status = _normalize_payment_status(payment.status)
+    if normalized_current_status in _PAYMENT_TERMINAL_STATUSES:
         if (
-            _normalize_payment_status(payment.status) != _PAYMENT_STATUS_SUCCEEDED
+            normalized_current_status != _PAYMENT_STATUS_SUCCEEDED
             and payment.auto_renew_cycle_id is not None
         ):
             from . import auto_renew_dal
@@ -925,6 +931,18 @@ async def transition_provider_payment_to_terminal(
             "Payment record %s is already terminal with status %s; skipping duplicate update.",
             payment.payment_id,
             payment.status,
+        )
+        return payment, False
+
+    if _would_overwrite_succeeded_payment(normalized_current_status, normalized_new_status) or (
+        normalized_current_status == _PAYMENT_STATUS_PENDING_FINALIZATION
+        and normalized_new_status in _PAYMENT_FAILURE_TERMINAL_STATUSES
+    ):
+        logger.info(
+            "Payment record %s already succeeded with status %s; ignoring terminal update to %s.",
+            payment.payment_id,
+            payment.status,
+            normalized_new_status,
         )
         return payment, False
 

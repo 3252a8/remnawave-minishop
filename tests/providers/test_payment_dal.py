@@ -9,7 +9,7 @@ from bot.infra import events
 from bot.services.partner_checkout_balance import PartnerCheckoutBalanceService
 from bot.services.partner_commission_service import PartnerCommissionService
 from bot.services.user_balance_service import UserBalanceService
-from db.dal import message_log_dal, payment_dal
+from db.dal import auto_renew_dal, message_log_dal, payment_checkout_dal, payment_dal
 
 
 class PaymentDalIdempotenceTests(IsolatedAsyncioTestCase):
@@ -459,6 +459,83 @@ class PaymentDalStatusUpdateTests(IsolatedAsyncioTestCase):
 
         session.flush.assert_not_awaited()
         session.refresh.assert_not_awaited()
+
+    async def test_terminal_transition_preserves_pending_succeeded_payments(self):
+        for current_status in ("succeeded_pending_finalization", "succeeded_pending_review"):
+            for target_status in ("canceled", "cancelled", "failed", "failed_creation"):
+                with self.subTest(current=current_status, target=target_status):
+                    session = SimpleNamespace(flush=AsyncMock(), refresh=AsyncMock())
+                    payment = SimpleNamespace(
+                        payment_id=8,
+                        status=current_status,
+                        provider_payment_id="prov-8",
+                        auto_renew_cycle_id=12,
+                    )
+                    with (
+                        patch.object(
+                            payment_dal,
+                            "get_payment_by_db_id_for_update",
+                            AsyncMock(return_value=payment),
+                        ),
+                        patch.object(auto_renew_dal, "stop_cycle", AsyncMock()) as stop_cycle,
+                        patch.object(
+                            payment_checkout_dal,
+                            "release_partner_balance_safely",
+                            AsyncMock(),
+                        ) as release_balance,
+                    ):
+                        (
+                            result,
+                            transitioned,
+                        ) = await payment_dal.transition_provider_payment_to_terminal(
+                            session,
+                            8,
+                            "prov-8",
+                            target_status,
+                            failure_kind="provider_payment_failed",
+                        )
+                    self.assertIs(result, payment)
+                    self.assertFalse(transitioned)
+                    self.assertEqual(payment.status, current_status)
+                    stop_cycle.assert_not_awaited()
+                    release_balance.assert_not_awaited()
+                    session.flush.assert_not_awaited()
+                    session.refresh.assert_not_awaited()
+
+    async def test_terminal_transition_allows_pending_succeeded_to_complete(self):
+        for current_status in ("succeeded_pending_finalization", "succeeded_pending_review"):
+            with self.subTest(current=current_status):
+                session = SimpleNamespace(flush=AsyncMock(), refresh=AsyncMock())
+                payment = SimpleNamespace(
+                    payment_id=9,
+                    status=current_status,
+                    provider_payment_id="prov-9",
+                    auto_renew_cycle_id=12,
+                )
+                with (
+                    patch.object(
+                        payment_dal,
+                        "get_payment_by_db_id_for_update",
+                        AsyncMock(return_value=payment),
+                    ),
+                    patch.object(payment_dal, "snapshot_payment_provider_fee", AsyncMock()),
+                    patch.object(auto_renew_dal, "stop_cycle", AsyncMock()) as stop_cycle,
+                    patch.object(
+                        payment_checkout_dal,
+                        "release_partner_balance_safely",
+                        AsyncMock(),
+                    ),
+                ):
+                    (
+                        result,
+                        transitioned,
+                    ) = await payment_dal.transition_provider_payment_to_terminal(
+                        session, 9, "prov-9", "succeeded"
+                    )
+                self.assertIs(result, payment)
+                self.assertTrue(transitioned)
+                self.assertEqual(payment.status, "succeeded")
+                stop_cycle.assert_not_awaited()
 
 
 class PaymentDalFinalizationClaimTests(IsolatedAsyncioTestCase):
