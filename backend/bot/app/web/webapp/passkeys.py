@@ -190,6 +190,10 @@ async def _passkey_auth_options(request: web.Request, *, merge: bool = False) ->
     )
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
+        if user_id is not None:
+            user = await user_dal.get_user_by_id(session, user_id)
+            if not user or user.is_banned:
+                return _json_error(403, "access_denied", "Access denied")
         await _store_challenge(
             session,
             settings,
@@ -363,6 +367,9 @@ async def account_passkey_register_route(request: web.Request) -> web.Response:
     _, _, _, _, verify_registration_response, _, _, _, _ = api
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
+        user = await user_dal.get_user_by_id(session, user_id)
+        if not user or user.is_banned:
+            return _json_error(403, "access_denied", "Access denied")
         try:
             challenge = await _consume_challenge(
                 session, payload.challenge, ceremony="registration", user_id=user_id
@@ -429,6 +436,9 @@ async def account_passkey_delete_route(request: web.Request) -> web.Response:
     payload = await _parse_model_payload(request, WebAppPasskeyDeletePayload)
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
+        user = await user_dal.get_user_by_id(session, user_id)
+        if not user or user.is_banned:
+            return _json_error(403, "access_denied", "Access denied")
         credential = (
             await session.execute(
                 select(UserPasskeyCredential).where(
@@ -439,7 +449,6 @@ async def account_passkey_delete_route(request: web.Request) -> web.Response:
         ).scalar_one_or_none()
         if not credential:
             return _json_error(404, "passkey_not_found", "Passkey not found")
-        user = await user_dal.get_user_by_id(session, user_id)
         passkey_count = int(
             (
                 await session.execute(

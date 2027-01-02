@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from aiohttp import web
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import (
@@ -24,6 +25,7 @@ from bot.services.partner_program_service import PartnerProgramService
 from bot.services.partner_withdrawal_service import PartnerWithdrawalService
 from config.settings import Settings
 from db.dal import partner_dal, promo_code_dal, user_dal
+from db.models import User
 
 from ..partner_serialization import (
     application_out,
@@ -55,6 +57,15 @@ def _dump(model: Any) -> dict[str, Any]:
     return model.model_dump(mode="json")
 
 
+async def _active_user_or_error(
+    session: AsyncSession, user_id: int
+) -> tuple[User | None, web.Response | None]:
+    user = await user_dal.get_user_by_id(session, user_id)
+    if user is None or bool(user.is_banned):
+        return None, _json_error(403, "access_denied", "Access denied")
+    return user, None
+
+
 async def partner_overview_route(request: web.Request) -> web.Response:
     user_id = _require_user_id(request)
     settings: Settings = get_settings(request)
@@ -62,7 +73,9 @@ async def partner_overview_route(request: web.Request) -> web.Response:
     withdrawals = PartnerWithdrawalService(settings)
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session, session.begin():
-        user = await user_dal.get_user_by_id(session, user_id)
+        user, denied = await _active_user_or_error(session, user_id)
+        if denied is not None:
+            return denied
         profile = await program.auto_enroll_user(session, user=user) if user is not None else None
         if profile is None:
             profile = await partner_dal.get_profile_by_user_id(session, user_id)
@@ -148,6 +161,9 @@ async def partner_clients_route(request: web.Request) -> web.Response:
     currency = str(request.query.get("currency") or "").strip().upper() or None
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
+        _, denied = await _active_user_or_error(session, user_id)
+        if denied is not None:
+            return denied
         profile = await partner_dal.get_profile_by_user_id(session, user_id)
         if not profile:
             return _error(PartnerError("partner_not_found", 404))
@@ -186,6 +202,9 @@ async def partner_commissions_route(request: web.Request) -> web.Response:
     status = str(request.query.get("status") or "").strip().lower() or None
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
+        _, denied = await _active_user_or_error(session, user_id)
+        if denied is not None:
+            return denied
         profile = await partner_dal.get_profile_by_user_id(session, user_id)
         if not profile:
             return _error(PartnerError("partner_not_found", 404))
@@ -219,6 +238,9 @@ async def partner_withdrawals_route(request: web.Request) -> web.Response:
     currency = str(request.query.get("currency") or "").strip().upper() or None
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
+        _, denied = await _active_user_or_error(session, user_id)
+        if denied is not None:
+            return denied
         profile = await partner_dal.get_profile_by_user_id(session, user_id)
         if not profile:
             return _error(PartnerError("partner_not_found", 404))

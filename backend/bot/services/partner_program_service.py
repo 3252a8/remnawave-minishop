@@ -156,6 +156,11 @@ class PartnerProgramService:
             raise PartnerError("partner_program_disabled", 403)
         if self.config.auto_enrollment_enabled:
             raise PartnerError("partner_application_not_required", 409)
+        user = await user_dal.get_user_by_id(session, user_id)
+        if user is None:
+            raise PartnerError("user_not_found", 404)
+        if bool(user.is_banned):
+            raise PartnerError("access_denied", 403)
         normalized = message.strip()
         if len(normalized) < 10:
             raise PartnerError("application_message_too_short", 400)
@@ -189,9 +194,6 @@ class PartnerProgramService:
                 hours=self.config.application_rate_limit_hours
             ) > datetime.now(UTC):
                 raise PartnerError("application_rate_limited", 429)
-        user = await user_dal.get_user_by_id(session, user_id)
-        if user is None:
-            raise PartnerError("user_not_found", 404)
         try:
             application = await partner_dal.create_application(
                 session,
