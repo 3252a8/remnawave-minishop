@@ -2,6 +2,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from config.tariffs_config import Tariff, TariffsConfig, normalize_tariff_access_code
 from db.dal import subscription_dal
 
@@ -45,6 +46,9 @@ async def require_user_available_tariff(
             )
         return config.require_for_user(
             tariff_key,
-            str(getattr(subscription, "tariff_key", "") or ""),
+            # The plan of another customer is not assigned to this one.
+            ""
+            if subscription_is_shared(subscription)
+            else str(getattr(subscription, "tariff_key", "") or ""),
             access_code,
         )

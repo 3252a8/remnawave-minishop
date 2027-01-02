@@ -10,7 +10,7 @@ import {
   type SubscriptionState,
   type TrafficState,
 } from "$lib/theme/shellStates";
-import { isTrialSubscription } from "./subscriptionSources";
+import { isSharedSubscription, isTrialSubscription } from "./subscriptionSources";
 
 type Subscription = {
   active?: unknown;
@@ -50,6 +50,7 @@ export function subscriptionState(
   const endMs = Date.parse(String(sub.end_date || ""));
   if (sub.active) {
     if (isTrialSubscription(sub)) return "trial";
+    if (isSharedSubscription(sub)) return "active";
     const left = endMs - nowMs;
     return Number.isFinite(left) && left > 0 && left < expiringMs ? "expiring" : "active";
   }

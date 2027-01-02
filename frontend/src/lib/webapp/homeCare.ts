@@ -8,7 +8,7 @@
 import type { HOME_CARE_ACTIONS, HOME_CARE_STATES } from "$lib/theme/homeComposition";
 import type { HomeView } from "./homeView.svelte";
 import { subscriptionState } from "./shellStates";
-import { isTrialSubscription } from "./subscriptionSources";
+import { isSharedSubscription, isTrialSubscription } from "./subscriptionSources";
 
 export type HomeState = (typeof HOME_CARE_STATES)[number];
 export type HomeAction = (typeof HOME_CARE_ACTIONS)[number];
@@ -23,6 +23,8 @@ export type HomeCare = {
 
 export function homeCare(home: HomeView): HomeCare {
   const { subscription, input } = home;
+  if (!subscription.active && isSharedSubscription(subscription))
+    return { state: "ended", soon: false, action: "choose", main: true };
   if (!subscription.active) {
     const ended =
       home.subscriptionExpired || subscriptionState(subscription, home.nowMs) !== "none";
@@ -30,6 +32,9 @@ export function homeCare(home: HomeView): HomeCare {
       ? { state: "ended", soon: false, action: "renew", main: true }
       : { state: "none", soon: false, action: "choose", main: true };
   }
+  // The owner pays for it: there is nothing to renew, change or add here.
+  if (isSharedSubscription(subscription))
+    return { state: "calm", soon: false, action: null, main: false };
   const trial = isTrialSubscription(subscription);
   // A renewal that comes by itself leaves nothing to do; a trial is short from its first day.
   const soon = trial

@@ -10,6 +10,8 @@ from bot.app.web.context import (
     get_i18n,
 )
 
+from .common import _json_error
+
 logger = logging.getLogger(__name__)
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -46,6 +48,20 @@ def _subscription_is_trial(subscription: Any | None) -> bool:
     provider = str(getattr(subscription, "provider", "") or "").strip().lower()
     status = str(getattr(subscription, "status_from_panel", "") or "").strip().upper()
     return provider == "trial" or status == "TRIAL"
+
+
+def _subscription_is_shared(subscription: Any | None) -> bool:
+    return str(getattr(subscription, "provider", "") or "").strip().lower() == "family"
+
+
+def _yields_to_purchase(subscription: Any | None) -> bool:
+    return _subscription_is_trial(subscription) or _subscription_is_shared(subscription)
+
+
+def _shared_access_error() -> web.Response:
+    return _json_error(
+        409, "shared_access", "This access is shared by another customer. Buy your own plan first"
+    )
 
 
 def _billing_iso_datetime(value: Any | None) -> str | None:

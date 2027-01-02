@@ -34,7 +34,7 @@ class ChannelSubscriptionMiddleware(BaseMiddleware):
             return await handler(event, data)
         if event.callback_query and (
             event.callback_query.data == "channel_subscription:verify"
-            or str(event.callback_query.data or "").startswith("gift:claim:")
+            or str(event.callback_query.data or "").startswith(("gift:claim:", "family:accept:"))
         ):
             return await handler(event, data)
         payload = data.get("i18n_data", {})

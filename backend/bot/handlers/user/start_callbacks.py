@@ -125,6 +125,21 @@ async def verify_channel_subscription_callback(
         )
         return
 
+    pending_family = pending_data.get("pending_family_token")
+    if isinstance(pending_family, str) and db_user and callback.message:
+        from .family import show_family_invitation
+
+        await safe_answer_callback(callback)
+        await show_family_invitation(
+            callback_message(callback),
+            token=pending_family,
+            user=db_user,
+            settings=settings,
+            i18n_data=i18n_data,
+            session=session,
+        )
+        return
+
     pending_page = pending_data.get("pending_start_page")
     if (
         isinstance(pending_page, str)

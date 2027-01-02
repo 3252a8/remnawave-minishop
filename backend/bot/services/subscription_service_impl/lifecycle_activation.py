@@ -32,6 +32,7 @@ from . import entitlement_helpers
 from ._typing import SubscriptionServiceMixinContract
 from .activation_topups import record_activation_topups
 from .entitlement_helpers import active_subscription_tariff_key as active_tariff_key
+from .hwid_limits import family_devices_of
 from .sale_mode import parse_sale_mode_context
 from .traffic import activation_traffic_baselines
 from .trial_traffic_reset import reset_trial_traffic_for_paid_activation
@@ -285,7 +286,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             current_active_sub = await subscription_dal.get_active_subscription_by_user_id(
                 session, user_id
             )
-        current_active_is_trial = entitlement_helpers.subscription_is_trial(current_active_sub)
+        current_active_is_trial = entitlement_helpers.yields_to_purchase(current_active_sub)
         if not entitlement_helpers.checkout_context_matches(
             self,
             checkout_grants,
@@ -608,7 +609,8 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 traffic_used_bytes=0,
                 hwid_device_bonus_bytes=hwid_traffic_bonus_bytes,
             )
-        effective_hwid_limit = self._effective_hwid_limit(base_hwid_limit, extra_hwid_devices)
+        lent = family_devices_of(current_active_sub)
+        effective_hwid_limit = self._effective_hwid_limit(base_hwid_limit, extra_hwid_devices, lent)
         premium_is_limited = self._premium_access_should_be_limited(
             tariff,
             premium_limit_bytes=premium_limit_bytes,

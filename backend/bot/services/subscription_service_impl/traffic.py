@@ -21,8 +21,9 @@ from .entitlement_helpers import (
     immutable_subscription_start,
     panel_user_create_options,
     promo_code_id_for_provider,
+    subscription_is_shared,
 )
-from .hwid_limits import HwidDeviceLimits, resolve_hwid_base_limit
+from .hwid_limits import HwidDeviceLimits, family_devices_of, resolve_hwid_base_limit
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             is_override=bool(getattr(sub, "hwid_device_limit_is_override", False)),
         )
         extra = await self._active_hwid_extra_devices_for_sub(session, sub)
-        effective = self._effective_hwid_limit(base, extra)
+        effective = self._effective_hwid_limit(base, extra, family_devices_of(sub))
         return HwidDeviceLimits(base=base, extra=extra, effective=effective)
 
     async def _activate_traffic_package(
@@ -748,7 +749,8 @@ async def activation_traffic_baselines(
         )
     )
     carried_regular = carried_premium = 0
-    if current_active_sub is None:
+    if current_active_sub is None or subscription_is_shared(current_active_sub):
+        # Shared access carries none of the customer's own rewards: they return with a plan.
         from db.dal.reward_dal import permanent_traffic
 
         carried_regular, carried_premium = await permanent_traffic(session, user_id)

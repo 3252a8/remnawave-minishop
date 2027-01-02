@@ -28,6 +28,7 @@ from bot.services.device_topup_availability import (
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_grace import visible_grace_until
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.services.traffic_topup_availability import resolve_traffic_topup_availability
 from bot.utils.callback_answer import (
     callback_message,
@@ -423,7 +424,9 @@ async def my_subscription_command_handler(
                 f"hwid_devices:list{hwid_origin_suffix(context, from_subscription=True)}"
             )
             balance_recurrence = active.get("balance_recurrence_active")
-            if device_topup_availability.allowed and not balance_recurrence:
+            # Devices of somebody else's subscription are not for sale here.
+            sells_devices = not balance_recurrence and not subscription_is_shared(local_sub)
+            if device_topup_availability.allowed and sells_devices:
                 prepend_rows.append(
                     [
                         InlineKeyboardButton(
@@ -432,7 +435,7 @@ async def my_subscription_command_handler(
                         )
                     ]
                 )
-            elif max_devices_value not in (None, 0) and not balance_recurrence:
+            elif max_devices_value not in (None, 0) and sells_devices:
                 prepend_rows.append(
                     [
                         InlineKeyboardButton(
@@ -474,7 +477,12 @@ async def my_subscription_command_handler(
                 ]
             )
 
-        if settings.tariffs_config and local_sub and local_sub.tariff_key:
+        if (
+            settings.tariffs_config
+            and local_sub
+            and local_sub.tariff_key
+            and not subscription_is_shared(local_sub)
+        ):
             tariff_actions = []
             if has_multiple_available_tariffs:
                 tariff_actions.append(
@@ -644,7 +652,9 @@ async def my_devices_command_handler(
         tariff_key=active.get("tariff_key"),
         max_devices=max_devices_value,
     )
-    if active.get("balance_recurrence_active"):
+    if active.get("shared_access"):
+        pass  # Devices of somebody else's subscription are not for sale here.
+    elif active.get("balance_recurrence_active"):
         if device_topup_availability.allowed:
             text = f"{text}\n\n{get_text('device_topup_balance_recurrence_active')}"
     elif device_topup_availability.allowed:

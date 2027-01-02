@@ -52,11 +52,11 @@ def activation_conflict(
     configured_tariff: Tariff | None = None,
     default_traffic_strategy: str = "NO_RESET",
 ) -> str:
-    from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_trial
+    from bot.services.subscription_service_impl.entitlement_helpers import yields_to_purchase
 
     if sub is None:
         return ""
-    if subscription_is_trial(sub):
+    if yields_to_purchase(sub):
         return ""
     if sub.auto_renew_enabled:
         return "gift_recurring_conflict"
@@ -101,7 +101,7 @@ async def claim_gift(
     user_id: int,
     service: SubscriptionService,
 ) -> SubscriptionGift:
-    from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_trial
+    from bot.services.subscription_service_impl.entitlement_helpers import yields_to_purchase
 
     gift = await gift_dal.by_token(session, token)
     if gift is None:
@@ -142,7 +142,7 @@ async def claim_gift(
             datetime.now(UTC),
             active,
             service._subscription_billing_model(active),
-            subscription_is_trial(active) if active else False,
+            yields_to_purchase(active) if active else False,
             checkout_addon_grants(payment.checkout_bundle_snapshot).trial_days_strategy,
             user.period_accrual_reserved_until,
         )

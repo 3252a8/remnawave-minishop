@@ -97,6 +97,8 @@ class Subscription(SubscriptionRenewalColumns, Base):
     hwid_device_limit = Column(Integer, nullable=True)
     hwid_device_limit_is_override = Column(Boolean, nullable=False, default=False)
     extra_hwid_devices = Column(Integer, nullable=False, default=0)
+    # Devices the owner gave to other people. They count against this subscription.
+    family_devices = Column(Integer, nullable=False, default=0, server_default="0")
     tariff_managed_squad_uuids = Column(Text, nullable=True)
     tariff_managed_external_uuid = Column(String(36), nullable=True)
 

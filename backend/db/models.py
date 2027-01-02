@@ -855,6 +855,7 @@ from . import broadcast_models as broadcast_models  # noqa: E402
 from . import checkout_layout_models as checkout_layout_models  # noqa: E402
 from . import device_models as device_models  # noqa: E402
 from . import extension_models as extension_models  # noqa: E402
+from . import family_models as family_models  # noqa: E402
 from . import gift_models as gift_models  # noqa: E402
 from . import home_banner_model as home_banner_model  # noqa: E402
 from . import legacy_import_models as legacy_import_models  # noqa: E402

@@ -17,9 +17,10 @@ from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.webapp.subscription_reissue import send_subscription_reissue_email
 from bot.services.account_roles import can_ban_account
 from bot.services.subscription_reissue_access import AccessRotationBusy, reissue_subscription_access
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from config.settings import Settings
 from config.traffic_strategy import canonical_traffic_limit_strategy
-from db.dal import message_log_dal, subscription_dal, user_dal
+from db.dal import family_dal, message_log_dal, subscription_dal, user_dal
 
 from .auth import _require_admin_user_id
 from .common import (
@@ -385,6 +386,8 @@ async def admin_user_premium_override_route(request: web.Request) -> web.Respons
         active = await subscription_dal.get_active_subscription_by_user_id(session, target_id)
         if not active:
             return _error(404, "no_active_subscription")
+        if subscription_is_shared(active):
+            return _error(409, "shared_access")
 
         active.premium_unlimited_override = bool(unlimited)
         active.premium_bonus_bytes = int(bonus_bytes)
@@ -450,6 +453,8 @@ async def admin_user_regular_traffic_override_route(request: web.Request) -> web
         active = await subscription_dal.get_active_subscription_by_user_id(session, target_id)
         if not active:
             return _error(404, "no_active_subscription")
+        if subscription_is_shared(active):
+            return _error(409, "shared_access")
 
         bonus_change = int(regular_bonus_bytes) - int(active.regular_bonus_bytes or 0)
         active.regular_unlimited_override = bool(unlimited)
@@ -504,6 +509,8 @@ async def admin_user_traffic_strategy_route(request: web.Request) -> web.Respons
         active = await subscription_dal.get_active_subscription_by_user_id(session, target_id)
         if not active:
             return _error(404, "no_active_subscription")
+        if subscription_is_shared(active):
+            return _error(409, "shared_access")
 
         lock_reason = _admin_subscription_traffic_strategy_lock_reason(
             settings,
@@ -643,6 +650,8 @@ async def admin_user_hwid_device_limit_route(request: web.Request) -> web.Respon
         active = await subscription_dal.get_active_subscription_by_user_id(session, target_id)
         if not active:
             return _error(404, "no_active_subscription")
+        if subscription_is_shared(active):
+            return _error(409, "shared_access")
 
         active.hwid_device_limit = hwid_device_limit
         active.hwid_device_limit_is_override = hwid_device_limit is not None
@@ -720,6 +729,8 @@ async def admin_user_traffic_grant_route(request: web.Request) -> web.Response:
         active = await subscription_dal.get_active_subscription_by_user_id(session, target_id)
         if not active:
             return _error(404, "no_active_subscription")
+        if subscription_is_shared(active):
+            return _error(409, "shared_access")
 
         if kind == "regular":
             result = await subscription_service.admin_grant_topup(session, target_id, gb_value)
@@ -798,6 +809,9 @@ async def admin_user_extend_route(request: web.Request) -> web.Response:
 
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
+        # The end belongs to the owner, also while they have not renewed.
+        if await family_dal.holds_access(session, target_id):
+            return _error(409, "shared_access")
         if body.keep_tariff:
             await user_dal.lock_user_entitlement(session, target_id)
             if not await subscription_dal.get_active_subscription_by_user_id(session, target_id):
@@ -897,6 +911,8 @@ async def admin_user_tariff_route(request: web.Request) -> web.Response:
         )
         if not active:
             return _error(404, "no_active_subscription")
+        if subscription_is_shared(active):
+            return _error(409, "shared_access")
 
         result = await subscription_service.switch_tariff_without_payment(
             session,

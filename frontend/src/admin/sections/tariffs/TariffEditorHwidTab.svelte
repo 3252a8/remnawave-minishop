@@ -39,6 +39,8 @@
       ? Number(tariffsState.userHwidDeviceLimit || 0)
       : Number(tariffDraft.hwid_device_limit || 0)
   );
+  /** A traffic limit is counted per person, so sharing would hand it out again to each. */
+  const familyAllowed = $derived(!Number(tariffDraft.monthly_gb || 0));
   const moveHwidRow: ReorderHandler = moveDraftRowHandler(tariffsStore, "hwidRows");
 
   function addHwidPackageRow(): void {
@@ -77,6 +79,25 @@
         oninput={draftInputHandler(tariffsStore, "hwid_device_limit")}
       />
     </AdminSettingCard>
+    {#if tariffDraft.billing_model !== "traffic"}
+      <AdminSettingCard
+        title={at("tariff_label_family_members")}
+        description={at(
+          familyAllowed ? "tariff_hint_family_members" : "tariff_hint_family_members_traffic"
+        )}
+      >
+        <Input
+          class="input"
+          type="number"
+          min="0"
+          max="50"
+          placeholder="0"
+          disabled={!familyAllowed}
+          value={familyAllowed ? tariffDraft.family_members : ""}
+          oninput={draftInputHandler(tariffsStore, "family_members")}
+        />
+      </AdminSettingCard>
+    {/if}
   </AdminSettingsGroup>
 
   <TariffDeviceCheckoutSettings

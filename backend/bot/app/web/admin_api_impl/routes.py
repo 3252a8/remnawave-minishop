@@ -59,6 +59,7 @@ from .documents import (
     admin_document_update_route,
     admin_documents_list_route,
 )
+from .family import admin_families_route, admin_family_close_route, admin_user_family_route
 from .gift_creation import (
     admin_gift_create_route,
     admin_gift_detail_route,
@@ -412,6 +413,12 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_post(
         "/api/admin/users/{user_id:-?\\d+}/telegram-profile-link",
         admin_user_telegram_profile_link_route,
+    )
+    router.add_get("/api/admin/family", admin_families_route)
+    router.add_get("/api/admin/users/{user_id:-?\\d+}/family", admin_user_family_route)
+    router.add_post(
+        "/api/admin/users/{user_id:-?\\d+}/family/{member_id:\\d+}/close",
+        admin_family_close_route,
     )
     router.add_get("/api/admin/gifts", admin_gifts_route)
     router.add_get("/api/admin/gifts/options", admin_gift_options_route)

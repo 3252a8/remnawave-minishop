@@ -421,6 +421,10 @@ class Settings(
     )
     # Referral program configuration
     GIFTS_ENABLED: bool = True
+    FAMILY_ACCESS_ENABLED: bool = False
+    FAMILY_ACCESS_ADMIN_ONLY: bool = False
+    FAMILY_ACCESS_INVITE_DAYS: int = Field(default=3, ge=1, le=30)
+    FAMILY_ACCESS_CHOICE_DAYS: int = Field(default=7, ge=1, le=30)
     REFERRAL_PROGRAM_ENABLED: bool = True
     REFERRAL_GIFT_ACTIVATION_ENABLED: bool = Field(
         default=True,

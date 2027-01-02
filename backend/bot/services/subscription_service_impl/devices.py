@@ -20,7 +20,7 @@ from db.dal import payment_dal, subscription_dal, tariff_dal, user_dal
 from db.models import Subscription
 
 from ._typing import SubscriptionServiceMixinContract
-from .hwid_limits import resolve_hwid_base_limit
+from .hwid_limits import family_devices_of, resolve_hwid_base_limit
 from .profile import ProfileSubscription
 
 logger = logging.getLogger(__name__)
@@ -83,7 +83,9 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
             sub.hwid_device_limit = base_hwid_limit
         extra_hwid_devices = await self._active_hwid_extra_devices_for_sub(session, sub)
         sub.extra_hwid_devices = extra_hwid_devices
-        effective_hwid_limit = self._effective_hwid_limit(base_hwid_limit, extra_hwid_devices)
+        effective_hwid_limit = self._effective_hwid_limit(
+            base_hwid_limit, extra_hwid_devices, family_devices_of(sub)
+        )
         if effective_hwid_limit is None:
             return None
 
@@ -712,7 +714,9 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
         active_extra_devices = int(entitlement_summary.get("active_devices") or 0)
         starts_now = valid_from <= now < valid_until
         new_extra_devices = active_extra_devices + (purchased_devices if starts_now else 0)
-        effective_hwid_limit = self._effective_hwid_limit(base_hwid_limit, new_extra_devices)
+        effective_hwid_limit = self._effective_hwid_limit(
+            base_hwid_limit, new_extra_devices, family_devices_of(sub)
+        )
         frozen_traffic_bonus_bytes = getattr(payment, "hwid_traffic_bonus_bytes", None)
         if frozen_traffic_bonus_bytes is None:
             purchase_traffic_bonus_snapshot = None

@@ -14,4 +14,7 @@ def gift_telegram_url(bot_username: str | None, token: str) -> str | None:
 
 
 def redact_gift_tokens(text: str) -> str:
-    return re.sub(r"(gift_|gift:claim:)[A-Za-z0-9_-]{43,}", r"\1[redacted]", text)
+    """Hide bearer tokens of gifts and of invitations to shared access."""
+    return re.sub(
+        r"(gift_|gift:claim:|family_|family:accept:)[A-Za-z0-9_-]{43,}", r"\1[redacted]", text
+    )

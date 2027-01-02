@@ -1,4 +1,4 @@
-import { GIFT_STORAGE_KEY, rememberReferral, readReferral } from "./session.js";
+import { FAMILY_STORAGE_KEY, GIFT_STORAGE_KEY, rememberReferral, readReferral } from "./session.js";
 import { referralStartParam } from "./launchParams.js";
 import { invitationQueryKeys } from "./inviteLinks.js";
 import { rememberInstallAuthDestination } from "./installAuthDestination.js";
@@ -112,6 +112,8 @@ export function hasReferralParam(tg: unknown = null): boolean {
   return Boolean(readReferralParam(tg));
 }
 
+const INVITATION_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
 export function readRegistrationInviteParam(tg: unknown = null): string {
   const referral = readReferralParam(tg);
   if (typeof window === "undefined") return referral;
@@ -120,19 +122,28 @@ export function readRegistrationInviteParam(tg: unknown = null): string {
     asTelegramWebApp(tg)?.initDataUnsafe?.start_param,
     ...["start", "start_param", "startapp", "tgWebAppStartParam"].map((key) => params.get(key)),
   ];
-  const incomingGift = [
-    params.get("gift"),
-    ...startParams.map((value) => String(value || "").match(/^gift_([A-Za-z0-9_-]{43})$/)?.[1]),
-  ].find((value) => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value));
-  if (incomingGift) return `gift_${incomingGift}`;
-  if (referral) return referral;
-  let storedGift = "";
-  try {
-    storedGift = localStorage.getItem(GIFT_STORAGE_KEY) || "";
-  } catch {
-    // A gift link also works when browser storage is unavailable.
+  // A gift and a shared access are invitations of their own: by the link or the start command.
+  for (const kind of ["gift", "family"]) {
+    const incoming = [
+      params.get(kind),
+      ...startParams.map((value) => String(value || "").match(`^${kind}_(.+)$`)?.[1]),
+    ].find((value) => INVITATION_TOKEN.test(value || ""));
+    if (incoming) return `${kind}_${incoming}`;
   }
-  return /^[A-Za-z0-9_-]{43}$/.test(storedGift) ? `gift_${storedGift}` : "";
+  if (referral) return referral;
+  for (const [kind, key] of [
+    ["gift", GIFT_STORAGE_KEY],
+    ["family", FAMILY_STORAGE_KEY],
+  ] as const) {
+    let stored = "";
+    try {
+      stored = localStorage.getItem(key) || "";
+    } catch {
+      // A link also works when browser storage is unavailable.
+    }
+    if (INVITATION_TOKEN.test(stored)) return `${kind}_${stored}`;
+  }
+  return "";
 }
 
 export function shouldShowInviteOnlyHint(config: InviteOnlyConfig, tg: unknown = null): boolean {

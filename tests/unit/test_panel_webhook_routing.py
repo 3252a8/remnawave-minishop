@@ -722,7 +722,7 @@ class HandleEventLoggingTests(unittest.IsolatedAsyncioTestCase):
         service.async_session_factory = _FakeSessionFactory()
 
         async def fake_user_for_payload(session, user_payload):
-            return SimpleNamespace(user_id=123, language_code=None)
+            return SimpleNamespace(user_id=123, language_code=None, panel_user_uuid=None)
 
         async def fake_subscription_for_payload(session, user_payload, db_user):
             return None

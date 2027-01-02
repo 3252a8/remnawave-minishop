@@ -47,6 +47,7 @@ const cabinet: Visit[] = [
     "home?mock=depleted",
     "home?mock=future-providers&provider_demo=future&reward_preview=offers",
     "devices?mock=devices",
+    "devices?family_demo=people",
     "install?mock=checkout-addons",
     "invite",
     "support",

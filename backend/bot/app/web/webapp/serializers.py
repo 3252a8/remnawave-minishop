@@ -20,7 +20,10 @@ from bot.app.web.webapp.auth_common import (
     _trial_oauth_required_reason_for_user,
     _user_has_linked_telegram,
 )
-from bot.app.web.webapp.billing_common import _localized_webapp_message
+from bot.app.web.webapp.billing_common import (
+    _localized_webapp_message,
+    _subscription_is_shared,
+)
 from bot.infra.auto_renew import auto_renew_chargeable
 from bot.infra.performance import performance_phase
 from bot.infra.promo_policies import (
@@ -60,7 +63,7 @@ from config.settings import Settings
 from config.subscription_guides_config import subscription_guides_available
 from config.webapp_themes_config import public_themes_catalog_payload
 from db.balance_renewal import GRANT_PROVIDERS, renewal_provider
-from db.dal import payment_dal, subscription_dal, support_dal, user_dal
+from db.dal import family_dal, payment_dal, subscription_dal, support_dal, user_dal
 from db.models import UserEmailAddress, UserExternalIdentity, UserPasskeyCredential
 
 from .asset_paths import APP_ROOT
@@ -360,7 +363,9 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             stars_subscription_options=cached["stars_subscription_options"],
             traffic_packages=cached["traffic_packages"],
             stars_traffic_packages=cached["stars_traffic_packages"],
-            assigned_tariff_key=last_sub.tariff_key if last_sub else None,
+            assigned_tariff_key=(
+                last_sub.tariff_key if last_sub and not _subscription_is_shared(last_sub) else None
+            ),
             tariff_access_code=request_tariff_access_code(request),
         )
         await _attach_hwid_renewal_quotes_to_plans(
@@ -433,6 +438,9 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
         from bot.services.account_roles import is_admin as account_is_admin
 
         is_admin = await account_is_admin(session, user_id)
+        shared_access = await _shared_access_payload(
+            session, user_id, active=active_sub is not None
+        )
         try:
             await session.commit()
         except Exception:
@@ -534,6 +542,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             auto_renew_chargeable=auto_renew_can_charge,
             last_sub=last_sub,
         ),
+        "shared_access": shared_access,
         "referral": {
             "code": referral_code,
             "bot_link": referral_link,
@@ -646,6 +655,20 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
     }
 
 
+async def _shared_access_payload(
+    session: Any, user_id: int, *, active: bool
+) -> dict[str, Any] | None:
+    """Who gave this customer access, including one waiting for the owner's renewal."""
+    member = await family_dal.active_for_member(session, user_id)
+    if member is None:
+        return None
+    owner = await user_dal.get_user_by_id(session, int(member.owner_id))
+    return {
+        "owner_name": str(getattr(owner, "first_name", "") or getattr(owner, "username", "") or ""),
+        "paused": member.paused_at is not None or not active,
+    }
+
+
 def _serialize_subscription(
     request_or_settings: Any,
     settings_or_active: Any,
@@ -714,7 +737,7 @@ def _serialize_subscription(
     premium_topup_always_available = False
     device_topup_availability = resolve_device_topup_availability(
         settings,
-        subscription_active=subscription_active,
+        subscription_active=subscription_active and not _subscription_is_shared(local_sub),
         tariff_key=active.get("tariff_key"),
         max_devices=active.get("max_devices"),
         subscription_is_trial=is_trial,
@@ -748,7 +771,7 @@ def _serialize_subscription(
             premium_topup_always_available = False
 
     panel_short_uuid = str(active.get("panel_short_uuid") or "").strip()
-    if balance_recurrence:
+    if balance_recurrence or _subscription_is_shared(local_sub):
         can_topup_regular_traffic = False
         can_topup_premium_traffic = False
         can_topup_traffic = False

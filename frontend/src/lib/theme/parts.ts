@@ -198,6 +198,11 @@ export const THEME_PARTS = {
     base: "card",
   },
   "devices.card": { group: "devices", summary: "A connected device.", base: "card" },
+  "devices.family": {
+    group: "devices",
+    summary: "The way to the people who share the subscription.",
+    base: "card",
+  },
 
   // Install guide
   "install.picker": { group: "install", summary: "The choice of platform and app.", base: "card" },

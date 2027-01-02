@@ -6,6 +6,18 @@ export function buildAdminUserSubscriptionSuspensionPath(userId: number | string
   );
 }
 
+export function buildAdminUserFamilyPath(userId: number | string) {
+  return builtApiPath<"/api/admin/users/{user_id}/family">(
+    `/admin/users/${encodeURIComponent(String(userId))}/family`
+  );
+}
+
+export function buildAdminUserFamilyClosePath(userId: number | string, memberId: number) {
+  return builtApiPath<"/api/admin/users/{user_id}/family/{member_id}/close">(
+    `/admin/users/${encodeURIComponent(String(userId))}/family/${memberId}/close`
+  );
+}
+
 export function buildAdminUserDevicesPath(userId: number | string) {
   return builtApiPath<"/api/admin/users/{user_id}/hwid-devices">(
     `/admin/users/${encodeURIComponent(String(userId))}/hwid-devices`

@@ -70,7 +70,11 @@ from .billing_checkout_bundle import (
     normalize_checkout_device_selection,
 )
 from .billing_checkout_context import apply_checkout_promo_context
-from .billing_common import _parse_positive_int_units, _subscription_is_trial
+from .billing_common import (
+    _parse_positive_int_units,
+    _subscription_is_shared,
+    _subscription_is_trial,
+)
 from .billing_partner_checkout import (
     allocate_checkout_balance,
     balance_checkout_context_fields,
@@ -468,7 +472,7 @@ async def create_payment_route(request: web.Request) -> web.Response:
             currency = "stars" if method == "stars" else default_currency
             availability = resolve_device_topup_availability(
                 settings,
-                subscription_active=sub is not None,
+                subscription_active=sub is not None and not _subscription_is_shared(sub),
                 tariff_key=sub.tariff_key if sub is not None else None,
                 max_devices=(
                     _subscription_effective_hwid_limit(settings, sub, active_tariff)
@@ -720,6 +724,7 @@ async def _create_subscription_payment(
                 if (
                     active_subscription is not None
                     and active_subscription.end_date is not None
+                    and not _subscription_is_shared(active_subscription)
                     and not (
                         _subscription_is_trial(active_subscription)
                         and checkout_grants.trial_days_strategy == TRIAL_DAYS_START_FROM_PAYMENT

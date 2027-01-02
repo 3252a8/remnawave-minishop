@@ -554,6 +554,14 @@ async def _gift_activation_task(ctx: PluginContext) -> None:
     )
 
 
+async def _family_access_task(ctx: PluginContext) -> None:
+    from bot.services.family_access_worker import run_family_access_worker
+
+    await run_family_access_worker(
+        ctx.require_session_factory(), ctx.require_subscription_service()
+    )
+
+
 async def _outbound_settings_refresh_task(ctx: PluginContext) -> None:
     previous: dict[str, Any] = {}
     keys = outbound_runtime_setting_keys()
@@ -597,6 +605,7 @@ def _core_worker_tasks() -> list[WorkerTaskSpec]:
         WorkerTaskSpec(name="PanelMaintenanceWorker", factory=_panel_maintenance_task),
         WorkerTaskSpec(name="OutboundSettingsRefresh", factory=_outbound_settings_refresh_task),
         WorkerTaskSpec(name="GiftActivationWorker", factory=_gift_activation_task),
+        WorkerTaskSpec(name="FamilyAccessWorker", factory=_family_access_task),
         WorkerTaskSpec(name="BirthdayActivationWorker", factory=_birthday_activation_task),
         WorkerTaskSpec(name="SurveyPromoDeliveryWorker", factory=_survey_promo_delivery_task),
         WorkerTaskSpec(name="RewardWorker", factory=_reward_task),

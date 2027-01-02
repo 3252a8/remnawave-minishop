@@ -96,6 +96,7 @@ from .chain_0167_lookup_indexes import CHAIN_0167_LOOKUP_INDEXES
 from .chain_0168_checkout_layout_origin import CHAIN_0168_CHECKOUT_LAYOUT_ORIGIN
 from .chain_0169_checkout_layout_source_names import CHAIN_0169_CHECKOUT_LAYOUT_SOURCE_NAMES
 from .chain_0170_renewal_forecast_months import CHAIN_0170_RENEWAL_FORECAST_MONTHS
+from .chain_0171_family_access import CHAIN_0171_FAMILY_ACCESS
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -192,4 +193,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0168_CHECKOUT_LAYOUT_ORIGIN,
     *CHAIN_0169_CHECKOUT_LAYOUT_SOURCE_NAMES,
     *CHAIN_0170_RENEWAL_FORECAST_MONTHS,
+    *CHAIN_0171_FAMILY_ACCESS,
 ]

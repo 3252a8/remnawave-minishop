@@ -16,8 +16,9 @@ from bot.services.referral_accruals import utc_date
 from bot.services.referral_service import ReferralService
 from bot.services.subscription_gifts import is_gift_sale
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from config.subscription_periods import days_to_legacy_months
-from db.dal import subscription_dal, tariff_dal, user_dal
+from db.dal import family_dal, subscription_dal, tariff_dal, user_dal
 from db.models import Payment
 from db.referral_accrual_models import ReferralPeriodAccrual
 
@@ -51,6 +52,8 @@ class ReferralAccrualWorker:
                     select(ReferralPeriodAccrual.accrual_id, ReferralPeriodAccrual.user_id)
                     .where(
                         ReferralPeriodAccrual.state == "pending",
+                        # Days of people on shared access wait and must not fill the batch.
+                        ~family_dal.shares_access(ReferralPeriodAccrual.user_id),
                         or_(
                             ReferralPeriodAccrual.next_attempt_at.is_(None),
                             ReferralPeriodAccrual.next_attempt_at <= datetime.now(UTC),
@@ -144,8 +147,17 @@ class ReferralAccrualWorker:
             due = utc_date(accrual.next_attempt_at)
             if due is not None and due > now:
                 return
+            sub = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
+            if subscription_is_shared(sub) or (
+                sub is None and await family_dal.holds_access(session, user_id)
+            ):
+                # Its end belongs to another customer: counting from it would reserve their
+                # whole term for this account. The days wait for a subscription of its own.
+                accrual.last_error = "shared_access"
+                accrual.next_attempt_at = now + timedelta(minutes=5)
+                await session.commit()
+                return
             if accrual.target_end_date is None:
-                sub = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
                 previous = utc_date(getattr(sub, "end_date", None)) or now
                 base = max(now, previous, utc_date(user.period_accrual_reserved_until) or now)
                 target = base + timedelta(days=int(accrual.days))

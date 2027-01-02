@@ -14,6 +14,7 @@ from bot.infra.event_payloads import ReferralBonusGrantedPayload
 from bot.infra.invite_policies import has_invite_policies
 from bot.middlewares.i18n import JsonI18n
 from bot.services.behavior_events import BotStartedSource, emit_bot_started
+from bot.services.family_links import FAMILY_START_PREFIX, FAMILY_TOKEN_PATTERN
 from bot.services.gift_links import GIFT_TOKEN_PATTERN
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
@@ -122,7 +123,7 @@ def _existing_user_referral_notice_key(
 @router.message(
     CommandStart(
         magic=F.args.regexp(
-            r"^(?!gift_|ref_|p_|promo_|admin_user_|ticket_|notifications$|(?i:page_)|webapp_auth_)([A-Za-z0-9_\-]{2,64})$"
+            r"^(?!gift_|family_|ref_|p_|promo_|admin_user_|ticket_|notifications$|(?i:page_)|webapp_auth_)([A-Za-z0-9_\-]{2,64})$"
         ).as_("ad_param_match")
     )
 )
@@ -177,6 +178,16 @@ async def start_command_handler(
             await message.answer(_("wa_gift_not_found"))
             return
         await state.update_data(pending_gift_token=gift_token)
+    family_token = None
+    if start_param and start_param.startswith(FAMILY_START_PREFIX):
+        if message.chat.type != "private":
+            return
+        family_token = start_param.removeprefix(FAMILY_START_PREFIX)
+        if not re.fullmatch(FAMILY_TOKEN_PATTERN, family_token):
+            await message.answer(_("wa_family_link_used"))
+            return
+        await state.update_data(pending_family_token=family_token)
+    if gift_token or family_token:
         # Bearer links must not enter behavioral events or advertising attribution.
         start_param = None
         ad_param_match = None
@@ -307,7 +318,11 @@ async def start_command_handler(
     else:
         invite_check = await evaluate_registration_invite(
             session,
-            f"gift_{gift_token}" if gift_token else plugin_invite or raw_ref_value,
+            f"gift_{gift_token}"
+            if gift_token
+            else f"{FAMILY_START_PREFIX}{family_token}"
+            if family_token
+            else plugin_invite or raw_ref_value,
             settings=settings,
             current_user_id=user_id,
             source="telegram_start",
@@ -643,6 +658,19 @@ async def start_command_handler(
         await show_gift_preview(
             message,
             token=gift_token,
+            user=db_user,
+            settings=settings,
+            i18n_data=i18n_data,
+            session=session,
+        )
+        return
+
+    if family_token:
+        from .family import show_family_invitation
+
+        await show_family_invitation(
+            message,
+            token=family_token,
             user=db_user,
             settings=settings,
             i18n_data=i18n_data,

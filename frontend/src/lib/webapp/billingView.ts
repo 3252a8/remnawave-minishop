@@ -1,3 +1,4 @@
+import { isSharedSubscription } from "./subscriptionSources.js";
 import {
   activeTariffName,
   buildTariffCatalog,
@@ -14,6 +15,7 @@ import {
 type WebappRecord = Record<string, unknown>;
 
 type BillingSubscription = BillingPlan & {
+  provider?: unknown;
   active?: boolean;
   can_topup_premium_traffic?: boolean;
   can_topup_regular_traffic?: boolean;
@@ -79,7 +81,9 @@ export function computeBillingView({
   const hasActiveTariffSubscription = Boolean(
     tariffMode && subscription?.active && subscription?.tariff_key
   );
-  const canChangeTariff = Boolean(hasActiveTariffSubscription && hasMultipleTariffs);
+  const canChangeTariff = Boolean(
+    hasActiveTariffSubscription && hasMultipleTariffs && !isSharedSubscription(subscription)
+  );
   const currentTariffName = activeTariffName(subscription, plans);
   const canOpenRegularTopupModal = Boolean(
     hasActiveTariffSubscription &&

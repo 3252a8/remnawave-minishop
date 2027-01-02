@@ -10,10 +10,11 @@ from bot.infra.panel_squads import has_panel_squads_resolvers
 from bot.services.referral_accruals import utc_date
 from bot.services.subscription_order_terms import gift_tariff
 from config.tariffs_config import default_currency_key_for_settings
-from db.dal import reward_dal, subscription_dal, tariff_dal, user_dal
+from db.dal import family_dal, reward_dal, subscription_dal, tariff_dal, user_dal
 
 from . import entitlement_helpers
 from ._typing import SubscriptionServiceMixinContract
+from .hwid_limits import family_devices_of
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,14 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
         previous_panel_user_uuid = getattr(user, "panel_user_uuid", None)
         active_sub = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
         active_is_trial = entitlement_helpers.subscription_is_trial(active_sub)
+        if entitlement_helpers.subscription_is_shared(active_sub) or (
+            active_sub is None and await family_dal.holds_access(session, user_id)
+        ):
+            # The owner's subscription sets this end. Grants wait for the person's own
+            # subscription: reward workers repeat them after the shared access ends. Days
+            # granted while the owner has not renewed yet would end the access instead.
+            logger.info("User %s uses shared access; %s was not applied.", user_id, reason)
+            return None
         rollback_payload: dict[str, Any] | None = None
         hwid_extension_context: tuple[int, datetime, datetime] | None = None
         pending_tariff_change_payload: dict[str, Any] | None = None
@@ -112,6 +121,7 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
             initial_hwid_limit = self._effective_hwid_limit(
                 getattr(active_sub, "hwid_device_limit", None),
                 int(getattr(active_sub, "extra_hwid_devices", 0) or 0),
+                family_devices_of(active_sub),
             )
             initial_tariff = assigned_tariff
             if initial_tariff is None and active_sub.tariff_key and self._tariffs_config():
@@ -440,6 +450,7 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                     self._effective_hwid_limit(
                         panel_hwid_base_limit,
                         int(getattr(updated_sub_model, "extra_hwid_devices", 0) or 0),
+                        family_devices_of(updated_sub_model),
                     )
                     if panel_tariff
                     else None

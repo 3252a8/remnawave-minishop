@@ -15,6 +15,7 @@ from bot.app.web.webapp.auth_panel import (
     _merge_users_for_web,
     _sync_merged_panel_identity_for_user,
 )
+from bot.services import family_access_merge
 from bot.services.account_roles import is_admin
 from db.dal import message_log_dal, user_dal
 from db.dal.user_merge_dal import UserMergeConflictError
@@ -71,6 +72,7 @@ async def admin_user_merge_route(request: web.Request) -> web.Response:
             )
             if not await is_admin(session, actor_id):
                 return _error(403, "forbidden")
+            await family_access_merge.lock(session, source_id, target_id)
             for participant_id in sorted({source_id, target_id}):
                 await user_dal.lock_user_by_id(session, participant_id)
             source = await user_dal.get_user_by_id(session, source_id)

@@ -20,7 +20,7 @@ from bot.services.payment_fulfillment import capture_payment_entitlement_snapsho
 from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_trial
 from config.subscription_periods import with_period_days
 from db.balance_renewal import subscription_provider
-from db.dal import message_log_dal, subscription_dal, user_dal
+from db.dal import family_dal, message_log_dal, subscription_dal, user_dal
 from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.dal.user_subscription_segments import UNPAID_SUBSCRIPTION_PROVIDERS
 from db.models import Payment, Subscription, User
@@ -118,6 +118,9 @@ async def record_offline_payment(
         )
 
     active = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
+    if await family_dal.holds_access(session, user_id):
+        # The term is another customer's: paying for it would hand it over for good.
+        raise OfflinePaymentError(409, "shared_access")
     trial = subscription_is_trial(active)
     unpaid = subscription_provider(active) in UNPAID_SUBSCRIPTION_PROVIDERS
     if period_days is None:

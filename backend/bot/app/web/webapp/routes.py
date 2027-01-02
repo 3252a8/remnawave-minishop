@@ -137,6 +137,16 @@ from .external_oauth import (
     external_oauth_pending_verify_route,
     external_oauth_start_route,
 )
+from .family import (
+    family_accept_route,
+    family_close_route,
+    family_invitation_route,
+    family_invite_route,
+    family_keep_route,
+    family_leave_route,
+    family_member_route,
+    family_route,
+)
 from .gifts import gift_claim_route, gift_options_route, gift_preview_route, gifts_route
 from .guides import (
     public_subscription_guides_route,
@@ -289,7 +299,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/admin/", index_route)
     app.router.add_get(
         (
-            "/admin/{section:stats|users|payments|gifts|promos|ads|broadcast|audiences|surveys|logs|tariffs|"
+            "/admin/{section:stats|users|payments|gifts|family|promos|ads|broadcast|audiences|surveys|logs|tariffs|"
             "appearance|settings|translations|support|backups|partners|documents|plugins}"
         ),
         index_route,
@@ -514,6 +524,14 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_post("/api/tariffs/change", tariff_change_route)
     app.router.add_post("/api/tariffs/change-payment", tariff_change_payment_route)
     app.router.add_post("/api/payments", create_payment_route)
+    app.router.add_get("/api/family", family_route)
+    app.router.add_post("/api/family/invite", family_invite_route)
+    app.router.add_post("/api/family/member", family_member_route)
+    app.router.add_post("/api/family/close", family_close_route)
+    app.router.add_post("/api/family/keep", family_keep_route)
+    app.router.add_post("/api/family/leave", family_leave_route)
+    app.router.add_post("/api/family/invitation", family_invitation_route)
+    app.router.add_post("/api/family/accept", family_accept_route)
     app.router.add_get("/api/gifts", gifts_route)
     app.router.add_get("/api/gifts/options", gift_options_route)
     app.router.add_post("/api/gifts/preview", gift_preview_route)

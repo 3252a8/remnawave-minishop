@@ -5,14 +5,14 @@ from bot.services.subscription_grace import visible_grace_until
 from config.settings import Settings
 from config.subscription_periods import legacy_months_to_days, positive_period
 
-from .billing_common import _subscription_is_trial
+from .billing_common import _yields_to_purchase
 
 
 def _paid_days(local_sub: Any) -> int | None:
     """Length of the last paid period; null for trials, grants and traffic packages."""
 
     # An expired trial may still carry a duration even after the panel drops its status.
-    if _subscription_is_trial(local_sub):
+    if _yields_to_purchase(local_sub):
         return None
     try:
         if days := getattr(local_sub, "duration_days", None):
@@ -59,6 +59,7 @@ def serialize_inactive_subscription(
     grace = visible_grace_until(local_sub)
     return {
         "active": False,
+        "provider": getattr(local_sub, "provider", None),
         "grace_until": grace.isoformat() if grace else None,
         "status": "EXPIRED" if expired else local_status or "INACTIVE",
         "end_date": end_date.isoformat() if end_date else None,

@@ -130,6 +130,8 @@ export const FALLBACK_WEBAPP_CONFIG: WebappConfig = {
   title: "Subscription",
   userAgreementUrl: "",
 };
+/** Whose subscription the customer uses, and that it waits for the owner to renew. */
+export type SharedAccessState = NonNullable<MeOkResponse["shared_access"]>;
 export type AppSettings = MeOkResponse["settings"] & WebappRecord;
 export type MenuButtonView = NonNullable<AppSettings["menu_buttons"]>[number] & WebappRecord;
 export type ReferralState = MeOkResponse["referral"] & WebappRecord;

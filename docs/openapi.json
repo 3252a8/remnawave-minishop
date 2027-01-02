@@ -3778,6 +3778,199 @@
         "title": "AdminDocumentsOut",
         "type": "object"
       },
+      "AdminFamiliesOut": {
+        "properties": {
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFamilyOut"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AdminFamilyTotalsOut"
+          }
+        },
+        "required": [
+          "families",
+          "total",
+          "page_size",
+          "totals"
+        ],
+        "title": "AdminFamiliesOut",
+        "type": "object"
+      },
+      "AdminFamilyMemberOut": {
+        "properties": {
+          "choose_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Choose Until"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "invite_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Invite Expires At"
+          },
+          "joined_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Joined At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "share_premium": {
+            "title": "Share Premium",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "invited",
+              "active"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "paused",
+          "devices",
+          "share_premium"
+        ],
+        "title": "AdminFamilyMemberOut",
+        "type": "object"
+      },
+      "AdminFamilyOut": {
+        "properties": {
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ends At"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFamilyMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/AdminUserBriefOut"
+          },
+          "tariff_title": {
+            "title": "Tariff Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "tariff_title",
+          "capacity",
+          "members"
+        ],
+        "title": "AdminFamilyOut",
+        "type": "object"
+      },
+      "AdminFamilyTotalsOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "invited": {
+            "title": "Invited",
+            "type": "integer"
+          },
+          "own_subscription": {
+            "title": "Own Subscription",
+            "type": "integer"
+          },
+          "owners": {
+            "title": "Owners",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "owners",
+          "active",
+          "invited",
+          "own_subscription"
+        ],
+        "title": "AdminFamilyTotalsOut",
+        "type": "object"
+      },
       "AdminGiftCreateBody": {
         "additionalProperties": false,
         "properties": {
@@ -9620,6 +9813,45 @@
           }
         },
         "title": "AdminUserExtendBody",
+        "type": "object"
+      },
+      "AdminUserFamilyOut": {
+        "description": "Both sides of one customer: whom they share with and who shares with them.",
+        "properties": {
+          "given": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFamilyMemberOut"
+            },
+            "title": "Given",
+            "type": "array"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "received": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminFamilyMemberOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "given"
+        ],
+        "title": "AdminUserFamilyOut",
         "type": "object"
       },
       "AdminUserHwidDeviceLimitBody": {
@@ -19994,6 +20226,444 @@
         "title": "FallParams",
         "type": "object"
       },
+      "FamilyAccessView": {
+        "description": "The access this customer has from somebody else.",
+        "properties": {
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ends At"
+          },
+          "occupied": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Occupied"
+          },
+          "owner_name": {
+            "title": "Owner Name",
+            "type": "string"
+          },
+          "share_premium": {
+            "title": "Share Premium",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "owner_name",
+          "devices",
+          "share_premium"
+        ],
+        "title": "FamilyAccessView",
+        "type": "object"
+      },
+      "FamilyCloseBody": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "invited",
+                  "active"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "FamilyCloseBody",
+        "type": "object"
+      },
+      "FamilyDeviceView": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "name"
+        ],
+        "title": "FamilyDeviceView",
+        "type": "object"
+      },
+      "FamilyInvitationView": {
+        "properties": {
+          "conflict": {
+            "default": "",
+            "title": "Conflict",
+            "type": "string"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "own_subscription_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Own Subscription Ends At"
+          },
+          "owner_name": {
+            "title": "Owner Name",
+            "type": "string"
+          },
+          "share_premium": {
+            "title": "Share Premium",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "owner_name",
+          "devices",
+          "share_premium"
+        ],
+        "title": "FamilyInvitationView",
+        "type": "object"
+      },
+      "FamilyInviteBody": {
+        "properties": {
+          "device_token": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Token"
+          },
+          "devices": {
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Devices",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "share_premium": {
+            "default": false,
+            "title": "Share Premium",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "devices"
+        ],
+        "title": "FamilyInviteBody",
+        "type": "object"
+      },
+      "FamilyKeepBody": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "FamilyKeepBody",
+        "type": "object"
+      },
+      "FamilyMemberBody": {
+        "properties": {
+          "devices": {
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Devices",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "share_premium": {
+            "default": false,
+            "title": "Share Premium",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "devices"
+        ],
+        "title": "FamilyMemberBody",
+        "type": "object"
+      },
+      "FamilyMemberView": {
+        "properties": {
+          "choose_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Choose Until"
+          },
+          "devices": {
+            "title": "Devices",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "invite_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Invite Expires At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occupied": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Occupied"
+          },
+          "old_device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FamilyDeviceView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "share_premium": {
+            "title": "Share Premium",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "invited",
+              "active"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "telegram_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Telegram Url"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "devices",
+          "share_premium"
+        ],
+        "title": "FamilyMemberView",
+        "type": "object"
+      },
+      "FamilyPlanView": {
+        "properties": {
+          "bigger_tariff_devices": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Bigger Tariff Devices"
+          },
+          "bigger_tariff_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Bigger Tariff Seats"
+          },
+          "bigger_tariff_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Bigger Tariff Title"
+          },
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "devices_left": {
+            "title": "Devices Left",
+            "type": "integer"
+          },
+          "occupied": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Occupied"
+          },
+          "premium_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Premium Title"
+          },
+          "seats": {
+            "title": "Seats",
+            "type": "integer"
+          },
+          "tariff_title": {
+            "title": "Tariff Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tariff_title",
+          "seats",
+          "capacity",
+          "devices_left"
+        ],
+        "title": "FamilyPlanView",
+        "type": "object"
+      },
+      "FamilyTokenBody": {
+        "properties": {
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "FamilyTokenBody",
+        "type": "object"
+      },
       "FlexibleTrafficLimitConfig": {
         "properties": {
           "max_total_gb": {
@@ -28834,6 +29504,13 @@
             ],
             "default": null,
             "title": "External Squad Uuid"
+          },
+          "family_members": {
+            "default": 0,
+            "maximum": 50,
+            "minimum": 0,
+            "title": "Family Members",
+            "type": "integer"
           },
           "flexible_traffic_limit": {
             "anyOf": [
@@ -40403,6 +41080,52 @@
         ]
       }
     },
+    "/api/admin/family": {
+      "get": {
+        "operationId": "get_admin_families_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminFamiliesOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Families",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/gifts": {
       "get": {
         "operationId": "get_admin_gifts_route",
@@ -50268,6 +50991,126 @@
         ]
       }
     },
+    "/api/admin/users/{user_id}/family": {
+      "get": {
+        "operationId": "get_admin_user_family_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminUserFamilyOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin User Family",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/users/{user_id}/family/{member_id}/close": {
+      "post": {
+        "operationId": "post_admin_family_close_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminUserFamilyOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Family Close",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/users/{user_id}/hwid-device-limit": {
       "post": {
         "operationId": "post_admin_user_hwid_device_limit_route",
@@ -54763,6 +55606,415 @@
         ]
       }
     },
+    "/api/family": {
+      "get": {
+        "operationId": "get_family_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/FamilyAccessView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "members": {
+                      "items": {
+                        "$ref": "#/components/schemas/FamilyMemberView"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/FamilyPlanView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "enabled",
+                    "plan",
+                    "members",
+                    "access"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family",
+        "tags": [
+          "family"
+        ]
+      }
+    },
+    "/api/family/accept": {
+      "post": {
+        "operationId": "post_family_accept_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyTokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family Accept",
+        "tags": [
+          "family"
+        ]
+      }
+    },
+    "/api/family/close": {
+      "post": {
+        "operationId": "post_family_close_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyCloseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family Close",
+        "tags": [
+          "family"
+        ]
+      }
+    },
+    "/api/family/invitation": {
+      "post": {
+        "operationId": "post_family_invitation_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyTokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "invitation": {
+                      "$ref": "#/components/schemas/FamilyInvitationView"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "invitation"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family Invitation",
+        "tags": [
+          "family"
+        ]
+      }
+    },
+    "/api/family/invite": {
+      "post": {
+        "operationId": "post_family_invite_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyInviteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family Invite",
+        "tags": [
+          "family"
+        ]
+      }
+    },
+    "/api/family/keep": {
+      "post": {
+        "operationId": "post_family_keep_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyKeepBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family Keep",
+        "tags": [
+          "family"
+        ]
+      }
+    },
+    "/api/family/leave": {
+      "post": {
+        "operationId": "post_family_leave_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family Leave",
+        "tags": [
+          "family"
+        ]
+      }
+    },
+    "/api/family/member": {
+      "post": {
+        "operationId": "post_family_member_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyMemberBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Family Member",
+        "tags": [
+          "family"
+        ]
+      }
+    },
     "/api/gifts": {
       "get": {
         "operationId": "get_gifts_route",
@@ -56996,6 +58248,28 @@
                       },
                       "type": "object"
                     },
+                    "shared_access": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "owner_name": {
+                              "type": "string"
+                            },
+                            "paused": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "owner_name",
+                            "paused"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "subscription": {
                       "additionalProperties": false,
                       "properties": {
@@ -57633,6 +58907,7 @@
                     "ok",
                     "user",
                     "subscription",
+                    "shared_access",
                     "referral",
                     "plans",
                     "pending_payment",

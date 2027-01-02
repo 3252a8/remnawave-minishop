@@ -20,6 +20,7 @@
   import UserNotificationSummaryCard from "./UserNotificationSummaryCard.svelte";
   import UserLogsTab from "./UserLogsTab.svelte";
   import UserDevicesTab from "./UserDevicesTab.svelte";
+  import UserFamilyCard from "./UserFamilyCard.svelte";
   import UserProfileNote from "./UserProfileNote.svelte";
   import UserSubscriptionTab from "./UserSubscriptionTab.svelte";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
@@ -384,6 +385,7 @@
               {#if usersStore.userDetailTab === "devices"}
                 {#key openedUser.user_id}
                   <UserDevicesTab {at} {fmtDate} userId={openedUser.user_id} />
+                  <UserFamilyCard {at} {fmtDate} userId={openedUser.user_id} />
                 {/key}
               {/if}
             </Tabs.Content>

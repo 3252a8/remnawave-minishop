@@ -37,6 +37,7 @@
     themeOptions as buildThemeOptions,
     themeSwitcherAvailable,
   } from "$lib/webapp/themePreference.js";
+  import { renewsListedTariff } from "$lib/webapp/subscriptionSources.js";
   import { findThemeEntry } from "$lib/webapp/themeStyle.js";
 
   import AuthenticatedScreens from "./AuthenticatedScreens.svelte";
@@ -49,6 +50,7 @@
   import CheckoutEntryScreen from "./checkout/CheckoutEntryScreen.svelte";
   import PaymentCheckoutDialog from "./payment-dialogs/PaymentCheckoutDialog.svelte";
   import GiftFeature from "./gifts/GiftFeature.svelte";
+  import FamilyFeature from "./family/FamilyFeature.svelte";
   import type { CheckoutDeeplink } from "$lib/webapp/deeplinks.js";
   import {
     type BooleanAction,
@@ -342,13 +344,7 @@
   const tariffMode = $derived(billingView.tariffMode);
   const trafficMode = $derived(billingView.trafficMode);
   const canReturnToTariffList = $derived(
-    hasMultipleTariffs &&
-      !singleTariffMode &&
-      !(
-        subscription?.active &&
-        subscription?.tariff_key &&
-        tariffCatalog.some((tariff) => tariff.key === subscription.tariff_key)
-      )
+    hasMultipleTariffs && !singleTariffMode && !renewsListedTariff(subscription, tariffCatalog)
   );
 
   const currentLang = $derived(shellView.currentLang);
@@ -490,6 +486,24 @@
         await stores.dataClient.loadData({ fresh: true });
         goHome();
       }}
+    />
+    <FamilyFeature
+      api={stores.api}
+      loggedIn={mode === "app"}
+      account={String(user?.id ?? "")}
+      access={appDataView.sharedAccess}
+      {canChangeTariff}
+      language={currentLang}
+      openLink={openExternalLink}
+      onchangetariff={openTariffChangeModal}
+      onbuy={openPaymentModal}
+      oninstall={openInstallOrConnect}
+      onchanged={() =>
+        Promise.all([
+          stores.dataClient.loadData({ fresh: true }),
+          devicesLoaded ? devicesStore.loadDevices(devicesEnabled, true) : null,
+        ])}
+      {t}
     />
   {/if}
   {#if mode === "maintenance"}

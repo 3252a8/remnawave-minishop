@@ -299,6 +299,15 @@
       "base": "card"
     },
     {
+      "name": "devices.family",
+      "group": "devices",
+      "summary": "The way to the people who share the subscription.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
       "name": "install.picker",
       "group": "install",
       "summary": "The choice of platform and app.",
@@ -855,6 +864,7 @@
     "home.status",
     "devices.summary",
     "devices.card",
+    "devices.family",
     "install.picker",
     "install.step",
     "install.subscription",

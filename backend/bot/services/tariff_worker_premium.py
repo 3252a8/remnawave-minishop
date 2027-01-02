@@ -10,6 +10,7 @@ from aiogram.utils.text_decorations import html_decoration as hd
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.middlewares.i18n import JsonI18n
+from bot.services.family_premium_pool import owner_premium_allowance
 from bot.services.message_audit import (
     log_user_message_delivery as log_user_message_delivery,
 )
@@ -280,8 +281,12 @@ class TariffWorkerPremiumMixin(
                 end_date,
                 panel_username=panel_username,
             )
-            if fresh_premium_used is None:
+            people_used = await self._people_premium_usage(
+                session, sub, node_uuids, start_date, end_date
+            )
+            if fresh_premium_used is None or people_used is None:
                 return
+            fresh_premium_used += people_used
             premium_used = self._premium_usage_with_partial_stats_floor(
                 sub,
                 fresh_premium_used,
@@ -290,6 +295,15 @@ class TariffWorkerPremiumMixin(
                 end_date,
                 same_period=same_period,
             )
+
+        shared_allowance = await owner_premium_allowance(session, sub)
+        if shared_allowance is not None:
+            premium_baseline = premium_limit = shared_allowance.limit_bytes
+            premium_used = shared_allowance.used_bytes
+            premium_unlimited_override = shared_allowance.unlimited
+            premium_topup_balance = premium_topup_used = premium_bonus = 0
+        # The owner hears about the shared allowance; a trial has nothing to top up.
+        quiet = is_trial_premium_tariff or shared_allowance is not None
 
         premium_next_reset_at = self._panel_next_traffic_reset_at(
             regular_panel_user_dict
@@ -482,11 +496,7 @@ class TariffWorkerPremiumMixin(
         sub.premium_used_bytes = int(premium_used)
         sub.premium_is_limited = bool(should_limit)
         sub.premium_period_start_at = premium_period_start
-        if (
-            not premium_unlimited_override
-            and not unmetered_premium_access
-            and not is_trial_premium_tariff
-        ):
+        if not premium_unlimited_override and not unmetered_premium_access and not quiet:
             await self._maybe_warn_premium_squad_limit(
                 session,
                 sub,
@@ -500,11 +510,7 @@ class TariffWorkerPremiumMixin(
         if not panel_needs_update:
             if panel_squads_confirmed:
                 remember_subscription_tariff_managed_squads(sub, tariff)
-            if (
-                not premium_unlimited_override
-                and not unmetered_premium_access
-                and not is_trial_premium_tariff
-            ):
+            if not premium_unlimited_override and not unmetered_premium_access and not quiet:
                 await self._maybe_send_premium_reset_notice(
                     session,
                     sub,
@@ -549,9 +555,7 @@ class TariffWorkerPremiumMixin(
             end_date=end_date,
             panel_username=panel_username,
             send_reset_notice=bool(
-                not premium_unlimited_override
-                and not unmetered_premium_access
-                and not is_trial_premium_tariff
+                not premium_unlimited_override and not unmetered_premium_access and not quiet
             ),
             premium_used=int(premium_used),
             premium_limit=int(premium_limit),

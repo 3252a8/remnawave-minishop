@@ -137,6 +137,7 @@ export default defineConfig({
                 { label: 'Защита триала и очистка', slug: 'features/trial-security' },
                 { label: 'Платежи', slug: 'features/payments' },
                 { label: 'Подарочные подписки', slug: 'features/gifts' },
+                { label: 'Доступ для близких', slug: 'features/shared-access' },
                 { label: 'Баланс пользователя', slug: 'features/user-balance' },
                 { label: 'Промокоды', slug: 'features/promocodes' },
                 { label: 'Партнёрская программа', slug: 'features/partner-program' },

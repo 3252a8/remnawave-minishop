@@ -19,9 +19,10 @@ from bot.services.partner_common import currency_scale, minor_to_decimal_string
 from bot.services.promo_effects import PromoEffects, summarize_effects, validate_effects
 from bot.services.reward_service import PROMO_CODE_REWARD_SOURCE, Reward, grant_reward
 from bot.services.subscription_days_quotes import payment_for_active_period
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_shared
 from bot.utils.display_datetime import display_expiry
 from config.settings import Settings
-from db.dal import promo_code_dal, security_dal, subscription_dal, user_dal
+from db.dal import family_dal, promo_code_dal, security_dal, subscription_dal, user_dal
 from db.dal.promo_usage_dal import can_repeat_activation, new_customer_redemption_allowed
 from db.models import PromoCode
 
@@ -603,6 +604,10 @@ class PromoCodeService:
         if tariffs_config:
             default_tariff_key = getattr(tariffs_config, "default_tariff", None)
 
+        if await family_dal.holds_access(session, user_id):
+            active_sub = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
+            if active_sub is None or subscription_is_shared(active_sub):
+                return False, _("promo_code_shared_access")
         if effects.has_traffic_grant:
             active_sub = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
             if not active_sub:

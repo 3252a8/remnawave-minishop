@@ -163,6 +163,12 @@ def _created_levels(created):
 
 
 class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        # Shared premium traffic has tests of its own on PostgreSQL.
+        sharing = patch("db.dal.family_dal.premium_sharing_owners", AsyncMock(return_value=set()))
+        sharing.start()
+        self.addCleanup(sharing.stop)
+
     async def asyncTearDown(self) -> None:
         # Settings inherit the CI Redis URL. Close the shared client before
         # IsolatedAsyncioTestCase tears down the event loop that owns its pool.
@@ -3577,7 +3583,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
                 ),
                 _hwid_traffic_bonus_bytes_from_summary=lambda _summary: 0,
                 _base_hwid_limit_for_tariff=lambda _tariff: 2,
-                _effective_hwid_limit=lambda base, extra: base + extra,
+                _effective_hwid_limit=lambda base, extra, given: base + extra - given,
                 _build_panel_update_payload=lambda **kw: {
                     "trafficLimitBytes": kw["traffic_limit_bytes"]
                 },

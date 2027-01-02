@@ -28,6 +28,7 @@ DEFAULT_TRIAL_CALLBACK_COOLDOWN_SECONDS = 30
 
 EXPENSIVE_CALLBACK_PREFIXES = (
     "gift:claim:",
+    "family:accept:",
     "pay_",
     "trial_action:confirm_activate",
     "main_action:request_trial",

@@ -295,6 +295,8 @@ class Tariff(BaseModel):
     day_conversion_from_dearer: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     hwid_device_limit: int | None = None
     hwid_device_packages: HwidDevicePackageSet | None = None
+    # How many people the customer may give part of the devices to. 0 turns sharing off.
+    family_members: int = Field(default=0, ge=0, le=50)
     premium_squad_uuids: list[str] = Field(default_factory=list)
     premium_monthly_gb: float | None = None
     # Premium traffic is quota-controlled by default, including an explicit
@@ -374,6 +376,12 @@ class Tariff(BaseModel):
             )
         if self.hwid_device_limit is not None and self.hwid_device_limit < 0:
             raise ValueError(f"tariff {self.key}: hwid_device_limit must be >= 0")
+        if self.family_members and (self.billing_model != "period" or self.monthly_gb):
+            # Regular traffic is limited per panel profile, so a finite quota would be
+            # handed out again to every person.
+            raise ValueError(
+                f"tariff {self.key}: family_members requires a period tariff with unlimited traffic"
+            )
         if self.premium_monthly_gb is not None and self.premium_monthly_gb < 0:
             raise ValueError(f"tariff {self.key}: premium_monthly_gb must be >= 0")
         if self.premium_topup_packages and not self.premium_squad_uuids:

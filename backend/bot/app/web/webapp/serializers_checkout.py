@@ -17,7 +17,7 @@ from .billing_checkout_bundle import (
     checkout_pricing_windows_from_records,
     price_checkout_addon_definitions,
 )
-from .billing_common import _subscription_is_trial
+from .billing_common import _yields_to_purchase
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ async def attach_checkout_pricing_context_to_plans(
 ) -> None:
     if local_sub is None or not settings.tariffs_config:
         return
-    if _subscription_is_trial(local_sub):
+    if _yields_to_purchase(local_sub):
         for plan in plans:
             if str(plan.get("sale_mode") or "subscription") != "subscription":
                 continue

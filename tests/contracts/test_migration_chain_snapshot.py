@@ -182,6 +182,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0168_checkout_layout_origin",
     "0169_checkout_layout_source_names",
     "0170_renewal_forecast_months",
+    "0171_family_access",
 ]
 
 
